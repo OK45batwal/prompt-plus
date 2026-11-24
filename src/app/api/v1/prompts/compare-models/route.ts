@@ -49,6 +49,7 @@ export const POST = withAuth(
 
     const keyRows = await getDb().apiKey.findMany({
       where: { userId, isActive: true, provider: { in: [...SUPPORTED_PROVIDERS] } },
+      select: { provider: true, apiKeyEnc: true },
     });
 
     const results = await Promise.allSettled(

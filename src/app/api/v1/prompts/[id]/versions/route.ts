@@ -23,6 +23,7 @@ export const GET = withAuth(
 
     const prompt = await getDb().prompt.findFirst({
       where: { id: promptId, userId },
+      select: { id: true },
     });
 
     if (!prompt) {
@@ -32,6 +33,7 @@ export const GET = withAuth(
     const versions = await getDb().version.findMany({
       where: { promptId },
       orderBy: { version: "desc" },
+      take: 50,
     });
 
     return jsonResponse({ data: versions }, { requestId });
@@ -51,6 +53,7 @@ export const POST = withAuth(
 
     const prompt = await getDb().prompt.findFirst({
       where: { id: promptId, userId },
+      select: { id: true },
     });
 
     if (!prompt) {
@@ -62,6 +65,7 @@ export const POST = withAuth(
     const latestVersion = await getDb().version.findFirst({
       where: { promptId },
       orderBy: { version: "desc" },
+      select: { version: true },
     });
 
     const nextVersionNum = (latestVersion?.version || 0) + 1;

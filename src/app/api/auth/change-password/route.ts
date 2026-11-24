@@ -16,7 +16,10 @@ export const POST = withAuth(
 
     const { currentPassword, newPassword } = body!;
 
-    const user = await getDb().user.findUnique({ where: { id: userId } });
+    const user = await getDb().user.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true },
+    });
     if (!user || !user.passwordHash) {
       return jsonResponse({ error: "Cannot change password for OAuth-only accounts" }, { status: 400, requestId });
     }

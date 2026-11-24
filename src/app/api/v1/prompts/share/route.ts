@@ -18,6 +18,7 @@ export const POST = withAuth(
 
     const prompt = await getDb().prompt.findFirst({
       where: { id: promptId, userId },
+      select: { id: true, sharedToken: true },
     });
 
     if (!prompt) {
@@ -29,6 +30,7 @@ export const POST = withAuth(
     const updatedPrompt = await getDb().prompt.update({
       where: { id: promptId },
       data: { sharedToken },
+      select: { id: true, sharedToken: true },
     });
 
     const origin = request.headers.get("origin") || request.nextUrl.origin;
@@ -57,18 +59,14 @@ export const DELETE = withAuth(
       return jsonResponse({ error: "promptId is required" }, { status: 400, requestId });
     }
 
-    const prompt = await getDb().prompt.findFirst({
+    const result = await getDb().prompt.updateMany({
       where: { id: promptId, userId },
-    });
-
-    if (!prompt) {
-      return jsonResponse({ error: "Prompt not found" }, { status: 404, requestId });
-    }
-
-    await getDb().prompt.update({
-      where: { id: promptId },
       data: { sharedToken: null },
     });
+
+    if (result.count === 0) {
+      return jsonResponse({ error: "Prompt not found" }, { status: 404, requestId });
+    }
 
     return jsonResponse({ data: { success: true } }, { requestId });
   }

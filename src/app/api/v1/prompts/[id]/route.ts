@@ -15,7 +15,7 @@ export const GET = withAuth(async (req: NextRequest, { userId, requestId }) => {
 
   const prompt = await getDb().prompt.findFirst({
     where: { id, userId, deletedAt: null },
-    include: { versions: { orderBy: { version: "desc" } } },
+    include: { versions: { orderBy: { version: "desc" }, take: 50 } },
   });
 
   if (!prompt) {
@@ -35,6 +35,7 @@ export const PATCH = withAuth(async (req: NextRequest, { userId, requestId }) =>
 
   const existing = await getDb().prompt.findFirst({
     where: { id, userId, deletedAt: null },
+    select: { id: true, enhancedText: true },
   });
 
   if (!existing) {
@@ -80,19 +81,15 @@ export const DELETE = withAuth(async (req: NextRequest, { userId, requestId }) =
     return jsonResponse({ error: "Missing prompt ID" }, { status: 400, requestId });
   }
 
-  const existing = await getDb().prompt.findFirst({
-    where: { id, userId, deletedAt: null },
-  });
-
-  if (!existing) {
-    return jsonResponse({ error: "Prompt not found" }, { status: 404, requestId });
-  }
-
   // Soft-delete: set deletedAt timestamp instead of cascading hard delete
-  await getDb().prompt.update({
-    where: { id },
+  const result = await getDb().prompt.updateMany({
+    where: { id, userId, deletedAt: null },
     data: { deletedAt: new Date() },
   });
+
+  if (result.count === 0) {
+    return jsonResponse({ error: "Prompt not found" }, { status: 404, requestId });
+  }
 
   return jsonResponse(
     { message: "Prompt soft-deleted successfully", id },

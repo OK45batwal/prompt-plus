@@ -32,6 +32,7 @@ export const DELETE = withAuth(async (req: NextRequest, { session, requestId }) 
 
   const existing = await getDb().template.findUnique({
     where: { id },
+    select: { id: true, isOfficial: true },
   });
 
   if (!existing) {

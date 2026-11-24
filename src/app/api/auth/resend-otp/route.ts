@@ -27,7 +27,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: rateLimitMessage(emailRl) }, { status: rateLimitStatus(emailRl), headers: getRateLimitHeaders(emailRl) });
     }
 
-    const user = await getDb().user.findUnique({ where: { email: normalizedEmail } });
+    const user = await getDb().user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, emailVerified: true },
+    });
     if (!user || user.emailVerified) {
       return NextResponse.json({ message: "If the account exists, a code has been sent." });
     }

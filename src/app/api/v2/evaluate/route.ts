@@ -66,13 +66,31 @@ export const POST = withAuth(
       { rubric: parseResult.data.rubric, tenantId: userId, apiKey: credentials.apiKey, provider: credentials.provider }
     );
 
-    for (const run of evaluation.runs) {
-      await getDb().usageLog.create({ data: { userId, promptId: promptId ?? null,
-        action: "evaluate", model: run.model, provider: run.provider, tokensIn: run.tokensIn,
-        tokensOut: run.tokensOut, latencyMs: run.latencyMs, success: !run.error } });
-    }
-    await getDb().analytics.create({ data: { userId, promptId: promptId ?? null, action: "evaluate",
-      metadata: JSON.parse(JSON.stringify({ ...evaluation, rubric: parseResult.data.rubric })) } });
+    await Promise.all([
+      ...evaluation.runs.map((run) =>
+        getDb().usageLog.create({
+          data: {
+            userId,
+            promptId: promptId ?? null,
+            action: "evaluate",
+            model: run.model,
+            provider: run.provider,
+            tokensIn: run.tokensIn,
+            tokensOut: run.tokensOut,
+            latencyMs: run.latencyMs,
+            success: !run.error,
+          },
+        })
+      ),
+      getDb().analytics.create({
+        data: {
+          userId,
+          promptId: promptId ?? null,
+          action: "evaluate",
+          metadata: JSON.parse(JSON.stringify({ ...evaluation, rubric: parseResult.data.rubric })),
+        },
+      }),
+    ]);
 
     return jsonResponse(
       {
