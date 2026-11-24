@@ -19,7 +19,6 @@ export function Logo({ className = "", showText = true, size = 26 }: LogoProps) 
           alt="Prompt+ Logo"
           width={iconSize}
           height={iconSize}
-          unoptimized
           priority
           className="rounded-xl object-contain drop-shadow-sm transition-transform duration-300 group-hover:scale-105 shrink-0"
         />

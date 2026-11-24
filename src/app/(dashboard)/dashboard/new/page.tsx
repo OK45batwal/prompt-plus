@@ -2,6 +2,7 @@
 import Link from "next/link";
 
 import { useState, useRef, useEffect, Suspense, type KeyboardEvent } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { accountStorageKey } from "@/lib/account-storage";
@@ -31,14 +32,30 @@ import { openAIPlatform } from "@/lib/platform-redirect";
 import { MODELS, DEFAULT_MODEL_ID, getModelById, canIncurProviderCharges, providerLabel } from "@/lib/models";
 import { ModelSelector } from "@/components/studio/model-selector";
 import { ContextMemoryPanel } from "@/components/studio/context-memory-panel";
-import { LiveEvaluation } from "@/components/studio/live-evaluation";
 import { isScore } from "@/lib/score-summary";
-import { ScoreBreakdown } from "@/components/studio/score-breakdown";
-import { ExportCodeModal } from "@/components/prompts/export-code-modal";
-import { LoopTraceCard } from "@/components/studio/loop-trace-card";
-import { PromptDiff } from "@/components/studio/prompt-diff";
 import { OutputContractSelector, type OutputContractConfig } from "@/components/studio/output-contract-selector";
 import { EnhancementFeedback } from "@/components/studio/enhancement-feedback";
+
+const LiveEvaluation = dynamic(
+  () => import("@/components/studio/live-evaluation").then((mod) => mod.LiveEvaluation),
+  { ssr: false }
+);
+const ScoreBreakdown = dynamic(
+  () => import("@/components/studio/score-breakdown").then((mod) => mod.ScoreBreakdown),
+  { ssr: false }
+);
+const ExportCodeModal = dynamic(
+  () => import("@/components/prompts/export-code-modal").then((mod) => mod.ExportCodeModal),
+  { ssr: false }
+);
+const LoopTraceCard = dynamic(
+  () => import("@/components/studio/loop-trace-card").then((mod) => mod.LoopTraceCard),
+  { ssr: false }
+);
+const PromptDiff = dynamic(
+  () => import("@/components/studio/prompt-diff").then((mod) => mod.PromptDiff),
+  { ssr: false }
+);
 import {
   DropdownMenu,
   DropdownMenuContent,

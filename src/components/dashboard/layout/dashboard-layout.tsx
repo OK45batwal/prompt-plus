@@ -1,12 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { MobileNav } from "./mobile-nav";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { CommandPalette } from "../command-palette";
-import { LiveBackground } from "@/components/ui/live-background";
+import { LiveBackgroundLazy } from "@/components/ui/live-background-lazy";
+
+const CommandPalette = dynamic(
+  () => import("../command-palette").then((mod) => mod.CommandPalette),
+  { ssr: false }
+);
 
 export function DashboardLayout({ children, isAdmin }: { children: React.ReactNode; isAdmin?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -14,7 +19,7 @@ export function DashboardLayout({ children, isAdmin }: { children: React.ReactNo
   return (
     <div className="flex flex-col min-h-dvh bg-background relative overflow-x-hidden">
       {/* Subtle Ambient Live Background */}
-      <LiveBackground className="opacity-35 dark:opacity-45" />
+      <LiveBackgroundLazy className="opacity-35 dark:opacity-45" />
 
       {/* Global Command Palette */}
       <CommandPalette />

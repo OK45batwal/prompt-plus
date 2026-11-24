@@ -1,9 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { PromptDemo } from "@/components/marketing/prompt-demo";
+
+const PromptDemo = dynamic(
+  () => import("@/components/marketing/prompt-demo").then((mod) => mod.PromptDemo),
+  {
+    loading: () => (
+      <div
+        className="min-h-[460px] rounded-2xl border border-border/60 bg-card/50 animate-pulse"
+        aria-hidden="true"
+      />
+    ),
+  }
+);
 import {
   ChatGptLogo,
   ClaudeLogo,

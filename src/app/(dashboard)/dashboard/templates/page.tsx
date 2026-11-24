@@ -1,8 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { Search, Copy, Check, FileText, Mail, Code, Share2, Book, ShoppingBag, BadgeCheck, Terminal, GitFork, Sparkles } from "lucide-react";
-import { ExportCodeModal } from "@/components/prompts/export-code-modal";
+
+const ExportCodeModal = dynamic(
+  () => import("@/components/prompts/export-code-modal").then((mod) => mod.ExportCodeModal),
+  { ssr: false }
+);
 
 interface TemplateItem {
   id: string;

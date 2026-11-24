@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
-import { LiveBackground } from "@/components/ui/live-background";
+import { LiveBackgroundLazy } from "@/components/ui/live-background-lazy";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   const jsonLd = {
@@ -20,7 +20,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen relative overflow-x-hidden bg-background">
-      <LiveBackground />
+      <LiveBackgroundLazy />
       <div className="relative z-10">
         <script
           type="application/ld+json"

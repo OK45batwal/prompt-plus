@@ -1,9 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Sparkles, Book, History, Folder, LayoutTemplate, GitCompare, ArrowRight, Zap, TrendingUp, Loader2, RotateCcw, FileText } from "lucide-react";
-import { OnboardingTour } from "@/components/dashboard/onboarding-tour";
+
+const OnboardingTour = dynamic(
+  () => import("@/components/dashboard/onboarding-tour").then((mod) => mod.OnboardingTour),
+  { ssr: false }
+);
 import { EXTENSION_VERSION } from "@/lib/version";
 import { formatWhen } from "@/lib/format";
 import { STORAGE_KEYS } from "@/lib/storage-keys";

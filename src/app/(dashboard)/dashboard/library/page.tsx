@@ -1,12 +1,17 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Search, Plus, Grid, List, Book, Star, Sparkles, Copy, Check, Code, FileText, GraduationCap, Megaphone, ChartLine, Briefcase, Lightbulb, Terminal, Pencil, Tag, X } from "lucide-react";
 import { curatedPrompts } from "@/lib/curated-prompts";
 import { useToast } from "@/components/ui/toast";
-import { ExportCodeModal } from "@/components/prompts/export-code-modal";
 import { parseTags, normalizeTags } from "@/lib/prompts/tags";
+
+const ExportCodeModal = dynamic(
+  () => import("@/components/prompts/export-code-modal").then((mod) => mod.ExportCodeModal),
+  { ssr: false }
+);
 
 interface Prompt {
   id: string;

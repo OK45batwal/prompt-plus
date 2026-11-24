@@ -763,7 +763,7 @@ export default function SettingsPage() {
                           <Loader2 className="h-6 w-6 text-primary animate-spin" />
                         ) : avatar ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={avatar} alt="Profile avatar" className="w-full h-full object-cover" />
+                          <img src={avatar} alt="Profile avatar" width={64} height={64} decoding="async" className="w-full h-full object-cover" />
                         ) : (
                           <User className="h-8 w-8 text-muted-foreground" />
                         )}
@@ -823,7 +823,7 @@ export default function SettingsPage() {
                               title={preset.name}
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={preset.url} alt={preset.name} className="w-full h-full object-cover" />
+                              <img src={preset.url} alt={preset.name} width={36} height={36} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                             </button>
                           ))}
                         </div>
