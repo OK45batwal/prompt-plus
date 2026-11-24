@@ -13,7 +13,7 @@ export const GET = withAuth(async (req: NextRequest, { userId, requestId }) => {
 
   const collection = await getDb().collection.findFirst({
     where: { id, userId },
-    include: { prompts: { where: { deletedAt: null } } },
+    include: { prompts: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100 } },
   });
 
   if (!collection) {
@@ -33,6 +33,7 @@ export const DELETE = withAuth(async (req: NextRequest, { userId, requestId }) =
 
   const existing = await getDb().collection.findFirst({
     where: { id, userId },
+    select: { id: true },
   });
 
   if (!existing) {
@@ -40,13 +41,15 @@ export const DELETE = withAuth(async (req: NextRequest, { userId, requestId }) =
   }
 
   // Delete collection and unlink related prompts
-  await getDb().prompt.updateMany({
-    where: { collectionId: id, userId },
-    data: { collectionId: null },
-  });
-  await getDb().collection.deleteMany({
-    where: { id, userId },
-  });
+  await Promise.all([
+    getDb().prompt.updateMany({
+      where: { collectionId: id, userId },
+      data: { collectionId: null },
+    }),
+    getDb().collection.deleteMany({
+      where: { id, userId },
+    }),
+  ]);
 
   return jsonResponse(
     { message: "Collection deleted successfully", id },
@@ -71,6 +74,7 @@ export const PATCH = withAuth(async (req: NextRequest, { userId, requestId }) =>
 
   const existing = await getDb().collection.findFirst({
     where: { id, userId },
+    select: { id: true },
   });
 
   if (!existing) {

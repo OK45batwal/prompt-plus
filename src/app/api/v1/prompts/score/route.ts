@@ -55,6 +55,7 @@ export const POST = withAuth(
 
     const userKey = await getDb().apiKey.findFirst({
       where: { userId, isActive: true, provider: { in: ["openai", "anthropic", "google", "openrouter", "nvidia"] } },
+      select: { apiKeyEnc: true, provider: true },
     });
 
     let apiKey: string | undefined;
@@ -111,8 +112,10 @@ Return ONLY raw valid JSON, with no markdown formatting or commentary.`;
     }
 
     try {
-      const enhanced = await assess(text);
-      const original = savedPrompt ? await assess(savedPrompt.originalText) : null;
+      const [enhanced, original] = await Promise.all([
+        assess(text),
+        savedPrompt ? assess(savedPrompt.originalText) : Promise.resolve(null),
+      ]);
       const paired = original && original.model === enhanced.model && original.provider === enhanced.provider;
       const score = { ...enhanced.score, source: "llm" as const, measuredBy: "llm" as const,
         measuredTotal: enhanced.score.total, originalTotal: paired ? original.score.total : null,

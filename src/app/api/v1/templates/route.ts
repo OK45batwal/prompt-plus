@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
   const dbTemplates = await getDb().template.findMany({
     where,
     orderBy: { usageCount: "desc" },
+    take: 100,
   }).catch(() => []);
 
   // Filter fallback official templates

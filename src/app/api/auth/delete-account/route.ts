@@ -11,8 +11,10 @@ export const DELETE = withAuth(
       return jsonResponse({ error: rateLimitMessage(rl) }, { status: rateLimitStatus(rl), headers: getRateLimitHeaders(rl), rateLimit: rl, requestId });
     }
 
-    await getDb().usageLog.deleteMany({ where: { userId } });
-    await getDb().analytics.deleteMany({ where: { userId } });
+    await Promise.all([
+      getDb().usageLog.deleteMany({ where: { userId } }),
+      getDb().analytics.deleteMany({ where: { userId } }),
+    ]);
     await getDb().user.delete({ where: { id: userId } });
 
     return jsonResponse({ message: "Account deleted. All associated data has been permanently removed." }, { requestId });

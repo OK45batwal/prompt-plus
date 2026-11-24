@@ -60,6 +60,7 @@ export const GET = withAuth(
     getDb().prompt.findMany({
       where: { score: { not: Prisma.JsonNull }, deletedAt: null },
       select: { score: true },
+      take: 5000,
     }),
   ]);
 

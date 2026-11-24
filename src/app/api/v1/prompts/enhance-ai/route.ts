@@ -57,6 +57,7 @@ export const POST = withAuth(
         provider: targetProvider,
         isActive: true,
       },
+      select: { id: true, apiKeyEnc: true },
     });
 
     let apiKey: string | undefined = userApiKey;
@@ -191,6 +192,7 @@ export const POST = withAuth(
             const latestVersion = await getDb().version.findFirst({
               where: { promptId: activePromptId },
               orderBy: { version: "desc" },
+              select: { version: true },
             });
             const nextVer = (latestVersion?.version || 0) + 1;
             await getDb().version.create({

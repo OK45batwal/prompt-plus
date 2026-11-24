@@ -53,6 +53,7 @@ model Account {
   user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+  @@index([userId])
   @@map("accounts")
 }
 
@@ -63,6 +64,7 @@ model Session {
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@map("sessions")
 }
 
@@ -105,7 +107,9 @@ model Prompt {
   @@index([userId])
   @@index([collectionId])
   @@index([createdAt])
+  @@index([deletedAt])
   @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, deletedAt, createdAt(sort: Desc)])
   @@index([userId, category])
   @@map("prompts")
 }
@@ -139,6 +143,7 @@ model Collection {
   prompts     Prompt[]
 
   @@index([userId])
+  @@index([userId, name])
   @@map("collections")
 }
 model Template {
@@ -161,6 +166,8 @@ model Template {
 
   @@index([category])
   @@index([isOfficial])
+  @@index([usageCount(sort: Desc)])
+  @@index([category, usageCount(sort: Desc)])
   @@map("templates")
 }
 
@@ -198,6 +205,7 @@ model ApiKey {
 
   @@unique([userId, provider])
   @@index([userId])
+  @@index([userId, isActive])
   @@map("api_keys")
 }
 
@@ -222,6 +230,7 @@ model UsageLog {
 
   @@index([userId])
   @@index([createdAt])
+  @@index([userId, createdAt(sort: Desc)])
   @@index([userId, action, createdAt(sort: Desc)])
   @@map("usage_logs")
 }
@@ -240,6 +249,7 @@ model Analytics {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])
   @@index([action])
   @@index([createdAt])
   @@map("analytics")

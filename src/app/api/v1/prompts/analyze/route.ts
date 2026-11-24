@@ -70,6 +70,7 @@ export const POST = withAuth(
 
     const userKey = await getDb().apiKey.findFirst({
       where: { userId, isActive: true },
+      select: { apiKeyEnc: true, provider: true },
     });
 
     let apiKey: string | undefined;
