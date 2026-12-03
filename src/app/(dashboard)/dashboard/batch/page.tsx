@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, Sparkles, Copy, Check, ExternalLink } from "lucide-react";
 import { openAIPlatform } from "@/lib/platform-redirect";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 interface BatchResult {
   input: string;
@@ -63,12 +64,10 @@ export default function BatchPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-semibold text-sm">Batch Optimizer</h2>
-        <p className="text-xs text-muted-foreground">
-          Paste many prompts — one per line — and enhance them all in one pass.
-        </p>
-      </div>
+      <PageHeader
+        title="Batch Optimizer"
+        description="Paste many prompts — one per line — and enhance them all in one pass."
+      />
 
       <div className="p-3 rounded-lg border bg-card space-y-2">
         <textarea

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { EXTENSION_STORE_URL } from "@/lib/version";
+import { PageHeader } from "@/components/dashboard/page-header";
 import {
   User,
   Key,
@@ -680,27 +681,28 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5 max-w-6xl mx-auto pb-16">
       {/* Top Header & Save Button */}
-      <div className="flex items-center justify-between border-b pb-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Settings & Engine Control</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Profile, processing preferences, API keys, theme, privacy, and extension connection</p>
-        </div>
-        <button
-          type="button"
-          onClick={handleSaveAll}
-          className="h-9 inline-flex items-center justify-center rounded-xl bg-primary text-primary-foreground px-4 text-xs font-semibold hover:bg-primary/90 transition-all shadow-xs active:scale-95"
-        >
-          {saved ? (
-            <>
-              <Check className="h-3.5 w-3.5 mr-1.5" /> Saved
-            </>
-          ) : (
-            <>
-              <Save className="h-3.5 w-3.5 mr-1.5" /> Save Changes
-            </>
-          )}
-        </button>
-      </div>
+      <PageHeader
+        className="border-b pb-4"
+        title="Settings & Engine Control"
+        description="Profile, processing preferences, API keys, theme, privacy, and extension connection"
+        actions={
+          <button
+            type="button"
+            onClick={handleSaveAll}
+            className="h-9 inline-flex items-center justify-center rounded-xl bg-primary text-primary-foreground px-4 text-xs font-semibold hover:bg-primary/90 transition-all shadow-xs active:scale-95"
+          >
+            {saved ? (
+              <>
+                <Check className="h-3.5 w-3.5 mr-1.5" /> Saved
+              </>
+            ) : (
+              <>
+                <Save className="h-3.5 w-3.5 mr-1.5" /> Save Changes
+              </>
+            )}
+          </button>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         {/* Sidebar Nav */}

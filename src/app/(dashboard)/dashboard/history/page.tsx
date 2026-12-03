@@ -12,6 +12,7 @@ import { formatWhen } from "@/lib/format";
 
 import { isScore } from "@/lib/score-summary";
 import { MODELS } from "@/lib/models";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 interface HistoryItem {
   id: string;
@@ -196,22 +197,22 @@ export default function HistoryPage() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-semibold text-sm">Prompt History</h2>
-          <p className="text-xs text-muted-foreground">{loading ? "Loading..." : `${history.length} saved prompts`}</p>
-        </div>
-        {history.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowClearConfirm(true)}
-            className="h-8 px-3 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 text-xs font-medium transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>Clear All History</span>
-          </button>
-        )}
-      </div>
+      <PageHeader
+        title="Prompt History"
+        description={loading ? "Loading..." : `${history.length} saved prompts`}
+        actions={
+          history.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowClearConfirm(true)}
+              className="h-8 px-3 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 text-xs font-medium transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Clear All History</span>
+            </button>
+          ) : undefined
+        }
+      />
 
       <div className="max-w-4xl">
         {/* Search */}

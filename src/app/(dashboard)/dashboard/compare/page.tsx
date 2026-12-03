@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Plus, X, Copy, Check, GitCompare, LayoutGrid, Loader2 } from "lucide-react";
 import { PromptDiff } from "@/components/dashboard/prompt-diff";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 interface ComparisonItem {
   id: string;
@@ -73,41 +74,36 @@ export default function ComparePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="font-semibold text-sm">Compare Prompts</h2>
-          <p className="text-xs text-muted-foreground">
-            Compare how prompts are worded, not how models answer. Grading runs on a connected model provider; without
-            one, prompts stay unmeasured and only the text comparison is available. Verify real outputs in the Studio.
-          </p>
-        </div>
-
-        {/* View Mode Toggle */}
-        <div role="group" aria-label="Comparison view" className="flex shrink-0 items-center whitespace-nowrap p-1 rounded-lg border bg-muted/50 text-xs font-medium">
-          <button
-            type="button"
-            aria-pressed={mode === "side-by-side"}
-            onClick={() => setMode("side-by-side")}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-              mode === "side-by-side" ? "bg-background text-foreground shadow-sm font-semibold" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            Side-by-Side
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "diff"}
-            onClick={() => setMode("diff")}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-              mode === "diff" ? "bg-background text-foreground shadow-sm font-semibold" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <GitCompare className="h-3.5 w-3.5" />
-            Changes
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Compare Prompts"
+        description="Compare how prompts are worded, not how models answer. Grading runs on a connected model provider; without one, prompts stay unmeasured and only the text comparison is available. Verify real outputs in the Studio."
+        actions={
+          <div role="group" aria-label="Comparison view" className="flex shrink-0 items-center whitespace-nowrap p-1 rounded-lg border bg-muted/50 text-xs font-medium">
+            <button
+              type="button"
+              aria-pressed={mode === "side-by-side"}
+              onClick={() => setMode("side-by-side")}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                mode === "side-by-side" ? "bg-background text-foreground shadow-sm font-semibold" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Side-by-Side
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "diff"}
+              onClick={() => setMode("diff")}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                mode === "diff" ? "bg-background text-foreground shadow-sm font-semibold" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <GitCompare className="h-3.5 w-3.5" />
+              Changes
+            </button>
+          </div>
+        }
+      />
 
       {gradingNotice && (
         <p role="status" className="border-l-2 border-border pl-2 text-xs text-muted-foreground">
