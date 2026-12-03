@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Loader2, Play, Copy, Check, ExternalLink } from "lucide-react";
 import { openAIPlatform } from "@/lib/platform-redirect";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 type ProviderId = "openai" | "anthropic" | "openrouter" | "nvidia" | "google";
 
@@ -76,12 +77,10 @@ export default function ModelLabPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-semibold text-sm">Model Lab</h2>
-        <p className="text-xs text-muted-foreground">
-          Run one prompt across multiple AI models side-by-side and read each response as the model returned it.
-        </p>
-      </div>
+      <PageHeader
+        title="Model Lab"
+        description="Run one prompt across multiple AI models side-by-side and read each response as the model returned it."
+      />
 
       <div className="rounded-lg border bg-muted/40 p-3 space-y-1 text-xs text-muted-foreground">
         <p className="font-medium text-foreground">Before you run</p>

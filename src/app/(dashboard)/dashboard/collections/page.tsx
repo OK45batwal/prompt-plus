@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Plus, Folder, Edit, Trash2, X } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 interface Collection {
   id: string;
@@ -121,18 +122,18 @@ export default function CollectionsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-semibold text-sm">Collections</h2>
-          <p className="text-xs text-muted-foreground">{collections.length} collections</p>
-        </div>
-        <button
-          onClick={() => setShowNewModal(true)}
-          className="h-8 inline-flex items-center justify-center rounded-lg bg-foreground text-background px-3 text-xs font-medium hover:bg-foreground/90 transition-colors"
-        >
-          <Plus className="h-3.5 w-3.5 mr-1" /> New Collection
-        </button>
-      </div>
+      <PageHeader
+        title="Collections"
+        description={`${collections.length} collections`}
+        actions={
+          <button
+            onClick={() => setShowNewModal(true)}
+            className="h-8 inline-flex items-center justify-center rounded-lg bg-foreground text-background px-3 text-xs font-medium hover:bg-foreground/90 transition-colors"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" /> New Collection
+          </button>
+        }
+      />
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { accountStorageKey } from "@/lib/account-storage";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
+import { PageHeader } from "@/components/dashboard/page-header";
 import {
   Sparkles,
   Copy,
@@ -721,16 +722,16 @@ function PromptBuilderPage() {
       <p aria-live="polite" className="sr-only">{announcement}</p>
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="font-semibold text-sm">Prompt Builder</h2>
-          <p className="text-xs text-muted-foreground">Turn a rough request into a structured prompt you can reuse.</p>
-        </div>
-        <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          Free — no API key required
-        </span>
-      </div>
+      <PageHeader
+        title="Prompt Builder"
+        description="Turn a rough request into a structured prompt you can reuse."
+        actions={
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Free — no API key required
+          </span>
+        }
+      />
 
       {errorNotice && (
         <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between">

@@ -7,6 +7,7 @@ import { Search, Plus, Grid, List, Book, Star, Sparkles, Copy, Check, Code, File
 import { curatedPrompts } from "@/lib/curated-prompts";
 import { useToast } from "@/components/ui/toast";
 import { parseTags, normalizeTags } from "@/lib/prompts/tags";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 const ExportCodeModal = dynamic(
   () => import("@/components/prompts/export-code-modal").then((mod) => mod.ExportCodeModal),
@@ -201,20 +202,19 @@ export default function LibraryPage() {
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-linear-to-r from-accent/60 via-card to-accent/30 border shadow-sm">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Prompt Library</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Your saved prompts, plus a curated collection you can copy from.
-          </p>
-        </div>
-        <Link
-          href="/dashboard/new"
-          className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-foreground text-background text-sm font-medium hover:bg-foreground/90 transition-all shadow-sm active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Plus className="h-4 w-4" /> New Prompt
-        </Link>
-      </div>
+      <PageHeader
+        className="p-5 sm:p-6 rounded-2xl bg-linear-to-r from-accent/60 via-card to-accent/30 border shadow-sm"
+        title="Prompt Library"
+        description="Your saved prompts, plus a curated collection you can copy from."
+        actions={
+          <Link
+            href="/dashboard/new"
+            className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-foreground text-background text-sm font-medium hover:bg-foreground/90 transition-all shadow-sm active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="h-4 w-4" /> New Prompt
+          </Link>
+        }
+      />
 
       {/* SECTION 1: MY SAVED PROMPTS */}
       <div className="space-y-4">

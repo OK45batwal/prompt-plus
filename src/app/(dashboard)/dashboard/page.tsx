@@ -9,6 +9,7 @@ const OnboardingTour = dynamic(
   () => import("@/components/dashboard/onboarding-tour").then((mod) => mod.OnboardingTour),
   { ssr: false }
 );
+import { PageHeader } from "@/components/dashboard/page-header";
 import { EXTENSION_VERSION } from "@/lib/version";
 import { formatWhen } from "@/lib/format";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
@@ -116,32 +117,31 @@ export default function DashboardPage() {
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Start here: begin a new prompt, or resume the draft the Studio kept. */}
       <div className="double-bezel-outer">
-        <div className="double-bezel-inner p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Welcome back</h2>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-xl leading-relaxed">
-              Turn a rough request into a structured prompt you can reuse.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/dashboard/new"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-xs sm:text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>Enhance a prompt</span>
-            </Link>
-            {hasDraft && (
+        <PageHeader
+          className="double-bezel-inner p-6 sm:p-7"
+          title="Welcome back"
+          description="Turn a rough request into a structured prompt you can reuse."
+          actions={
+            <>
               <Link
                 href="/dashboard/new"
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-5 text-xs sm:text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-xs sm:text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <RotateCcw className="h-4 w-4" />
-                <span>Resume draft</span>
+                <Sparkles className="h-4 w-4" />
+                <span>Enhance a prompt</span>
               </Link>
-            )}
-          </div>
-        </div>
+              {hasDraft && (
+                <Link
+                  href="/dashboard/new"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-5 text-xs sm:text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Resume draft</span>
+                </Link>
+              )}
+            </>
+          }
+        />
       </div>
 
       {/* Interactive First-Use Onboarding Tour */}

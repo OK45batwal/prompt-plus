@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Download, RefreshCw, ArrowUpRight, Activity } from "lucide-react";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 type AnalyticsData = {
   kpis: {
@@ -64,21 +65,22 @@ export default function AnalyticsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-12">
-      <header className="flex flex-wrap items-end justify-between gap-5 border-b pb-6">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground mb-2">YOUR WORKSPACE / ACTIVITY</p>
-          <h1 className="text-3xl font-semibold tracking-tight">Analytics</h1>
-          <p className="mt-2 text-sm text-muted-foreground max-w-xl">A record of your prompts and model requests. Missing measurements stay empty.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="analytics-range">Reporting period</label>
-          <select id="analytics-range" value={range} onChange={e => setRange(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm">
-            <option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
-          </select>
-          <button type="button" onClick={() => setRefresh(n => n + 1)} disabled={loading} aria-label="Refresh analytics" className="rounded-lg border p-2.5 hover:bg-muted disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
-          <button type="button" onClick={exportData} disabled={!data || loading || !!error} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"><Download className="h-4 w-4" /> Export</button>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="YOUR WORKSPACE / ACTIVITY"
+        title="Analytics"
+        description="A record of your prompts and model requests. Missing measurements stay empty."
+        className="border-b pb-6"
+        actions={
+          <>
+            <label className="sr-only" htmlFor="analytics-range">Reporting period</label>
+            <select id="analytics-range" value={range} onChange={e => setRange(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm">
+              <option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
+            </select>
+            <button type="button" onClick={() => setRefresh(n => n + 1)} disabled={loading} aria-label="Refresh analytics" className="rounded-lg border p-2.5 hover:bg-muted disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
+            <button type="button" onClick={exportData} disabled={!data || loading || !!error} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"><Download className="h-4 w-4" /> Export</button>
+          </>
+        }
+      />
 
       {error ? <div role="alert" className="rounded-xl border border-destructive/30 p-5"><p>{error}</p><button className="mt-3 underline text-sm" onClick={() => setRefresh(n => n + 1)}>Retry</button></div>
         : loading ? <div role="status" aria-label="Loading analytics" className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-36 rounded-xl bg-muted animate-pulse" />)}</div>

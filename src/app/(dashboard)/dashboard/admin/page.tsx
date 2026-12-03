@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Shield, Users, FileText, Activity, Key, Database, AlertTriangle, Loader2, ChevronDown, ChevronUp } from "lucide-react";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 interface AdminStats {
   users: { total: number; verified: number; unverified: number; deleted: number; signups7d: number };
@@ -52,7 +53,7 @@ export default function AdminPage() {
   if (error) {
     return (
       <div className="space-y-4">
-        <div className="flex items-center gap-2"><Shield className="h-5 w-5" /><h2 className="font-semibold text-sm">Admin Panel</h2></div>
+        <PageHeader leading={<Shield className="h-5 w-5 shrink-0" />} title="Admin Panel" />
         <div className="p-6 rounded-lg border bg-card text-center">
           <AlertTriangle className="h-8 w-8 text-amber-500 mx-auto mb-2" />
           <p className="text-sm font-medium">Access Denied</p>
@@ -66,11 +67,11 @@ export default function AdminPage() {
 
   return (
     <div className="space-y-6 max-w-6xl">
-      <div className="flex items-center gap-2">
-        <Shield className="h-5 w-5" />
-        <h2 className="font-semibold text-sm">Admin Panel</h2>
-        <span className="text-xs text-muted-foreground ml-auto">Live data from production DB</span>
-      </div>
+      <PageHeader
+        leading={<Shield className="h-5 w-5 shrink-0" />}
+        title="Admin Panel"
+        actions={<span className="text-xs text-muted-foreground">Live data from production DB</span>}
+      />
 
       {/* Users */}
       <div>

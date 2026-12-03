@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { Search, Copy, Check, FileText, Mail, Code, Share2, Book, ShoppingBag, BadgeCheck, Terminal, GitFork, Sparkles } from "lucide-react";
+import { PageHeader } from "@/components/dashboard/page-header";
 
 const ExportCodeModal = dynamic(
   () => import("@/components/prompts/export-code-modal").then((mod) => mod.ExportCodeModal),
@@ -147,12 +148,10 @@ export default function TemplatesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-semibold text-sm">Template Marketplace</h2>
-          <p className="text-xs text-muted-foreground">Pick a template, see the inputs it needs, then customise it for your task.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Template Marketplace"
+        description="Pick a template, see the inputs it needs, then customise it for your task."
+      />
 
       <div className="max-w-6xl">
         {/* Filters */}
