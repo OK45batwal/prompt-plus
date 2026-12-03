@@ -327,8 +327,8 @@ export function PromptDemo() {
         <div className="lg:col-span-7 p-4 sm:p-5 bg-background flex flex-col justify-between gap-4">
           <div className="space-y-3">
             {/* View Switcher Tabs */}
-            <div className="flex items-center justify-between pb-2 border-b border-border/50">
-              <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border/60" role="tablist" aria-label="Output View">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50">
+              <div className="flex flex-wrap items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border/60" role="tablist" aria-label="Output View">
                 <button
                   type="button"
                   role="tab"
@@ -396,7 +396,7 @@ export function PromptDemo() {
 
                 <Link
                   href={studioHandoffUrl}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/30 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-all active:scale-95 ${focusRing}`}
+                  className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/30 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-all active:scale-95 ${focusRing}`}
                 >
                   <span>Open in Studio</span>
                   <ArrowRight className="h-3 w-3" />
@@ -471,6 +471,17 @@ export function PromptDemo() {
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Mobile Open in Studio CTA (below output on mobile) */}
+          <div className="sm:hidden">
+            <Link
+              href={studioHandoffUrl}
+              className={`w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-primary/10 border border-primary/30 text-xs font-semibold text-primary hover:bg-primary/20 transition-all active:scale-[0.98] ${focusRing}`}
+            >
+              <span>Open in Studio</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
 
           {/* Footer Telemetry */}

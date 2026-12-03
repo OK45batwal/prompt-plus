@@ -36,7 +36,7 @@
   --popover: #ffffff;
   --popover-fg: #18181b;
   --muted: #f4f4f5;
-  --muted-fg: #6b6b70;
+  --muted-fg: #52525b;
   --border: #e4e4e7;
   --input: #e4e4e7;
   --brand-rgb: 14, 116, 144;
@@ -61,7 +61,7 @@
   --popover: #121215;
   --popover-fg: #f4f4f5;
   --muted: #1a1a1e;
-  --muted-fg: #9a9aa1;
+  --muted-fg: #a1a1aa;
   --border: #1e1e24;
   --input: #1e1e24;
   --brand-rgb: 6, 182, 212;
@@ -291,15 +291,31 @@ html.theme-transition body {
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(16px);
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.6);
 }
 .dark .glass-card {
-  background: rgba(18, 18, 21, 0.75);
+  background: rgba(18, 18, 21, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.faq-surface {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+}
+
+.hero-mesh {
+  background-image:
+    radial-gradient(ellipse 80% 60% at 25% 15%, rgba(14, 116, 144, 0.09), transparent 70%),
+    radial-gradient(ellipse 65% 55% at 78% 20%, rgba(14, 116, 144, 0.06), transparent 65%);
+}
+.dark .hero-mesh {
+  background-image:
+    radial-gradient(ellipse 80% 60% at 25% 15%, rgba(6, 182, 212, 0.14), transparent 70%),
+    radial-gradient(ellipse 65% 55% at 78% 20%, rgba(6, 182, 212, 0.08), transparent 65%);
 }
 
 .subtle-grid {

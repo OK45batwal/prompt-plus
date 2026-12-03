@@ -57,30 +57,42 @@ const compatibility = [
 const pipelineStages = [
   {
     step: "01",
-    name: "Intent Extraction",
-    tag: "Deconstruction",
-    desc: "Isolates the core technical objective, programming languages, and implicit assumptions from casual wording.",
+    name: "Pin down the goal",
+    tag: "Goal",
+    desc: "Pulls out what you actually want built, the stack you're using, and any implied requirements.",
+    whatItDoes: "Turns a one-line wish into a concrete engineering task with your target language and runtime.",
+    before: "Fix bugs in my Python web scraper and optimize connection leaks",
+    after: "Inspect the provided AsyncIO + Playwright scraper, locate socket leaks, and refactor connection pooling.",
     icon: Terminal,
   },
   {
     step: "02",
-    name: "Persona Framing",
-    tag: "Role Scaffolding",
-    desc: "Anchors the LLM with senior domain specialization (e.g., Staff Systems Architect, SRE) to invoke deeper reasoning.",
+    name: "Set the right expertise",
+    tag: "Context",
+    desc: "Frames the request with the right domain perspective so the model skips generic advice.",
+    whatItDoes: "Adds a targeted role so the reply uses production patterns instead of beginner boilerplate.",
+    before: "Fix bugs in my Python web scraper...",
+    after: "Act as a Senior Python Systems Engineer specializing in AsyncIO and Playwright.",
     icon: Cpu,
   },
   {
     step: "03",
-    name: "Constraint Injection",
+    name: "Add edge-case guardrails",
     tag: "Guardrails",
-    desc: "Specifies strict error boundaries, security standards, and negative instructions to prevent hallucinations.",
+    desc: "Spells out error handling, security boundaries, and what the model should avoid.",
+    whatItDoes: "Prevents silent failures and unsafe shortcuts by stating runtime constraints up front.",
+    before: "...and optimize connection leaks",
+    after: "Use Python 3.12, jittered exponential backoff, and clean context-manager teardown on SIGINT.",
     icon: ShieldCheck,
   },
   {
     step: "04",
-    name: "Contract Formatting",
-    tag: "Verification",
-    desc: "Defines exact output structure (numbered phases, JSON schemas, runnable verification commands) for predictable parsing.",
+    name: "Lock the output format",
+    tag: "Format",
+    desc: "Defines the exact deliverables—steps, code, or verification checks—so the reply is ready to use.",
+    whatItDoes: "Requests a structured response with a runnable check so you can verify the fix immediately.",
+    before: "(No output structure specified)",
+    after: "1. Root cause summary (3 bullets)  2. Refactored Python script  3. Verification command",
     icon: FileCode,
   },
 ];
@@ -192,7 +204,7 @@ Diagnose query latency across an append-heavy \`audit_logs\` table and design an
 const faqs = [
   {
     q: "Is Prompt+ free to use?",
-    a: "Yes. There is no paywall and no credit card required. Prompts are enhanced using our built-in deterministic engine, locally via Chrome's Gemini Nano on-device AI, or with your own provider API keys.",
+    a: "Yes. There is no paywall and no credit card required. You can enhance prompts for free using the built-in deterministic engine or Chrome's on-device Gemini Nano; cloud models run using your own provider API keys.",
   },
   {
     q: "Do I need to sign up to enhance prompts?",
@@ -250,20 +262,11 @@ export default function LandingPage() {
   return (
     <div className="relative overflow-hidden bg-transparent selection:bg-primary/20 selection:text-primary min-h-screen">
       {/* 1. Hero Section with Live Playground */}
-      <section id="playground" className="pt-28 pb-14 sm:pb-22 px-4 sm:px-6">
+      <section id="playground" className="scroll-mt-24 relative hero-mesh pt-28 pb-14 sm:pb-22 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto w-full">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Hero Column */}
             <div className="lg:col-span-5 text-left" data-reveal>
-              {/* Status Badge */}
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/30 bg-primary/10 text-primary text-[11px] font-mono font-semibold tracking-wider uppercase mb-5 shadow-2xs">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
-                </span>
-                Deterministic Engine · Zero-Key Default
-              </div>
-
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.03em] leading-[1.08] text-balance">
                 Make your next prompt clearer.
               </h1>
@@ -296,10 +299,10 @@ export default function LandingPage() {
               </div>
 
               {/* Trust Indicators */}
-              <div className="mt-8 pt-6 border-t border-border/50 grid grid-cols-2 gap-3 text-xs text-muted-foreground font-mono">
+              <div className="mt-8 pt-6 border-t border-border/50 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-muted-foreground font-mono">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
-                  <span>Client-Side Encryption</span>
+                  <span>No API Key Required</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-primary shrink-0" />
@@ -319,8 +322,8 @@ export default function LandingPage() {
       {/* 2. Model Compatibility Strip */}
       <section className="py-10 sm:py-12 border-y border-border/60 bg-muted/20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <p className="text-center font-mono text-[11px] uppercase tracking-wider text-muted-foreground mb-6">
-            Compatible with any chat interface or model runtime
+          <p className="text-center text-sm text-muted-foreground mb-6">
+            In-chat dock for ChatGPT, Claude, Gemini &amp; DeepSeek · Plain-text copy for any model
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             {compatibility.map(({ name, logoSrc }) => (
@@ -348,58 +351,43 @@ export default function LandingPage() {
       </section>
 
       {/* 3. Horizontal Architecture Pipeline */}
-      <section id="pipeline" className="py-16 sm:py-24 px-4 sm:px-6">
+      <section id="pipeline" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-background">
         <div className="max-w-6xl mx-auto">
           <div className="max-w-2xl text-left" data-reveal>
-            <span className="font-mono text-xs font-semibold text-primary uppercase tracking-wider">
-              Architecture & Method
-            </span>
-            <h2 className="mt-2 text-2xl sm:text-4xl font-extrabold tracking-[-0.03em] text-balance">
-              Horizontal Compiler Pipeline
+            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.03em] text-balance">
+              From vague idea to clear instructions
             </h2>
             <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Every prompt travels through four sequential decomposition stages before delivery to an LLM.
+              Select a step to see how Prompt+ fills in what you meant to say, so you spend less time re-prompting.
             </p>
           </div>
 
-          {/* Horizontal Stepper Conduit */}
-          <div className="mt-12 relative" data-reveal>
-            {/* Horizontal progress beam line for desktop */}
-            <div className="hidden lg:block absolute top-1/2 left-0 right-0 h-0.5 bg-border/80 -translate-y-8 z-0">
-              <div className="h-full bg-linear-to-r from-primary via-cyan-400 to-primary animate-beam-pulse w-1/3" />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 relative z-10">
+          <div className="mt-10" data-reveal>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               {pipelineStages.map((stage, idx) => {
                 const Icon = stage.icon;
                 const isActive = activePipelineStep === idx;
                 return (
-                  <div
+                  <button
                     key={stage.step}
+                    type="button"
                     onClick={() => setActivePipelineStep(idx)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        setActivePipelineStep(idx);
-                      }
-                    }}
-                    style={{ transitionDelay: `${idx * 60}ms` }}
-                    className={`rounded-2xl border p-5 sm:p-6 flex flex-col justify-between hover-lift transition-all cursor-pointer ${focusRing} ${
+                    aria-pressed={isActive}
+                    className={`text-left rounded-2xl border p-5 flex flex-col justify-between transition-all cursor-pointer ${focusRing} ${
                       isActive
                         ? "border-primary bg-card shadow-md ring-1 ring-primary/20"
-                        : "border-border/80 bg-card/60 hover:bg-card"
+                        : "border-border/80 bg-card/70 hover:bg-card"
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between mb-4">
                         <span className="font-mono text-xs font-bold text-primary">{stage.step}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-accent text-muted-foreground border border-border/60">
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-accent text-muted-foreground border border-border/60">
                           {stage.tag}
                         </span>
                       </div>
-                      <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-4 transition-transform group-hover:scale-105">
-                        <Icon className="h-5 w-5" />
+                      <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
+                        <Icon className="h-4.5 w-4.5" />
                       </div>
                       <h3 className="text-base font-bold text-foreground">{stage.name}</h3>
                       <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -407,35 +395,65 @@ export default function LandingPage() {
                       </p>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-border/50 flex items-center justify-between text-[11px] font-mono text-muted-foreground">
-                      <span>Phase {idx + 1} of 4</span>
-                      <span className="text-primary font-semibold">Active</span>
+                    <div className="mt-4 pt-3 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
+                      Step {idx + 1} of 4
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
+
+            {/* Selected Stage Detail & Real Before/After Fragment */}
+            {(() => {
+              const selected = pipelineStages[activePipelineStep];
+              return (
+                <div className="mt-6 rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-4 border-b border-border/60">
+                    <div>
+                      <p className="text-xs font-mono text-primary font-semibold">
+                        Step {selected.step} · {selected.name}
+                      </p>
+                      <p className="mt-1 text-sm text-foreground/90 leading-relaxed">
+                        <span className="font-semibold text-foreground">What changes: </span>
+                        {selected.whatItDoes}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5">
+                      <p className="text-xs font-semibold text-muted-foreground mb-1.5">Before</p>
+                      <p className="font-mono text-xs text-foreground/85 leading-relaxed">
+                        &quot;{selected.before}&quot;
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5">
+                      <p className="text-xs font-semibold text-primary mb-1.5">After</p>
+                      <p className="font-mono text-xs text-foreground leading-relaxed">
+                        &quot;{selected.after}&quot;
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </section>
 
-      {/* 4. Horizontal Side-by-Side Comparison Plan ("Side Plan") */}
-      <section id="compare" className="py-16 sm:py-24 px-4 sm:px-6 border-t bg-muted/15">
+      {/* 4. Side-by-Side Prompt Transformation */}
+      <section id="compare" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 border-t bg-muted/15">
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6" data-reveal>
             <div className="max-w-2xl text-left">
-              <span className="font-mono text-xs font-semibold text-primary uppercase tracking-wider">
-                Horizontal Side Plan
-              </span>
-              <h2 className="mt-2 text-2xl sm:text-4xl font-extrabold tracking-[-0.03em] text-balance">
-                Side-by-side prompt transformation.
+              <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.03em] text-balance">
+                See what changes before you send
               </h2>
               <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
-                Compare the input request against the engineered Prompt+ specification across four disciplines.
+                Your original goal stays intact while missing context, edge-case rules, and output format are filled in.
               </p>
             </div>
 
-            {/* Horizontal Example Category Tabs */}
+            {/* Example Category Tabs */}
             <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-card border border-border/80 shadow-2xs" role="tablist" aria-label="Example Categories">
               {comparisonExamples.map((ex, idx) => (
                 <button
@@ -456,96 +474,80 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Horizontal Side-by-Side Conduit Structure */}
-          <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Left Card: Raw Request (5 cols) */}
+          {/* Balanced Two-Column Comparison */}
+          <div className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* Left Card: Original Request + Preserved Intent + Compact What Changed */}
             <div
               key={`${activeComparison.id}-raw`}
-              className="lg:col-span-5 rounded-2xl border border-border/80 bg-card p-5 sm:p-6 flex flex-col justify-between hover-lift transition-all animate-smooth-in"
+              className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 flex flex-col gap-5 animate-smooth-in"
               data-reveal
             >
-              <div>
-                <div className="flex items-baseline justify-between gap-3 pb-3 border-b border-border/50">
-                  <h3 className="text-sm font-bold flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-amber-500 inline-block animate-pulse" />
-                    Original Request
-                  </h3>
-                  <span className="text-xs font-mono text-muted-foreground">{activeComparison.category}</span>
-                </div>
-                <p className="mt-4 rounded-xl border border-border/70 bg-muted/30 p-4 font-mono text-xs text-foreground/90 leading-relaxed">
-                  &quot;{activeComparison.raw}&quot;
-                </p>
-
-                <div className="mt-6 space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider font-mono text-muted-foreground">
-                    Core Intent Preserved
-                  </h4>
-                  <ul className="space-y-2">
-                    {activeComparison.kept.map((item) => (
-                      <li key={item} className="flex items-start gap-2 text-xs text-muted-foreground">
-                        <Check className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" strokeWidth={2.5} />
-                        <span className="leading-relaxed">{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              <div className="flex items-baseline justify-between gap-3 pb-3 border-b border-border/50">
+                <h3 className="text-sm font-bold flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
+                  Original Request
+                </h3>
+                <span className="text-xs font-mono text-muted-foreground">{activeComparison.category}</span>
               </div>
 
-              <div className="mt-6 pt-3 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
+              <p className="rounded-xl border border-border/70 bg-muted/30 p-4 font-mono text-xs text-foreground/90 leading-relaxed">
+                &quot;{activeComparison.raw}&quot;
+              </p>
+
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold text-foreground">
+                  Core intent preserved
+                </h4>
+                <ul className="space-y-2">
+                  {activeComparison.kept.map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-xs text-muted-foreground">
+                      <Check className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" strokeWidth={2.5} />
+                      <span className="leading-relaxed">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-border/50">
+                <h4 className="text-xs font-semibold text-foreground">
+                  What changed
+                </h4>
+                <ul className="space-y-2">
+                  {activeComparison.added.map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-xs text-foreground/85">
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" strokeWidth={2.5} />
+                      <span className="leading-relaxed">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="pt-3 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
                 Raw input · Unstructured
               </div>
             </div>
 
-            {/* Center Animated Conduit (2 cols on desktop, horizontal connector) */}
-            <div className="lg:col-span-2 hidden lg:flex flex-col items-center justify-center p-2 text-center" aria-hidden="true">
-              <div className="w-full flex items-center justify-center relative">
-                <div className="h-0.5 w-full bg-border" />
-                <span className="absolute flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 border border-primary/30 text-primary animate-pulse-glow transition-transform hover:scale-110">
-                  <ArrowRight className="h-4 w-4" />
-                </span>
-              </div>
-              <span className="mt-3 font-mono text-[10px] text-primary uppercase font-bold tracking-wider">
-                Re-Engineered
-              </span>
-            </div>
-
-            {/* Right Card: Enhanced Structured Prompt (5 cols) */}
+            {/* Right Card: Enhanced Structured Prompt */}
             <div
               key={`${activeComparison.id}-enhanced`}
-              className="lg:col-span-5 rounded-2xl border border-primary/30 bg-primary/3 p-5 sm:p-6 flex flex-col justify-between hover-lift transition-all animate-smooth-in"
+              className="rounded-2xl border border-primary/30 bg-card p-5 sm:p-6 flex flex-col gap-5 animate-smooth-in"
               data-reveal
               style={{ transitionDelay: "70ms" }}
             >
-              <div>
-                <div className="flex items-baseline justify-between gap-3 pb-3 border-b border-primary/20">
-                  <h3 className="text-sm font-bold flex items-center gap-1.5 text-primary">
-                    <Sparkles className="h-4 w-4 text-primary animate-spin-slow" />
-                    Structured Specification
-                  </h3>
-                  <span className="text-xs font-mono text-primary font-medium">Model-Ready</span>
-                </div>
-
-                <pre className="mt-4 rounded-xl border border-primary/20 bg-background/95 p-4 font-mono text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap max-h-72 overflow-y-auto shadow-2xs">
-                  {activeComparison.enhanced}
-                </pre>
-
-                <div className="mt-6 space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider font-mono text-primary">
-                    Injected Constraints &amp; Schema
-                  </h4>
-                  <ul className="space-y-2">
-                    {activeComparison.added.map((item) => (
-                      <li key={item} className="flex items-start gap-2 text-xs text-foreground/80">
-                        <Check className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" strokeWidth={2.5} />
-                        <span className="leading-relaxed">{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              <div className="flex items-baseline justify-between gap-3 pb-3 border-b border-primary/20">
+                <h3 className="text-sm font-bold flex items-center gap-1.5 text-primary">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  Structured Prompt
+                </h3>
+                <span className="text-xs font-mono text-primary font-medium">Ready to send</span>
               </div>
 
-              <div className="mt-6 pt-3 border-t border-primary/20 flex items-center justify-between text-[11px] font-mono text-primary">
-                <span>Model Contract</span>
+              <pre className="rounded-xl border border-primary/20 bg-muted/20 p-4 font-mono text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto shadow-2xs">
+                {activeComparison.enhanced}
+              </pre>
+
+              <div className="pt-3 border-t border-primary/20 flex items-center justify-between text-[11px] font-mono text-primary">
+                <span>Editable plain text</span>
                 <Link
                   href={`/dashboard/new?prompt=${encodeURIComponent(activeComparison.enhanced)}`}
                   className="font-semibold underline hover:opacity-80"
@@ -559,53 +561,52 @@ export default function LandingPage() {
       </section>
 
       {/* 5. In-Chat Extension Experience */}
-      <section id="extension" className="py-16 sm:py-24 px-4 sm:px-6 border-t bg-muted/15">
+      <section id="extension" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 border-t bg-background">
         <div className="max-w-6xl mx-auto">
           <div className="max-w-2xl text-left" data-reveal>
-            <span className="font-mono text-xs font-semibold text-primary uppercase tracking-wider">
-              Browser Extension
-            </span>
-            <h2 className="mt-2 text-2xl sm:text-4xl font-extrabold tracking-[-0.03em] text-balance">
-              Enhance inside the chat you already use.
+            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.03em] text-balance">
+              Improve prompts without leaving your chat
             </h2>
             <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
-              The free Chrome extension pins an Enhance dock directly under your prompt composer in
-              ChatGPT, Claude, Gemini, and DeepSeek. Review diffs in-place without switching tabs.
+              The free Chrome extension adds an Enhance dock right inside ChatGPT, Claude, Gemini, and DeepSeek. Review every change before you hit send.
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <figure data-reveal>
-              <div className="rounded-2xl border border-border/80 bg-card overflow-hidden shadow-sm hover-lift transition-all">
-                <Image
-                  src="/screenshots/01-one-click-optimizer.png"
-                  alt="A rough prompt in a chat composer with structured output previewed underneath"
-                  width={1280}
-                  height={800}
-                  sizes="(min-width: 1024px) 560px, 100vw"
-                  className="w-full h-auto"
-                />
-              </div>
-              <figcaption className="mt-3 text-xs font-mono text-muted-foreground leading-relaxed">
-                In-place enhancement dock: Inspect structured diff before injecting into chat.
-              </figcaption>
-            </figure>
+          <figure className="mt-10" data-reveal>
+            <div className="rounded-2xl border border-border/80 bg-card overflow-hidden shadow-sm">
+              <Image
+                src="/screenshots/01-one-click-optimizer.png"
+                alt="Prompt+ in-chat dock showing a rough prompt rewritten into structured instructions inside the chat composer"
+                width={1280}
+                height={800}
+                sizes="(min-width: 1024px) 1152px, 100vw"
+                className="w-full h-auto"
+              />
+            </div>
+            <figcaption className="mt-3 text-sm text-foreground/85 leading-relaxed">
+              In-place Enhance dock: inspect the structured rewrite directly under your chat input before sending.
+            </figcaption>
+          </figure>
 
-            <figure data-reveal style={{ transitionDelay: "70ms" }}>
-              <div className="rounded-2xl border border-border/80 bg-card overflow-hidden shadow-sm hover-lift transition-all">
-                <Image
-                  src="/screenshots/04-extension-command-center.png"
-                  alt="The Prompt+ extension popup showing prompt blueprints and local processing options"
-                  width={1280}
-                  height={800}
-                  sizes="(min-width: 1024px) 560px, 100vw"
-                  className="w-full h-auto"
-                />
-              </div>
-              <figcaption className="mt-3 text-xs font-mono text-muted-foreground leading-relaxed">
-                Extension launcher: Blueprints, tone presets, and local vs cloud mode toggles.
-              </figcaption>
-            </figure>
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4" data-reveal>
+            <div className="rounded-xl border border-border/80 bg-card p-4">
+              <h3 className="text-sm font-bold text-foreground">1. One-click dock</h3>
+              <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                Sits below your prompt box in ChatGPT, Claude, Gemini, and DeepSeek—no tab switching.
+              </p>
+            </div>
+            <div className="rounded-xl border border-border/80 bg-card p-4">
+              <h3 className="text-sm font-bold text-foreground">2. Review before sending</h3>
+              <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                Compare the rewrite in-place and edit or apply it only when it matches what you want.
+              </p>
+            </div>
+            <div className="rounded-xl border border-border/80 bg-card p-4">
+              <h3 className="text-sm font-bold text-foreground">3. Local or custom key</h3>
+              <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                Run with the built-in engine, Chrome&apos;s on-device Gemini Nano, or your own provider key.
+              </p>
+            </div>
           </div>
 
           <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -634,18 +635,15 @@ export default function LandingPage() {
       </section>
 
       {/* 6. Frequently Asked Questions */}
-      <section id="faq" className="py-16 sm:py-24 px-4 sm:px-6 border-t">
+      <section id="faq" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 border-t bg-muted/15">
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-10" data-reveal>
-            <span className="font-mono text-xs font-semibold text-primary uppercase tracking-wider">
-              FAQ
-            </span>
-            <h2 className="mt-2 text-2xl sm:text-4xl font-extrabold tracking-[-0.03em]">
+            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.03em]">
               Questions &amp; Answers
             </h2>
           </div>
 
-          <div className="divide-y divide-border/60" data-reveal>
+          <div className="faq-surface rounded-2xl px-6 sm:px-8 py-2 divide-y divide-border/70 shadow-xs" data-reveal>
             {faqs.map((f, idx) => {
               const panelId = `faq-panel-${idx}`;
               const buttonId = `faq-button-${idx}`;
@@ -685,7 +683,7 @@ export default function LandingPage() {
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <p className="pr-10 pt-2 pb-1 text-xs sm:text-sm text-muted-foreground leading-relaxed text-pretty">
+                      <p className="pr-10 pt-2 pb-1 text-sm text-foreground/85 leading-relaxed text-pretty">
                         {f.a}
                       </p>
                     </div>

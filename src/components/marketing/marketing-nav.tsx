@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -19,14 +19,59 @@ const focusRing =
 
 export function MarketingNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (mobileOpen) {
+      wasOpenRef.current = true;
+      const drawer = drawerRef.current;
+      if (!drawer) return;
+
+      const focusableSelector =
+        'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
+      const focusables = Array.from(drawer.querySelectorAll<HTMLElement>(focusableSelector));
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      }
+
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setMobileOpen(false);
+          return;
+        }
+        if (e.key === "Tab" && focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey) {
+            if (document.activeElement === first || !drawer.contains(document.activeElement)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else if (document.activeElement === last || !drawer.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      };
+
+      document.addEventListener("keydown", handleKeyDown);
+      return () => document.removeEventListener("keydown", handleKeyDown);
+    } else if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      triggerRef.current?.focus();
+    }
+  }, [mobileOpen]);
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 px-4 pt-3 sm:pt-4 flex justify-center pointer-events-none">
       <nav
         aria-label="Main Navigation"
-        className="pointer-events-auto flex items-center justify-between gap-3 sm:gap-6 rounded-full border border-border/80 dark:border-white/10 bg-background/85 dark:bg-card/85 backdrop-blur-2xl px-3.5 sm:px-5 h-13 shadow-sm w-full max-w-5xl transition-all duration-300"
+        className="pointer-events-auto flex items-center justify-between gap-2 sm:gap-6 rounded-full border border-border/80 dark:border-white/10 bg-background/85 dark:bg-card/85 backdrop-blur-2xl px-3.5 sm:px-5 h-13 shadow-sm w-full max-w-5xl transition-all duration-300"
       >
-        <Link href="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
+        <Link href="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap hover:opacity-90 transition-opacity">
           <Logo size={22} />
         </Link>
 
@@ -34,72 +79,75 @@ export function MarketingNav() {
         <div className="hidden sm:flex items-center gap-0.5 md:gap-1">
           <Link
             href="/#pipeline"
-            className={`text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
+            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
           >
             Pipeline
           </Link>
           <Link
             href="/#compare"
-            className={`text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
+            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
           >
             Compare
           </Link>
           <Link
             href="/extension"
-            className={`text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
+            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
           >
             Extension
           </Link>
           <Link
             href="/prompt-engineering-guide"
-            className={`text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 hidden lg:inline ${focusRing}`}
+            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 hidden lg:inline ${focusRing}`}
           >
             Guide
           </Link>
           <Link
             href="/dashboard/new"
-            className={`text-xs md:text-sm font-semibold text-primary hover:text-primary transition-colors px-2.5 py-1.5 rounded-full hover:bg-primary/10 flex items-center gap-1 ${focusRing}`}
+            className={`whitespace-nowrap text-xs md:text-sm font-semibold text-primary hover:text-primary transition-colors px-2.5 py-1.5 rounded-full hover:bg-primary/10 flex items-center gap-1 ${focusRing}`}
           >
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
             Studio
           </Link>
           <a
             href="https://github.com/OK45batwal/prompt-plus"
             target="_blank"
             rel="noopener noreferrer"
-            className={`text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 inline-flex items-center gap-1.5 ${focusRing}`}
+            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 inline-flex items-center gap-1.5 ${focusRing}`}
             aria-label="GitHub Repository"
           >
-            <GithubIcon className="h-3.5 w-3.5" />
+            <GithubIcon className="h-3.5 w-3.5 shrink-0" />
           </a>
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <Link
-            href="/login"
-            className={`text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
-          >
-            Log in
-          </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:flex items-center gap-2">
+            <ThemeToggle />
+            <Link
+              href="/login"
+              className={`whitespace-nowrap text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
+            >
+              Log in
+            </Link>
+          </div>
           <Link
             href="/dashboard/new"
-            className={`group h-8.5 inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground pl-3.5 pr-1.5 text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-all duration-200 active:scale-[0.98] shadow-xs ${focusRing}`}
+            className={`whitespace-nowrap group h-8.5 inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground pl-3.5 pr-1.5 text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-all duration-200 active:scale-[0.98] shadow-xs ${focusRing}`}
           >
             <span>Try Free</span>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-foreground/20 text-primary-foreground transition-transform group-hover:translate-x-0.5">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-foreground/20 text-primary-foreground transition-transform group-hover:translate-x-0.5 shrink-0">
               <ArrowRight className="h-3 w-3" />
             </span>
           </Link>
 
           {/* Mobile menu trigger */}
           <button
+            ref={triggerRef}
             type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileOpen}
-            className={`sm:hidden flex h-8.5 w-8.5 items-center justify-center rounded-full border border-border/80 text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors ${focusRing}`}
+            className={`sm:hidden flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-border/80 text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors ${focusRing}`}
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -109,6 +157,7 @@ export function MarketingNav() {
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div
+          ref={drawerRef}
           role="dialog"
           aria-modal="true"
           aria-label="Mobile Navigation Drawer"
@@ -177,7 +226,7 @@ export function MarketingNav() {
                 <GithubIcon className="h-4 w-4" />
                 GitHub
               </span>
-              <span className="text-xs text-muted-foreground">Open Source</span>
+              <span className="text-xs text-muted-foreground">GitHub Repo</span>
             </a>
 
             <div className="pt-3 mt-1 border-t border-border/60 flex items-center justify-between gap-2">

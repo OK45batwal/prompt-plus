@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
-import { LiveBackgroundLazy } from "@/components/ui/live-background-lazy";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   const jsonLd = {
@@ -15,12 +14,17 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       "price": "0",
       "priceCurrency": "USD"
     },
-    "description": "Transform simple prompts into professional, AI-optimized instructions with free On-Device AI."
+    "description": "Turn rough prompts into clear, structured instructions with our built-in engine, Chrome on-device AI, or your own API keys."
   };
 
   return (
     <div className="min-h-screen relative overflow-x-hidden bg-background">
-      <LiveBackgroundLazy />
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        Skip to main content
+      </a>
       <div className="relative z-10">
         <script
           type="application/ld+json"
@@ -28,7 +32,9 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         />
         <MarketingNav />
 
-        <main>{children}</main>
+        <main id="main-content" tabIndex={-1} className="outline-none">
+          {children}
+        </main>
 
       <footer className="py-12 sm:py-16 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto rounded-3xl border border-border/80 dark:border-white/10 bg-card/85 backdrop-blur-2xl p-8 sm:p-12 space-y-10 shadow-xs">
