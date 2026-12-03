@@ -99,13 +99,19 @@ function LoginForm() {
       </div>
 
       {message && (
-        <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs text-center font-medium animate-slide-up">
+        <div
+          role="status"
+          className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs text-center font-medium animate-slide-up"
+        >
           {message}
         </div>
       )}
 
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs text-center font-medium animate-slide-up">
+        <div
+          role="alert"
+          className="mb-4 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-red-700 dark:text-red-300 text-xs text-center font-medium animate-slide-up"
+        >
           {error}
         </div>
       )}
@@ -153,8 +159,12 @@ function LoginForm() {
       {/* Email & Password Form */}
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="relative">
+          <label htmlFor="login-email" className="sr-only">
+            Email address
+          </label>
           <Mail className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors duration-200 ${focusedField === "email" ? "text-primary" : "text-muted-foreground"}`} />
           <Input
+            id="login-email"
             type="email"
             placeholder="Email address"
             value={email}
@@ -166,8 +176,12 @@ function LoginForm() {
           />
         </div>
         <div className="relative">
+          <label htmlFor="login-password" className="sr-only">
+            Password
+          </label>
           <Lock className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors duration-200 ${focusedField === "password" ? "text-primary" : "text-muted-foreground"}`} />
           <Input
+            id="login-password"
             type={showPassword ? "text" : "password"}
             placeholder="Password"
             value={password}
@@ -180,6 +194,7 @@ function LoginForm() {
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -222,17 +237,35 @@ function LoginForm() {
   );
 }
 
+const LOGIN_STEPS = [
+  {
+    step: "1",
+    title: "Write a rough request",
+    description: "Start with a quick idea in the studio or your browser chat.",
+  },
+  {
+    step: "2",
+    title: "Review and refine the structure",
+    description: "Inspect the upgraded prompt, adjust constraints, and compare before sending.",
+  },
+  {
+    step: "3",
+    title: "Reuse across web and extension",
+    description: "Keep your saved prompts, collections, and API keys synced everywhere.",
+  },
+];
+
 export default function LoginPage() {
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden bg-transparent">
+    <div className="min-h-dvh flex flex-col relative overflow-x-hidden bg-transparent">
       {/* Header */}
-      <header className="h-16 flex items-center justify-between px-6 border-b border-border/40 backdrop-blur-md bg-background/70 sticky top-0 z-50">
-        <Link href="/" className="flex items-center gap-2">
+      <header className="h-16 flex items-center justify-between px-4 sm:px-6 border-b border-border/40 backdrop-blur-md bg-background/70 sticky top-0 z-50">
+        <Link href="/" className="flex items-center gap-2 shrink-0">
           <Logo size={22} />
         </Link>
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap shrink-0"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Home
@@ -242,39 +275,42 @@ export default function LoginPage() {
       {/* Main Container - 50/50 Desktop Split */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-12 my-auto">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-          {/* Left Panel: Desktop Brand & Extension SSO Status Panel */}
-          <div className="hidden lg:flex flex-col justify-between p-8 rounded-2xl border border-border/60 bg-card/40 backdrop-blur-xl h-full min-h-115">
+          {/* Left Panel: Three-step outcome flow */}
+          <div className="hidden lg:flex flex-col justify-between gap-6 p-8 rounded-2xl border border-border/60 bg-card/90 backdrop-blur-xl min-w-0">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/30 text-xs font-semibold text-primary mb-6">
-                <span>Web + Browser Extension</span>
-              </div>
-              <h2 className="text-3xl font-extrabold tracking-tight mb-3">
+              <h2 className="text-2xl xl:text-3xl font-extrabold tracking-tight mb-3">
                 Turn rough requests into clear instructions
               </h2>
-              <p className="text-sm text-muted-foreground leading-relaxed mb-6">
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 Log in to sync your saved prompts, custom model API keys, and workspace collections across the web app and the browser extension.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl border border-border/50 bg-background/50 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Sync</span>
-                <span className="text-foreground font-semibold">Web + Extension</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">API Vault Encryption</span>
-                <span className="text-primary font-semibold">AES-256 GCM</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">On-Device Execution</span>
-                <span className="text-cyan-400 font-semibold">Chrome Gemini Nano</span>
-              </div>
-            </div>
+            <ol className="space-y-4">
+              {LOGIN_STEPS.map((item) => (
+                <li
+                  key={item.step}
+                  className="flex items-start gap-3.5 p-3.5 rounded-xl border border-border/60 bg-background/70"
+                >
+                  <span className="h-7 w-7 shrink-0 rounded-lg bg-primary/10 border border-primary/25 text-primary text-xs font-bold inline-flex items-center justify-center">
+                    {item.step}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground leading-snug">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
 
           {/* Right Panel: Clean Form Container */}
-          <div className="w-full max-w-md mx-auto">
-            <div className="p-6 sm:p-8 rounded-2xl border border-border/60 bg-card/80 backdrop-blur-xl shadow-xl hover:border-primary/30 transition-all">
+          <div className="w-full max-w-md mx-auto min-w-0">
+            <div className="p-5 sm:p-8 rounded-2xl border border-border/60 bg-card/90 backdrop-blur-xl shadow-xl hover:border-primary/30 transition-all">
               <Suspense fallback={<div className="text-center py-8 text-sm text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />Loading login form...</div>}>
                 <LoginForm />
               </Suspense>
