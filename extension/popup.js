@@ -1258,9 +1258,27 @@ document.addEventListener("DOMContentLoaded", () => {
     rawPromptMemory = rawText;
     const instantResult = synthesizeLocalPrompt(rawText);
     saveToHistory(rawText, instantResult, currentTone);
-    showResultView(instantResult, "0ms", "Instant (local template)", "");
-    showToast("Instant (local template)");
+    showResultView(instantResult, "0ms", "Local Engine (offline)", "");
+    showToast("Local Engine (offline)");
   });
+
+  function sendEnhanceMessage(payload, timeoutMs = 15000) {
+    return new Promise((resolve) => {
+      try {
+        const timer = setTimeout(() => resolve({ success: false, error: "Request timed out." }), timeoutMs);
+        chrome.runtime.sendMessage(payload, (r) => {
+          clearTimeout(timer);
+          if (chrome.runtime?.lastError) {
+            resolve({ success: false, error: chrome.runtime.lastError.message || "Extension error." });
+            return;
+          }
+          resolve(r);
+        });
+      } catch (err) {
+        resolve({ success: false, error: err?.message || "Enhancement failed." });
+      }
+    });
+  }
 
   // ---------- 13. Enhance Action Trigger ----------
   async function triggerCompilation() {
@@ -1309,13 +1327,28 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     let finalResult = "";
-    let resultSource = "Instant (local template)";
+    let resultSource = "Local Engine (offline)";
     let fallbackReason = "";
 
-    // Mode 1: Instant (local deterministic engine)
+    // Mode 1: Instant — full backend deterministic engine with seamless offline fallback
     if (currentMode === "algo") {
-      finalResult = synthesizeLocalPrompt(rawText);
-      resultSource = "Instant (local template)";
+      const res = await sendEnhanceMessage(
+        {
+          action: "enhancePrompt",
+          mode: "algo",
+          text: rawText,
+          tone: currentTone,
+          activeContext: getActiveContextList(),
+        },
+        15000
+      );
+      if (res?.success && res.data?.enhanced) {
+        finalResult = res.data.enhanced;
+        resultSource = "Prompt+ Engine";
+      } else {
+        finalResult = synthesizeLocalPrompt(rawText);
+        resultSource = "Local Engine (offline)";
+      }
     }
 
     // Mode 2: On-device (Chrome Gemini Nano) — falls back ONLY to local deterministic engine, NEVER to cloud
@@ -1360,31 +1393,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Mode 3: Cloud — sends activeContext, shows inline error with Retry / Use Instant on failure
     else if (currentMode === "api") {
-      let res = null;
-      try {
-        res = await new Promise((resolve) => {
-          const timer = setTimeout(() => resolve({ success: false, error: "Cloud request timed out." }), 30000);
-          chrome.runtime.sendMessage(
-            {
-              action: "enhancePrompt",
-              text: rawText,
-              mode: "api",
-              tone: currentTone,
-              activeContext: getActiveContextList(),
-            },
-            (r) => {
-              clearTimeout(timer);
-              if (chrome.runtime?.lastError) {
-                resolve({ success: false, error: chrome.runtime.lastError.message || "Extension error." });
-                return;
-              }
-              resolve(r);
-            }
-          );
-        });
-      } catch (err) {
-        res = { success: false, error: err?.message || "Cloud enhancement failed." };
-      }
+      const res = await sendEnhanceMessage(
+        {
+          action: "enhancePrompt",
+          text: rawText,
+          mode: "api",
+          tone: currentTone,
+          activeContext: getActiveContextList(),
+        },
+        30000
+      );
 
       if (res?.success && res.data?.enhanced) {
         finalResult = res.data.enhanced;

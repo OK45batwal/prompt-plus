@@ -1003,34 +1003,56 @@
     return "Cloud model";
   }
 
+  function sendEnhancePromptMessage(payload, timeoutMs = 15000) {
+    return new Promise((resolve) => {
+      try {
+        const timer = setTimeout(() => resolve(null), timeoutMs);
+        chrome.runtime.sendMessage(payload, (result) => {
+          clearTimeout(timer);
+          if (chrome.runtime?.lastError) resolve(null);
+          else resolve(result);
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
   let enhancementPending = false;
   async function enhanceText(text, tone, overrideMode) {
     const config = await getPersistedDockConfig();
     const mode = overrideMode || config.mode || "algo";
     const activeContext = config.activeContext || [];
+    const effectiveTone = tone ?? config.tone ?? undefined;
 
     if (mode !== "api") {
+      const response = await sendEnhancePromptMessage(
+        { action: "enhancePrompt", mode: "algo", text, tone: effectiveTone, activeContext },
+        15000
+      );
+      if (response?.success && response.data?.enhanced) {
+        return {
+          ok: true,
+          text: response.data.enhanced,
+          source: "Prompt+ Engine",
+          mode: "algo",
+          activeContext,
+        };
+      }
       return {
         ok: true,
-        text: synthesizeLocalPrompt(text, tone, activeContext),
-        source: "Local template (offline)",
+        text: synthesizeLocalPrompt(text, effectiveTone, activeContext),
+        source: "Local Engine (offline)",
         mode: "algo",
         activeContext,
       };
     }
 
     try {
-      const response = await new Promise((resolve) => {
-        const timer = setTimeout(() => resolve(null), 55000);
-        chrome.runtime.sendMessage(
-          { action: "enhancePrompt", text, tone, mode: "api", activeContext },
-          (result) => {
-            clearTimeout(timer);
-            if (chrome.runtime.lastError) resolve(null);
-            else resolve(result);
-          }
-        );
-      });
+      const response = await sendEnhancePromptMessage(
+        { action: "enhancePrompt", text, tone: effectiveTone, mode: "api", activeContext },
+        55000
+      );
       if (response?.success && response.data?.enhanced) {
         return {
           ok: true,
@@ -1251,7 +1273,7 @@
     panel.querySelector("#pp-preview-instant")?.addEventListener("click", () => {
       close();
       const localText = synthesizeLocalPrompt(raw, tone, activeContext || []);
-      showEnhancementPreview(input, raw, localText, "Local template (offline)");
+      showEnhancementPreview(input, raw, localText, "Local Engine (offline)");
     });
     panel.querySelector("#pp-preview-keep")?.addEventListener("click", close);
     document.body.appendChild(panel);
@@ -1503,7 +1525,7 @@
       const masterPrompt = synthesizeLocalPrompt(raw, selectedTone);
       if (navigator.clipboard) {
         navigator.clipboard.writeText(masterPrompt).then(() => {
-          showToast("Local template (offline) copied");
+          showToast("Local Engine (offline) copied");
         });
       } else {
         showToast("✓ Master prompt compiled!");

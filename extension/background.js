@@ -204,43 +204,54 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       try {
         const data = await new Promise((resolve) => chrome.storage.local.get(STORAGE_KEY, resolve));
         const settings = data?.[STORAGE_KEY] || {};
+        const isAlgoMode = request.mode === "algo";
         let apiKey = "";
+        let resolvedProvider = null;
 
-        if (typeof request.apiKey === "string" && request.apiKey.trim()) {
-          apiKey = request.apiKey.trim();
-        } else if (settings.apiKeyEnc) {
-          apiKey = await decryptData(settings.apiKeyEnc);
-        } else if (settings.apiKey) {
-          apiKey = settings.apiKey;
-        }
+        if (!isAlgoMode) {
+          if (typeof request.apiKey === "string" && request.apiKey.trim()) {
+            apiKey = request.apiKey.trim();
+          } else if (settings.apiKeyEnc) {
+            apiKey = await decryptData(settings.apiKeyEnc);
+          } else if (settings.apiKey) {
+            apiKey = settings.apiKey;
+          }
 
-        const providerUtils = getProviderUtils();
-        const explicitProvider = request.provider || settings.provider || null;
-        const detectedProvider = apiKey ? providerUtils.detectProvider(apiKey) : null;
-        const resolvedProvider = explicitProvider || detectedProvider || null;
+          const providerUtils = getProviderUtils();
+          const explicitProvider = request.provider || settings.provider || null;
+          const detectedProvider = apiKey ? providerUtils.detectProvider(apiKey) : null;
+          resolvedProvider = explicitProvider || detectedProvider || null;
 
-        if (apiKey && (!resolvedProvider || !providerUtils.SUPPORTED_PROVIDERS.includes(resolvedProvider))) {
-          sendResponse({
-            success: false,
-            error: "Unknown API key provider. Please select a supported provider in Settings.",
-            status: 400,
-            provider: resolvedProvider,
-          });
-          return;
+          if (apiKey && (!resolvedProvider || !providerUtils.SUPPORTED_PROVIDERS.includes(resolvedProvider))) {
+            sendResponse({
+              success: false,
+              error: "Unknown API key provider. Please select a supported provider in Settings.",
+              status: 400,
+              provider: resolvedProvider,
+            });
+            return;
+          }
         }
 
         const activeContext = request.activeContext ?? request.context ?? undefined;
 
-        const payload = {
-          text: request.text || "",
-          apiKey: apiKey || undefined,
-          provider: resolvedProvider || undefined,
-          model: request.model || settings.model || undefined,
-          tokenSaver: request.tokenSaver || settings.tokenSaver || false,
-          level: request.level || "deep",
-          tone: request.tone || undefined,
-          ...(activeContext !== undefined ? { activeContext } : {}),
-        };
+        const payload = isAlgoMode
+          ? {
+              text: request.text || "",
+              level: request.level || "deep",
+              ...(request.tone ? { tone: request.tone } : {}),
+              ...(activeContext !== undefined ? { activeContext } : {}),
+            }
+          : {
+              text: request.text || "",
+              apiKey: apiKey || undefined,
+              provider: resolvedProvider || undefined,
+              model: request.model || settings.model || undefined,
+              tokenSaver: request.tokenSaver || settings.tokenSaver || false,
+              level: request.level || "deep",
+              tone: request.tone || undefined,
+              ...(activeContext !== undefined ? { activeContext } : {}),
+            };
 
         const extensionToken = await getStoredExtensionToken();
         const targetUrls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS.filter((u) => u !== cachedWorkingUrl)] : API_URLS;
@@ -249,9 +260,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
         for (const baseUrl of targetUrls) {
           // Route based on user selected mode:
-          // "algo": the offline deterministic engine
+          // "algo": full backend deterministic engine (/api/v2/extension/optimize)
           // "api" or default: Multi-model LLM enhancement engine (never silently map cloud failures to engine)
-          const url = request.mode === "algo"
+          const url = isAlgoMode
             ? `${baseUrl}/api/v2/extension/optimize`
             : `${baseUrl}/api/v1/extension/enhance`;
 
@@ -306,19 +317,20 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
             cachedWorkingUrl = baseUrl;
             const enhancedText = resData.data?.enhanced || resData.enhanced || "";
-            const modelUsed = resData.data?.model || resData.model || "promptplus-v2";
-            const providerUsed = resData.data?.provider || resData.provider || resolvedProvider || "cloud";
+            const modelUsed = resData.data?.model || resData.model || (isAlgoMode ? "promptplus-engine" : "promptplus-v2");
+            const providerUsed = resData.data?.provider || resData.provider || (isAlgoMode ? "engine" : resolvedProvider || "cloud");
             const scoreUsed = resData.data?.score ?? resData.score ?? null;
             const isFallback = Boolean(resData.fallback ?? resData.data?.fallback);
             const fallbackReason = resData.fallbackReason || resData.data?.fallbackReason || undefined;
-            const engine = providerUsed === "engine";
-            const local = providerUsed === "local" || /algorithmic|promptplus-v2/.test(modelUsed) || url.includes("/v2/extension/");
+            const engine = providerUsed === "engine" || isAlgoMode;
+            const local = !engine && (providerUsed === "local" || /algorithmic|promptplus-v2/.test(modelUsed) || url.includes("/v2/extension/"));
 
             sendResponse({
               success: true,
               fallback: isFallback,
               ...(fallbackReason ? { fallbackReason } : {}),
               data: {
+                ...resData.data,
                 enhanced: enhancedText,
                 source: engine ? "engine" : local ? "local-template" : "llm",
                 model: modelUsed,
@@ -326,7 +338,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 score: scoreUsed,
                 fallback: isFallback,
                 ...(fallbackReason ? { fallbackReason } : {}),
-                ...resData.data,
               },
             });
             return;
