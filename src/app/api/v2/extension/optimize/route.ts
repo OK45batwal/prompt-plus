@@ -29,6 +29,8 @@ const schema = z.object({
   zeroFluff: z.boolean().optional(),
   activeContext: contextFieldSchema,
   context: contextFieldSchema,
+  tone: z.string().trim().min(1).max(64).optional(),
+  level: z.string().trim().min(1).max(32).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -54,13 +56,17 @@ export async function POST(request: NextRequest) {
     }
 
     const contextRules = normalizeContextRules(parsed.data.activeContext, parsed.data.context);
-    const optimizerInput =
-      contextRules.length > 0
-        ? `${parsed.data.text}\n\nActive Context Rules:\n${contextRules.join("\n")}`
-        : parsed.data.text;
+    const directives = [
+      parsed.data.tone ? `Tone: ${parsed.data.tone}` : "",
+      contextRules.length > 0 ? `Active Context Rules:\n${contextRules.join("\n")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const optimizerInput = directives ? `${parsed.data.text}\n\n${directives}` : parsed.data.text;
 
     const result = executeLoopEngineering(optimizerInput, {
       zeroFluff: parsed.data.zeroFluff !== false,
+      maxCycles: parsed.data.level === "quick" ? 1 : 3,
     });
     const { security, intent, hybridScore: score, finalPrompt: cleanedText } = result;
     const durationMs = Date.now() - startTime;
