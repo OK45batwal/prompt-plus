@@ -8,7 +8,7 @@ import { getDb } from "@/lib/db/prisma";
 import { EXTENSION_VERSION } from "@/lib/version";
 import { EXTENSION_CURATED_BLUEPRINTS } from "@/lib/extension-blueprints";
 
-export async function OPTIONS(request?: NextRequest) {
+export async function OPTIONS(request: NextRequest) {
   return new NextResponse(null, {
     status: 200,
     headers: getExtensionCorsHeaders(request, "GET, OPTIONS"),

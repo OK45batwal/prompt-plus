@@ -41,7 +41,7 @@ const extensionEnhanceSchema = z.object({
   context: contextFieldSchema,
 });
 
-export async function OPTIONS(request?: NextRequest) {
+export async function OPTIONS(request: NextRequest) {
   return new NextResponse(null, {
     status: 200,
     headers: getExtensionCorsHeaders(request, "POST, OPTIONS"),

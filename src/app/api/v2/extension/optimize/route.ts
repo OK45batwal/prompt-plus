@@ -14,7 +14,7 @@ import {
 } from "@/lib/rate-limit";
 import { z } from "zod";
 
-export async function OPTIONS(request?: NextRequest) {
+export async function OPTIONS(request: NextRequest) {
   return new NextResponse(null, {
     headers: getExtensionCorsHeaders(request, "POST, OPTIONS"),
   });

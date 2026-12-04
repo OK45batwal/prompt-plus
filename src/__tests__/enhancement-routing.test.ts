@@ -99,7 +99,7 @@ describe("automatic engine routing", () => {
       expect(response.headers.get("Retry-After")).toBe("60");
     }
     expect(mocks.rate.mock.calls.every(call => call[0] === "ext:test")).toBe(true);
-    expect((await OPTIONS()).headers.get("Access-Control-Allow-Methods")).toContain("POST");
+    expect((await OPTIONS(request(null))).headers.get("Access-Control-Allow-Methods")).toContain("POST");
   });
   it.each([null, { text: 42 }, { text: " " }, { text: "a".repeat(10001) }])("validates public v2 input %j", async body => {
     expect((await extensionOptimize(request(body))).status).toBe(400);

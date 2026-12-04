@@ -6,7 +6,7 @@ import { authenticateExtensionBearer, signExtensionToken } from "@/lib/auth/exte
 import { jsonResponse } from "@/lib/api/response-headers";
 import { getExtensionCorsHeaders } from "@/lib/api/extension-cors";
 
-export async function OPTIONS(request?: NextRequest) {
+export async function OPTIONS(request: NextRequest) {
   return new NextResponse(null, {
     status: 200,
     headers: getExtensionCorsHeaders(request, "GET, OPTIONS"),
