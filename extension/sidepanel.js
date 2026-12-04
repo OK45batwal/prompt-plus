@@ -583,14 +583,29 @@ document.addEventListener("DOMContentLoaded", () => {
     setStatus(`Enhancing with ${engineLabel(currentMode)}…`);
 
     let finalResult = "";
-    let resultSource = "Local template (offline)";
+    let resultSource = "Local Engine (offline)";
 
     if (currentMode === "algo") {
-      finalResult = globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(rawText, {
-        tone: currentTone,
-        context: activeContext,
-      });
-      resultSource = "Local template (offline)";
+      const res = await sendMessageAsync(
+        {
+          action: "enhancePrompt",
+          mode: "algo",
+          text: rawText,
+          tone: currentTone,
+          activeContext,
+        },
+        15000
+      );
+      if (res?.success && res.data?.enhanced) {
+        finalResult = res.data.enhanced;
+        resultSource = "Prompt+ Engine";
+      } else {
+        finalResult = globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(rawText, {
+          tone: currentTone,
+          context: activeContext,
+        });
+        resultSource = "Local Engine (offline)";
+      }
     } else if (currentMode === "device") {
       const nanoText = await runOnDeviceNano(rawText);
       if (nanoText) {
@@ -653,7 +668,7 @@ document.addEventListener("DOMContentLoaded", () => {
       tone: currentTone,
       context: activeContext,
     });
-    showResult(localText, "Local template (offline)");
+    showResult(localText, "Local Engine (offline)");
   });
 
   document.addEventListener("keydown", (e) => {
