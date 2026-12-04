@@ -68,26 +68,43 @@
                     inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
       }
 
-      .pp-dock-brain {
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        width: 24px !important;
-        height: 24px !important;
-        border-radius: 50% !important;
-        background: rgba(6, 182, 212, 0.15) !important;
-        border: 1px solid rgba(34, 211, 238, 0.35) !important;
-        color: #22d3ee !important;
-        box-shadow: 0 0 10px rgba(6, 182, 212, 0.25) !important;
-        flex-shrink: 0 !important;
-        cursor: pointer !important;
-        transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease !important;
+      .pp-unified-dock {
+        max-width: calc(100vw - 16px) !important;
+        overflow: visible !important;
       }
 
-      .pp-dock-brain:hover {
-        background: rgba(6, 182, 212, 0.28) !important;
-        box-shadow: 0 0 16px rgba(6, 182, 212, 0.45) !important;
-        transform: scale(1.05) !important;
+      .pp-unified-dock.pp-dock-compact {
+        padding: 3px 5px !important;
+        gap: 4px !important;
+      }
+
+      .pp-unified-dock.pp-dock-compact .pp-dock-kbd,
+      .pp-unified-dock.pp-dock-compact .pp-runway-model,
+      .pp-unified-dock.pp-dock-compact .pp-runway-pct,
+      .pp-unified-dock.pp-dock-compact .pp-dock-studio-btn span {
+        display: none !important;
+      }
+
+      .pp-unified-dock.pp-dock-compact .pp-dock-studio-btn {
+        padding: 0 6px !important;
+      }
+
+      .pp-unified-dock.pp-dock-tight {
+        padding: 3px 4px !important;
+        gap: 3px !important;
+      }
+
+      .pp-unified-dock.pp-dock-tight .pp-dock-ghost-btn .pp-dock-label,
+      .pp-unified-dock.pp-dock-tight .pp-runway-tokens {
+        display: none !important;
+      }
+
+      .pp-unified-dock.pp-dock-tight .pp-dock-ghost-btn {
+        padding: 0 6px !important;
+      }
+
+      .pp-unified-dock.pp-dock-tight .pp-dock-tone {
+        padding: 0 5px !important;
       }
 
       /* One filled action; the rest are quiet ghosts, so the dock has hierarchy. */
@@ -942,26 +959,101 @@
     });
   } catch { /* storage unavailable */ }
 
-  function synthesizeLocalPrompt(text, tone) {
-    return globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(text, { tone });
+  function synthesizeLocalPrompt(text, tone, activeContext = []) {
+    return globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(text, { tone, context: activeContext });
+  }
+
+  function getPersistedDockConfig() {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.get(["pp_popup_draft", "pp_panel_draft", "pp_settings"], (data) => {
+          const popupDraft = data?.pp_popup_draft || null;
+          const panelDraft = data?.pp_panel_draft || null;
+          const settings = data?.pp_settings || {};
+          const latestDraft =
+            (panelDraft?.updatedAt || 0) > (popupDraft?.updatedAt || 0)
+              ? panelDraft
+              : (popupDraft || panelDraft || {});
+          const rawMode = latestDraft?.mode || settings?.mode || "algo";
+          const mode = rawMode === "api" ? "api" : "algo";
+          const activeContext = Array.isArray(latestDraft?.context)
+            ? latestDraft.context
+            : Array.isArray(latestDraft?.activeContext)
+              ? latestDraft.activeContext
+              : Array.isArray(settings?.activeContext)
+                ? settings.activeContext
+                : [];
+          const tone = latestDraft?.tone || settings?.tone || null;
+          resolve({ mode, activeContext, tone });
+        });
+      } catch {
+        resolve({ mode: "algo", activeContext: [], tone: null });
+      }
+    });
+  }
+
+  function formatEnhanceSource(data) {
+    if (!data) return "Cloud model";
+    if (data.fallback) {
+      const reason = data.fallbackReason ? `: ${data.fallbackReason}` : "";
+      return `Local template (fallback${reason})`;
+    }
+    if (data.source === "engine") return "Deterministic engine";
+    if (data.source === "local-template") return "Local template (offline)";
+    return "Cloud model";
   }
 
   let enhancementPending = false;
-  async function enhanceText(text, tone) {
+  async function enhanceText(text, tone, overrideMode) {
+    const config = await getPersistedDockConfig();
+    const mode = overrideMode || config.mode || "algo";
+    const activeContext = config.activeContext || [];
+
+    if (mode !== "api") {
+      return {
+        ok: true,
+        text: synthesizeLocalPrompt(text, tone, activeContext),
+        source: "Local template (offline)",
+        mode: "algo",
+        activeContext,
+      };
+    }
+
     try {
       const response = await new Promise((resolve) => {
         const timer = setTimeout(() => resolve(null), 55000);
-        chrome.runtime.sendMessage({ action: "enhancePrompt", text, tone, mode: "api" }, (result) => {
-          clearTimeout(timer);
-          if (chrome.runtime.lastError) resolve(null);
-          else resolve(result);
-        });
+        chrome.runtime.sendMessage(
+          { action: "enhancePrompt", text, tone, mode: "api", activeContext },
+          (result) => {
+            clearTimeout(timer);
+            if (chrome.runtime.lastError) resolve(null);
+            else resolve(result);
+          }
+        );
       });
       if (response?.success && response.data?.enhanced) {
-        return { text: response.data.enhanced, source: response.data.source === "engine" ? "Deterministic engine" : response.data.source === "local-template" ? "Local template (offline)" : "Cloud model" };
+        return {
+          ok: true,
+          text: response.data.enhanced,
+          source: formatEnhanceSource(response.data),
+          mode: "api",
+          activeContext,
+        };
       }
-    } catch { /* Explicit local fallback below. */ }
-    return { text: synthesizeLocalPrompt(text, tone), source: "Local template (offline)" };
+      return {
+        ok: false,
+        error: response?.error || "Cloud enhancement failed. Check your connection or API key.",
+        mode: "api",
+        activeContext,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err?.message || "Cloud enhancement failed.",
+        mode: "api",
+        activeContext,
+      };
+    }
   }
 
   // Non-modal review panel. It never contains or traps focus: Tab and Shift+Tab
@@ -1107,6 +1199,68 @@
     panel.focus();
   }
 
+  function showEnhancementError(input, raw, tone, errorMsg, activeContext) {
+    closeEnhancementPreview?.();
+    const previouslyFocused = document.activeElement;
+    const panel = document.createElement("section");
+    panel.id = "pp-enhancement-preview";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Cloud enhancement failed");
+    panel.setAttribute("aria-keyshortcuts", "Escape");
+    panel.tabIndex = -1;
+    Object.assign(panel.style, {
+      position: "fixed", bottom: "90px", right: "16px", width: "min(460px, calc(100vw - 32px))",
+      padding: "16px 18px", borderRadius: "16px",
+      background: "rgba(13, 17, 26, 0.96)", color: "#f4f4f5",
+      border: "1px solid rgba(248, 113, 113, 0.35)",
+      boxShadow: "0 24px 64px rgba(0, 0, 0, 0.75), 0 0 20px rgba(248, 113, 113, 0.12)",
+      backdropFilter: "blur(24px) saturate(180%)",
+      WebkitBackdropFilter: "blur(24px) saturate(180%)",
+      zIndex: "100000002", font: "12.5px/1.55 -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif"
+    });
+    panel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <strong style="font-size:14px;color:#fca5a5;">Cloud enhancement unavailable</strong>
+        <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:9999px;background:rgba(248,113,113,0.14);border:1px solid rgba(248,113,113,0.3);color:#fca5a5;">Cloud model</span>
+      </div>
+      <p style="margin:0 0 12px;font-size:12px;color:#cbd5e1;">${escapeHtml(errorMsg || "Could not reach the cloud model.")}</p>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <button type="button" id="pp-preview-retry" style="padding:7px 14px;border-radius:9999px;background:linear-gradient(135deg,#06b6d4 0%,#0891b2 100%);color:#04141c;font-weight:700;font-size:12px;border:1px solid rgba(255,255,255,0.3);cursor:pointer;">Retry</button>
+        <button type="button" id="pp-preview-instant" style="padding:7px 14px;border-radius:9999px;background:rgba(255,255,255,0.08);color:#f1f5f9;font-weight:600;font-size:12px;border:1px solid rgba(255,255,255,0.14);cursor:pointer;">Use Instant</button>
+        <button type="button" id="pp-preview-keep" style="padding:7px 12px;border-radius:9999px;background:transparent;color:#94a3b8;font-weight:600;font-size:12px;border:1px solid rgba(255,255,255,0.08);cursor:pointer;">Close · Esc</button>
+      </div>`;
+    const close = () => {
+      document.removeEventListener("keydown", onKey, true);
+      panel.removeEventListener("keydown", stopPanelKeys);
+      panel.remove();
+      closeEnhancementPreview = null;
+      if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
+      else if (input.isConnected) input.focus();
+    };
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      close();
+    };
+    const stopPanelKeys = (event) => { event.stopPropagation(); };
+    panel.querySelector("#pp-preview-retry")?.addEventListener("click", () => {
+      close();
+      void enhanceInPlace(input, raw, tone);
+    });
+    panel.querySelector("#pp-preview-instant")?.addEventListener("click", () => {
+      close();
+      const localText = synthesizeLocalPrompt(raw, tone, activeContext || []);
+      showEnhancementPreview(input, raw, localText, "Local template (offline)");
+    });
+    panel.querySelector("#pp-preview-keep")?.addEventListener("click", close);
+    document.body.appendChild(panel);
+    document.addEventListener("keydown", onKey, true);
+    panel.addEventListener("keydown", stopPanelKeys);
+    closeEnhancementPreview = close;
+    panel.focus();
+  }
+
   async function enhanceInPlace(input, raw, tone) {
     if (enhancementPending || !raw.trim()) return;
     const initialText = getText(input);
@@ -1116,6 +1270,10 @@
       const result = await enhanceText(raw, tone);
       if (getText(input) !== initialText) {
         showToast("Input changed while enhancing. Try again to use your latest text.");
+        return;
+      }
+      if (!result.ok) {
+        showEnhancementError(input, initialText, tone, result.error, result.activeContext);
         return;
       }
       showEnhancementPreview(input, initialText, result.text, result.source);
@@ -1457,11 +1615,7 @@
     const activeModelName = latestAnalysis?.modelName || model.name;
 
     dock.innerHTML = `
-      <button type="button" class="pp-dock-brain" id="pp-dock-brain" title="Prompt+ Architect & Studio" aria-label="Open Prompt+ Studio">
-        ${ICONS.brain}
-      </button>
-
-      <button type="button" class="pp-dock-btn" id="pp-dock-enhance" title="Compile & Enhance Prompt in-place (${kbdShortcut})">
+      <button type="button" class="pp-dock-btn" id="pp-dock-enhance" title="Enhance prompt (Instant) (${kbdShortcut})" aria-label="Enhance prompt (Instant)">
         <span class="pp-dock-icon">${ICONS.sparkle}</span>
         <span class="pp-dock-label">Enhance</span>
         <kbd class="pp-dock-kbd">${kbdShortcut}</kbd>
@@ -1469,7 +1623,7 @@
 
       <div class="pp-dock-sep"></div>
 
-      <button type="button" class="pp-dock-ghost-btn" id="pp-dock-context-btn" aria-haspopup="true" aria-expanded="false" title="Save this chat's context, or load context saved from another chatbot">
+      <button type="button" class="pp-dock-ghost-btn" id="pp-dock-context-btn" aria-haspopup="true" aria-expanded="false" aria-label="Chat context" title="Save this chat's context, or load context saved from another chatbot">
         <span class="pp-dock-icon">${ICONS.transfer}</span>
         <span class="pp-dock-label">Context</span>
       </button>
@@ -1485,7 +1639,7 @@
 
       <div class="pp-dock-sep"></div>
 
-      <div class="pp-dock-tones">
+      <div class="pp-dock-tones" id="pp-dock-tones">
         ${TONE_OPTIONS.slice(0, 3).map((t) => `<button type="button" class="pp-dock-tone ${selectedTone === t.key ? "active" : ""}" data-tone="${t.key}" title="${t.label} tone">${t.short}</button>`).join("")}
       </div>
 
@@ -1498,6 +1652,30 @@
 
       <div class="pp-dock-menu" id="pp-dock-menu" role="group" aria-label="Chat context" hidden></div>
     `;
+
+    const syncDockEnhanceLabel = async () => {
+      const cfg = await getPersistedDockConfig();
+      const modeLabel = cfg.mode === "api" ? "Cloud" : "Instant";
+      const btn = dock.querySelector("#pp-dock-enhance");
+      if (btn) {
+        btn.title = `Enhance prompt (${modeLabel}) (${kbdShortcut})`;
+        btn.setAttribute("aria-label", `Enhance prompt (${modeLabel})`);
+      }
+      if (cfg.tone) {
+        selectedTone = cfg.tone;
+        dock.querySelectorAll(".pp-dock-tone").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-tone") === selectedTone);
+        });
+      }
+    };
+    void syncDockEnhanceLabel();
+    try {
+      chrome.storage.onChanged?.addListener((changes, area) => {
+        if (area === "local" && (changes.pp_popup_draft || changes.pp_panel_draft || changes.pp_settings)) {
+          void syncDockEnhanceLabel();
+        }
+      });
+    } catch { /* storage unavailable */ }
 
     document.body.appendChild(dock);
     positionFloatingButton(dock, input);
@@ -1637,13 +1815,6 @@
       }
     });
 
-    // Brain button opens the full floating modal studio
-    dock.querySelector("#pp-dock-brain")?.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openFloatingModal(input);
-    });
-
     // Studio button opens the full floating modal studio
     dock.querySelector("#pp-dock-studio-btn")?.addEventListener("click", (e) => {
       e.preventDefault();
@@ -1703,6 +1874,10 @@
     // horizontally centred. The host's own controls sit at the composer's left and
     // right edges and its text above, so below the box is the one strip that never
     // covers any of them. There is no drag and no remembered position.
+    const availableWidth = Math.min(rect.width, viewportWidth - 16);
+    trigger.classList.toggle("pp-dock-compact", availableWidth <= 420);
+    trigger.classList.toggle("pp-dock-tight", availableWidth <= 320);
+
     trigger.style.removeProperty("right");
     trigger.style.setProperty("display", "inline-flex", "important");
 
@@ -1738,7 +1913,7 @@
         if (text && text.trim()) {
           e.preventDefault();
           e.stopPropagation();
-          showToast("⚡ Compiling master prompt in-place...");
+          showToast("Compiling master prompt in-place...");
           void enhanceInPlace(input, text, selectedTone);
         } else if (isCmdShiftP) {
           e.preventDefault();
