@@ -4,16 +4,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Prompt+ panel</title>
+  <title>Prompt+ workspace</title>
   <link rel="stylesheet" href="design-tokens.css">
   <style>
     :root {
       --bg: #0a0b10;
-      --surface-1: rgba(12, 17, 30, 0.82);
-      --surface-inner: rgba(0, 0, 0, 0.35);
-      --border-subtle: rgba(255, 255, 255, 0.05);
-      --border-highlight: rgba(255, 255, 255, 0.14);
-      /* Same brand aliases as popup.html: the brand is declared once in design-tokens.css. */
+      --surface-1: #121620;
+      --surface-2: #191d28;
+      --surface-inner: rgba(0, 0, 0, 0.38);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-highlight: rgba(255, 255, 255, 0.16);
       --accent-rgb: var(--brand-rgb);
       --accent-text: var(--brand-300);
       --border-active: rgba(var(--accent-rgb), 0.55);
@@ -21,10 +21,10 @@
       --primary-hover: var(--brand-400);
       --primary-deep: var(--brand-700);
       --text-white: #ffffff;
-      --text-main: #ededf0;
-      --text-muted: #9a9aa3;
-      --text-dim: #6b6b74;
-      --radius-outer: 11px;
+      --text-main: #f5f7fa;
+      --text-muted: #b4bdc9;
+      --text-dim: #94a3b8;
+      --radius-outer: 12px;
       --radius-inner: 8px;
       --radius-pill: 9999px;
     }
@@ -33,12 +33,12 @@
 
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
 
     html, body {
       height: 100%;
-      background: radial-gradient(700px 300px at 50% -60px, rgba(var(--accent-rgb), 0.08), transparent 70%), var(--bg);
+      background: radial-gradient(700px 280px at 50% -60px, rgba(var(--accent-rgb), 0.08), transparent 70%), var(--bg);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
       font-size: 13px;
@@ -52,21 +52,21 @@
       overflow: hidden;
     }
 
-    /* Keyboard users need to see where they are. */
     :focus-visible {
       outline: 2px solid var(--border-active);
       outline-offset: 2px;
       border-radius: 6px;
     }
 
+    /* Header */
     .header {
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 11px 14px;
-      background: rgba(16, 16, 19, 0.92);
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(16, 18, 24, 0.96);
       border-bottom: 1px solid var(--border-subtle);
     }
 
@@ -78,16 +78,43 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 10px rgba(var(--accent-rgb), 0.26);
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .brand-mark svg { width: 19px; height: 19px; }
+    .brand-mark svg { width: 18px; height: 18px; }
 
+    .brand-title-wrap { display: flex; flex-direction: column; min-width: 0; }
+    .brand-row { display: flex; align-items: center; gap: 6px; }
     .brand-name { font-size: 14px; font-weight: 800; color: var(--text-white); letter-spacing: -0.02em; }
-    .brand-version { font-size: 10.5px; font-weight: 700; color: var(--accent-text); }
+    .brand-version { font-size: 11px; font-weight: 700; color: var(--accent-text); }
+    .header-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     .header-links { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
+    .icon-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px;
+      border-radius: var(--radius-inner);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-highlight); }
+    .icon-btn.active {
+      background: rgba(var(--accent-rgb), 0.18);
+      border-color: var(--border-active);
+      color: var(--accent-text);
+    }
+    .icon-btn svg { width: 15px; height: 15px; }
+
     .link-btn {
       display: inline-flex; align-items: center; gap: 5px;
-      height: 28px; padding: 0 10px;
+      height: 30px; padding: 0 10px;
       border-radius: var(--radius-pill);
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border-subtle);
@@ -99,6 +126,36 @@
     .link-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-highlight); color: #fff; }
     .link-btn svg { width: 13px; height: 13px; }
 
+    /* Workspace Navigation Tabs */
+    .nav-tabs {
+      flex-shrink: 0;
+      display: flex;
+      gap: 4px;
+      padding: 8px 14px;
+      background: rgba(12, 14, 20, 0.9);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .nav-tab {
+      flex: 1;
+      height: 32px;
+      border-radius: var(--radius-inner);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .nav-tab:hover { color: var(--text-white); background: rgba(255, 255, 255, 0.04); }
+    .nav-tab.active {
+      background: rgba(var(--accent-rgb), 0.16);
+      border-color: rgba(var(--accent-rgb), 0.42);
+      color: var(--accent-text);
+    }
+
+    /* Main Content Scroller */
     .main {
       flex: 1;
       overflow-y: auto;
@@ -108,14 +165,100 @@
       gap: 12px;
     }
 
+    .view-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .view-panel[hidden] { display: none; }
+
+    /* Destination & Chat Usage Disclosure */
+    .card {
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-outer);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .disclosure-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .disclosure-meta { font-size: 11px; color: var(--text-dim); font-weight: 500; }
+    .disclosure-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .disclosure-body[hidden] { display: none; }
+
+    .usage-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .usage-stat {
+      background: var(--surface-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+    .usage-stat strong { display: block; font-size: 12px; color: var(--text-white); }
+
+    .inline-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .mini-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mini-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); border-color: var(--border-highlight); }
+    .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mini-btn.primary {
+      background: rgba(var(--accent-rgb), 0.2);
+      border-color: rgba(var(--accent-rgb), 0.45);
+      color: var(--accent-text);
+    }
+    .mini-btn.danger {
+      background: rgba(248, 113, 113, 0.14);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fca5a5;
+    }
+
     .field-label {
-      font-size: 12px; font-weight: 600;
+      font-size: 12px;
+      font-weight: 600;
       color: var(--text-muted);
     }
 
     textarea#input {
       width: 100%;
-      min-height: 180px;
+      min-height: 140px;
       resize: vertical;
       background: var(--surface-1);
       border: 1px solid var(--border-subtle);
@@ -131,7 +274,7 @@
     }
     textarea#input:focus {
       outline: none;
-      border-color: rgba(var(--accent-rgb), 0.5);
+      border-color: rgba(var(--accent-rgb), 0.55);
       box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.2);
     }
     textarea#input::placeholder { color: var(--text-dim); }
@@ -139,7 +282,7 @@
     .counters {
       display: flex;
       justify-content: space-between;
-      font-size: 10.5px;
+      font-size: 11px;
       color: var(--text-dim);
       font-variant-numeric: tabular-nums;
       margin-top: -6px;
@@ -150,20 +293,36 @@
     .tone-pill-btn {
       padding: 5px 11px;
       border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border-subtle);
       color: var(--text-muted);
       font-size: 11.5px; font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .tone-pill-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .tone-pill-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
     .tone-pill-btn.active {
-      background: rgba(var(--accent-rgb), 0.15);
+      background: rgba(var(--accent-rgb), 0.18);
       border-color: rgba(var(--accent-rgb), 0.45);
       color: var(--accent-text);
     }
 
+    /* Context Rules */
+    .context-rule-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      background: var(--surface-inner);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+    }
+    .context-rule-item input { margin-top: 3px; accent-color: var(--brand-400); }
+    .context-rule-title { font-size: 12px; font-weight: 600; color: var(--text-white); display: block; }
+    .context-rule-desc { font-size: 11px; color: var(--text-dim); display: block; margin-top: 2px; }
+
+    /* Engine Selector */
     .engine-box {
       display: flex;
       background: rgba(0, 0, 0, 0.45);
@@ -173,33 +332,26 @@
       gap: 3px;
     }
     .engine-tab {
-      flex: 1; height: 30px;
-      display: flex; align-items: center; justify-content: center; gap: 6px;
-      border-radius: 6px; border: none; background: transparent;
+      flex: 1; height: 32px;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      border-radius: 6px; border: 1px solid transparent; background: transparent;
       color: var(--text-muted); font-size: 11.5px; font-weight: 600;
       cursor: pointer; transition: all 0.15s ease;
     }
     .engine-tab.active {
-      background: rgba(var(--accent-rgb), 0.25);
-      border: 1px solid rgba(var(--accent-rgb), 0.4);
+      background: rgba(var(--accent-rgb), 0.24);
+      border-color: rgba(var(--accent-rgb), 0.45);
       color: #ffffff;
     }
-    /* The icons carry a viewBox but no intrinsic size, so they must be sized here
-       or they expand to fill the flex row. */
-    .engine-tab svg {
-      width: 12px;
-      height: 12px;
-      flex-shrink: 0;
-    }
+    .engine-tab svg { width: 12px; height: 12px; flex-shrink: 0; }
 
     .enhance-btn {
       width: 100%;
-      height: 46px;
+      height: 44px;
       padding: 0 14px;
       border-radius: 11px;
       border: 1px solid rgba(0, 0, 0, 0.25);
       background: linear-gradient(180deg, var(--brand-500) 0%, var(--brand-700) 100%);
-      /* Dark ink on brand cyan: white would be 2.4:1 and fail AA. */
       color: #04141c;
       font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em;
       cursor: pointer;
@@ -217,7 +369,20 @@
       color: var(--text-muted);
       min-height: 17px;
     }
-    .status.err { color: #f87171; }
+    .status.err { color: var(--danger); }
+
+    .error-banner {
+      background: rgba(127, 29, 29, 0.28);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      border-radius: var(--radius-inner);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+      color: #fecaca;
+    }
+    .error-banner[hidden] { display: none; }
 
     .review-switch {
       display: flex; gap: 3px; padding: 3px;
@@ -245,7 +410,7 @@
       color: #ffffff;
       white-space: pre-wrap;
       word-break: break-word;
-      min-height: 160px;
+      min-height: 140px;
       overflow-wrap: anywhere;
       user-select: text;
       -webkit-user-select: text;
@@ -263,19 +428,18 @@
     }
     .diff-pane[hidden] { display: none; }
     .diff-label {
-      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
       letter-spacing: 0.05em; color: var(--text-dim); margin-bottom: 4px;
     }
     .diff-label + .diff-body { margin-bottom: 12px; }
     .diff-body { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-    /* Strikethrough/underline carry the meaning, so the diff never depends on colour alone. */
     .diff-body del { background: rgba(127, 29, 29, 0.85); color: #fecaca; text-decoration: line-through; border-radius: 3px; padding: 0 2px; }
     .diff-body ins { background: rgba(20, 83, 45, 0.9); color: #bbf7d0; text-decoration: underline; border-radius: 3px; padding: 0 2px; }
 
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
     .action-btn {
-      flex: 1 1 120px;
+      flex: 1 1 110px;
       height: 38px;
       border-radius: 8px;
       font-size: 12px; font-weight: 700;
@@ -287,21 +451,119 @@
     .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .btn-copy {
-      background: rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.06);
       border: 1px solid var(--border-highlight);
       color: #ffffff;
     }
-    .btn-copy:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+    .btn-copy:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
 
     .btn-apply {
       background: var(--primary);
       border: 1px solid rgba(var(--accent-rgb), 0.5);
-      /* Dark ink on brand cyan: white would be 2.4:1 and fail AA. */
       color: #04141c;
     }
     .btn-apply:hover:not(:disabled) { background: var(--primary-hover); }
 
-    .footer-note { font-size: 10.5px; color: var(--text-dim); line-height: 1.45; }
+    /* Library & History Rows */
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: var(--radius-inner);
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-white);
+      font-size: 12.5px;
+    }
+    .search-input::placeholder { color: var(--text-dim); }
+
+    .segmented {
+      display: flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: var(--radius-inner);
+      background: var(--surface-inner);
+      border: 1px solid var(--border-subtle);
+    }
+    .segmented-btn {
+      flex: 1;
+      height: 28px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .segmented-btn.active {
+      background: rgba(var(--accent-rgb), 0.22);
+      color: var(--accent-text);
+    }
+
+    .list-rows {
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-outer);
+      background: var(--surface-1);
+      overflow: hidden;
+    }
+    .list-row {
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .list-row:last-child { border-bottom: none; }
+    .list-row-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .list-row-title { font-size: 12.5px; font-weight: 700; color: var(--text-white); }
+    .list-row-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-text);
+      background: rgba(var(--accent-rgb), 0.14);
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+    .list-row-preview {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .list-row-meta { font-size: 11px; color: var(--text-dim); }
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 12.5px;
+      background: var(--surface-1);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-outer);
+    }
+
+    /* Settings */
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .settings-row strong { color: var(--text-white); }
+
+    .footer-note { font-size: 11px; color: var(--text-dim); line-height: 1.45; }
 
     @media (prefers-reduced-motion: reduce) {
       * {
@@ -322,12 +584,18 @@
           <path d="M26 68L56 38M56 38H42M56 38V52" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </span>
-      <span>
-        <span class="brand-name">Prompt+</span>
-        <span class="brand-version" id="header-version-pill"></span>
-      </span>
+      <div class="brand-title-wrap">
+        <div class="brand-row">
+          <span class="brand-name">Prompt+</span>
+          <span class="brand-version" id="header-version-pill"></span>
+        </div>
+        <span class="header-meta" id="header-status-meta">Not checked · Instant</span>
+      </div>
     </div>
     <div class="header-links">
+      <button type="button" class="icon-btn" id="settings-toggle-btn" aria-label="Settings" aria-expanded="false" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
       <a class="link-btn" id="studio-link" href="https://prompt-plus-three.vercel.app/dashboard" target="_blank" rel="noopener" title="Open the full web Studio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
         <span>Studio</span>
@@ -335,66 +603,176 @@
     </div>
   </header>
 
+  <nav class="nav-tabs" role="tablist" aria-label="Workspace sections">
+    <button type="button" class="nav-tab active" id="tab-write" role="tab" aria-selected="true" aria-controls="view-write">Write</button>
+    <button type="button" class="nav-tab" id="tab-library" role="tab" aria-selected="false" aria-controls="view-library">Library</button>
+    <button type="button" class="nav-tab" id="tab-history" role="tab" aria-selected="false" aria-controls="view-history">History</button>
+  </nav>
+
   <main class="main">
-    <label class="field-label" for="input">What do you want the AI to do?</label>
-    <textarea id="input" placeholder="Paste or write the long draft here. Enhance prompt rewrites it; Changes shows exactly what moved."></textarea>
-    <div class="counters">
-      <span id="char-count">0 characters</span>
-      <span id="token-estimate">~0 tokens</span>
-    </div>
+    <!-- WRITE VIEW -->
+    <section class="view-panel" id="view-write" role="tabpanel" aria-labelledby="tab-write">
+      <div class="card">
+        <button type="button" class="disclosure-btn" id="chat-usage-btn" aria-expanded="false">
+          <span id="destination-label">Active tab: Checking…</span>
+          <span class="disclosure-meta" id="chat-usage-summary">Chat usage</span>
+        </button>
+        <div class="disclosure-body" id="chat-usage-body" hidden>
+          <p id="chat-usage-note">Visible messages only. Capacity unknown.</p>
+          <div class="usage-grid">
+            <div class="usage-stat">Visible tokens<strong id="usage-tokens">0</strong></div>
+            <div class="usage-stat">Capacity<strong id="usage-limit">Capacity unknown</strong></div>
+            <div class="usage-stat">Visible turns<strong id="usage-turns">0</strong></div>
+            <div class="usage-stat">Pace<strong id="usage-pace">Steady</strong></div>
+          </div>
+          <div class="inline-actions">
+            <button type="button" class="mini-btn" id="use-chat-draft-btn">Use chat draft</button>
+            <button type="button" class="mini-btn" id="save-chat-ctx-btn">Save chat context</button>
+            <button type="button" class="mini-btn" id="insert-saved-ctx-btn" disabled>Insert saved context</button>
+          </div>
+        </div>
+      </div>
 
-    <div class="tone-strip" role="group" aria-label="Tone">
-      <button type="button" class="tone-pill-btn active" data-tone="human">Natural</button>
-      <button type="button" class="tone-pill-btn" data-tone="code">Technical</button>
-      <button type="button" class="tone-pill-btn" data-tone="exec">Executive</button>
-      <button type="button" class="tone-pill-btn" data-tone="copy">Marketing</button>
-      <button type="button" class="tone-pill-btn" data-tone="deep">Reasoning</button>
-    </div>
+      <label class="field-label" for="input">What do you want the AI to do?</label>
+      <textarea id="input" placeholder="Paste or write your prompt draft here. Enhance prompt rewrites it; Changes shows what moved."></textarea>
+      <div class="counters">
+        <span id="char-count">0 chars</span>
+        <span id="token-estimate">~0 tokens</span>
+      </div>
 
-    <div class="engine-box" role="group" aria-label="Engine">
-      <button type="button" class="engine-tab active" id="mode-algo" aria-pressed="true" title="Runs instantly on this device. No network, no key.">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <span>Instant</span>
+      <div class="tone-strip" role="group" aria-label="Tone">
+        <button type="button" class="tone-pill-btn active" data-tone="human">Natural</button>
+        <button type="button" class="tone-pill-btn" data-tone="code">Technical</button>
+        <button type="button" class="tone-pill-btn" data-tone="exec">Executive</button>
+        <button type="button" class="tone-pill-btn" data-tone="copy">Marketing</button>
+        <button type="button" class="tone-pill-btn" data-tone="deep">Reasoning</button>
+      </div>
+
+      <div class="card">
+        <button type="button" class="disclosure-btn" id="context-disclosure-btn" aria-expanded="false">
+          <span>Context rules</span>
+          <span class="disclosure-meta" id="context-count-label">None selected</span>
+        </button>
+        <div class="disclosure-body" id="context-disclosure-body" hidden>
+          <p>Select rules to attach to your prompt. Rule text is shown below before applying.</p>
+          <div id="context-rules-list"></div>
+        </div>
+      </div>
+
+      <div class="engine-box" role="group" aria-label="Engine">
+        <button type="button" class="engine-tab active" id="mode-algo" aria-pressed="true" title="Local template (offline). No network, no key.">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Instant</span>
+        </button>
+        <button type="button" class="engine-tab" id="mode-device" aria-pressed="false" title="On-device Gemini Nano with local deterministic fallback only.">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
+          <span>Device</span>
+        </button>
+        <button type="button" class="engine-tab" id="mode-api" aria-pressed="false" title="Cloud model using your saved API key or signed-in session.">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+          <span>Cloud</span>
+        </button>
+      </div>
+
+      <button type="button" class="enhance-btn" id="enhance-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span id="btn-text">Enhance prompt</span>
       </button>
-      <button type="button" class="engine-tab" id="mode-api" aria-pressed="false" title="Runs on your saved API key. Needs a signed-in account.">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-        <span>Cloud key</span>
-      </button>
-    </div>
 
-    <button type="button" class="enhance-btn" id="enhance-btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      <span id="btn-text">Enhance prompt</span>
-    </button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
 
-    <p class="status" id="status" role="status" aria-live="polite"></p>
+      <div class="error-banner" id="cloud-error-banner" hidden>
+        <p id="cloud-error-text">Cloud enhancement failed.</p>
+        <div class="inline-actions">
+          <button type="button" class="mini-btn primary" id="retry-cloud-btn">Retry</button>
+          <button type="button" class="mini-btn" id="fallback-instant-btn">Use Instant</button>
+        </div>
+      </div>
 
-    <div class="review-switch" id="review-switch" role="group" aria-label="Result view" hidden>
-      <button type="button" class="review-switch-btn active" id="review-tab-output" aria-pressed="true">Output</button>
-      <button type="button" class="review-switch-btn" id="review-tab-changes" aria-pressed="false">Changes</button>
-    </div>
+      <div class="review-switch" id="review-switch" role="group" aria-label="Result view" hidden>
+        <button type="button" class="review-switch-btn active" id="review-tab-output" aria-pressed="true">Output</button>
+        <button type="button" class="review-switch-btn" id="review-tab-changes" aria-pressed="false">Changes</button>
+      </div>
 
-    <div class="diff-pane" id="diff-pane" hidden>
-      <p class="diff-label">Original</p>
-      <div class="diff-body" id="diff-before"></div>
-      <p class="diff-label">Enhanced</p>
-      <div class="diff-body" id="diff-after"></div>
-    </div>
+      <div class="diff-pane" id="diff-pane" hidden>
+        <p class="diff-label">Original</p>
+        <div class="diff-body" id="diff-before"></div>
+        <p class="diff-label">Enhanced</p>
+        <div class="diff-body" id="diff-after"></div>
+      </div>
 
-    <div class="output-card" id="output-body" hidden></div>
+      <div class="output-card" id="output-body" contenteditable="true" spellcheck="false" aria-label="Enhanced prompt output" hidden></div>
 
-    <div class="actions">
-      <button type="button" class="action-btn btn-copy" id="copy-btn" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-        <span id="copy-btn-label">Copy</span>
-      </button>
-      <button type="button" class="action-btn btn-apply" id="apply-btn" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        <span id="apply-btn-label">Apply to chat</span>
-      </button>
-    </div>
+      <div class="actions">
+        <button type="button" class="action-btn btn-copy" id="copy-btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          <span id="copy-btn-label">Copy</span>
+        </button>
+        <button type="button" class="action-btn btn-copy" id="save-library-btn" disabled>
+          <span>Save to library</span>
+        </button>
+        <button type="button" class="action-btn btn-apply" id="apply-btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span id="apply-btn-label">Apply to chat</span>
+        </button>
+      </div>
+    </section>
 
-    <p class="footer-note">Prefer the quick popup? Click the Prompt+ toolbar icon. The Studio stays available from the header.</p>
+    <!-- LIBRARY VIEW -->
+    <section class="view-panel" id="view-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+      <input type="search" class="search-input" id="library-search" placeholder="Search saved prompts or templates…" aria-label="Search library">
+      <div class="segmented" role="group" aria-label="Library filter">
+        <button type="button" class="segmented-btn active" id="lib-filter-saved" aria-pressed="true">Saved</button>
+        <button type="button" class="segmented-btn" id="lib-filter-templates" aria-pressed="false">Templates</button>
+      </div>
+      <div id="library-list"></div>
+    </section>
+
+    <!-- HISTORY VIEW -->
+    <section class="view-panel" id="view-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+      <div class="inline-actions" style="justify-content: space-between; align-items: center;">
+        <span class="field-label">Recent enhancement attempts</span>
+        <button type="button" class="mini-btn danger" id="clear-history-btn">Clear history</button>
+      </div>
+      <div id="history-list"></div>
+    </section>
+
+    <!-- SETTINGS VIEW -->
+    <section class="view-panel" id="view-settings" aria-label="Settings" hidden>
+      <div class="inline-actions" style="justify-content: space-between; align-items: center;">
+        <span class="field-label">Workspace Settings</span>
+        <button type="button" class="mini-btn" id="settings-back-btn">Back to Write</button>
+      </div>
+
+      <div class="card">
+        <div class="settings-row">
+          <span>Account</span>
+          <strong id="settings-account-val">Not signed in</strong>
+        </div>
+        <div class="settings-row">
+          <span>Server health</span>
+          <strong id="settings-health-val">Not checked</strong>
+        </div>
+        <div class="inline-actions">
+          <button type="button" class="mini-btn primary" id="settings-sync-btn">Sync account</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="settings-row">
+          <span>Saved API key</span>
+          <strong id="settings-key-val">Checking…</strong>
+        </div>
+        <p class="footer-note">API keys are obfuscated in local extension storage. Configure or replace your key in the toolbar popup or Web Studio.</p>
+      </div>
+
+      <div class="card">
+        <span class="field-label">Engine &amp; privacy</span>
+        <p class="footer-note">Instant runs locally with no network calls. Device uses Chrome's on-device Gemini Nano model when available and falls back only to Instant. Cloud sends your prompt (and saved key, if configured) to Prompt+ and your selected provider.</p>
+      </div>
+    </section>
+
+    <p class="footer-note">Inserts into the chat input. You send it. Studio stays available in the header.</p>
   </main>
 
   <script src="lib/tokenizer.js"></script>
