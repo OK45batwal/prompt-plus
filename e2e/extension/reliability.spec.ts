@@ -240,7 +240,7 @@ test("popup compiles locally and copies when insertion is unavailable", async ()
   // The popup tab has no content-script insertion listener: the real messaging call fails.
   await popup.locator("#use-btn").click();
   await expect(popup.locator("body")).toHaveAttribute("data-copied", /project update/i);
-  await expect(popup.locator("#use-btn")).toHaveText("Copied to Clipboard!");
+  await expect(popup.locator("#use-btn")).toHaveText("Copied to Clipboard");
   await popup.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("denied"); } } }); });
   await popup.locator("#copy-btn").click();
   await expect(popup.getByText("Clipboard unavailable. Select and copy the result manually.")).toBeVisible();
@@ -250,6 +250,7 @@ for (const editor of ["textarea", "contenteditable"]) {
   test(`reviews engine changes in ${editor}, rejects safely, and prevents stale acceptance`, async () => {
     await context.route("https://chatgpt.com/**", route => route.fulfill({ contentType: "text/html", body: `<html><body><main><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'">${editor === "textarea" ? '<textarea id="prompt-textarea"></textarea>' : '<div id="prompt-textarea" contenteditable="true" role="textbox"></div>'}<button type="submit">Send</button></form></main></body></html>` }));
     await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", route => route.fulfill({ json: { enhanced: "Write a concise project update for the team.", provider: "engine", model: "promptplus-engine", source: "engine" } }));
+    await worker.evaluate(`chrome.storage.local.set({ pp_popup_draft: { mode: "api" } })`);
     const page = await context.newPage();
     await page.goto("https://chatgpt.com/c/preview");
     const input = page.locator("#prompt-textarea");
@@ -296,3 +297,137 @@ for (const editor of ["textarea", "contenteditable"]) {
     await expect(page.locator("body")).not.toHaveAttribute("data-submitted", "yes");
   });
 }
+
+test("detects API provider from key prefix, saves masked metadata, and routes explicit provider", async () => {
+  let capturedEnhancePayload: Record<string, unknown> | null = null;
+  await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", async (route) => {
+    capturedEnhancePayload = route.request().postDataJSON();
+    await route.fulfill({
+      json: { enhanced: "Explicit provider enhanced prompt.", provider: "openrouter", model: "openrouter/auto", source: "cloud" },
+    });
+  });
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.locator("#tab-btn-settings").click();
+  await popup.locator("#custom-api-key-input").fill("sk-ant-api03-testkey1234");
+  await expect(popup.locator("#detected-provider-badge")).toContainText("Anthropic");
+  await expect(popup.locator("#provider-select")).toHaveValue("auto");
+
+  // Override provider explicitly before saving and verify masked metadata is stored/displayed.
+  await popup.locator("#provider-select").selectOption("openrouter");
+  await popup.locator("#save-key-btn").click();
+  await expect(popup.locator("#stored-key-masked")).toContainText("1234");
+  await expect(popup.locator("#detected-provider-badge")).toContainText("OpenRouter");
+
+  await popup.locator("#tab-btn-enhance").click();
+  await popup.locator("#mode-api").click();
+  await popup.locator("#input").fill("Test explicit provider routing");
+  await popup.locator("#enhance-btn").click();
+  await expect(popup.locator("#result-body")).toContainText("Explicit provider enhanced prompt.");
+  expect(capturedEnhancePayload).not.toBeNull();
+  expect(capturedEnhancePayload!.provider).toBe("openrouter");
+  expect(capturedEnhancePayload!.apiKey).toBe("sk-ant-api03-testkey1234");
+});
+
+test("device mode never falls back to cloud endpoints", async () => {
+  let cloudRequests = 0;
+  await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", async (route) => {
+    cloudRequests++;
+    await route.fulfill({ status: 500, json: { error: "Should not be called" } });
+  });
+  await context.route("https://prompt-plus-three.vercel.app/api/v2/extension/optimize", async (route) => {
+    cloudRequests++;
+    await route.fulfill({ status: 500, json: { error: "Should not be called" } });
+  });
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.locator("#mode-device").click();
+  await popup.locator("#input").fill("Explain sliding window rate limiting");
+  await popup.locator("#enhance-btn").click();
+
+  await expect(popup.locator("#result-body")).not.toHaveText("");
+  await expect(popup.locator("#result-body")).toContainText("Explain sliding window rate limiting");
+  expect(cloudRequests).toBe(0);
+});
+
+test("sends activeContext rules in cloud enhancement", async () => {
+  let capturedPayload: Record<string, unknown> | null = null;
+  await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", async (route) => {
+    capturedPayload = route.request().postDataJSON();
+    await route.fulfill({
+      json: { enhanced: "Context-aware enhanced prompt.", provider: "engine", model: "promptplus-engine", source: "engine" },
+    });
+  });
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.locator("#tab-btn-context").click();
+  const firstRuleToggle = popup.locator("#context-vault-list .rule-toggle").first();
+  await expect(firstRuleToggle).toBeVisible();
+  if (!(await firstRuleToggle.isChecked())) {
+    await firstRuleToggle.check();
+  }
+
+  await popup.locator("#tab-btn-enhance").click();
+  await popup.locator("#mode-api").click();
+  await popup.locator("#input").fill("Write an API handler");
+  await popup.locator("#enhance-btn").click();
+
+  await expect(popup.locator("#result-body")).toContainText("Context-aware enhanced prompt.");
+  expect(capturedPayload).not.toBeNull();
+  expect(Array.isArray(capturedPayload!.activeContext)).toBe(true);
+  expect((capturedPayload!.activeContext as string[]).length).toBeGreaterThan(0);
+});
+
+test("cloud save sends Authorization Bearer token", async () => {
+  let capturedAuthHeader: string | undefined;
+  await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/save-prompt", async (route) => {
+    capturedAuthHeader = route.request().headers()["authorization"];
+    await route.fulfill({ json: { success: true, data: { id: "saved-1" } } });
+  });
+
+  await worker.evaluate(`chrome.storage.local.set({ pp_web_session: { authenticated: true, extensionToken: "ext-bearer-test-token", user: { name: "Ada" }, recentPrompts: [] } })`);
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.locator("#mode-algo").click();
+  await popup.locator("#input").fill("Save this prompt to my cloud library");
+  await popup.locator("#enhance-btn").click();
+  await expect(popup.locator("#save-cloud-btn")).toBeVisible();
+  await popup.locator("#save-cloud-btn").click();
+  await expect(popup.locator("#save-cloud-btn-label")).toContainText("Saved");
+  expect(capturedAuthHeader).toBe("Bearer ext-bearer-test-token");
+});
+
+test("renders real recentPrompts in Library History without default savedBlocks or fake 100 quota meter", async () => {
+  await context.route("https://prompt-plus-three.vercel.app/api/v1/auth/extension-sync", async (route) => {
+    await route.fulfill({
+      json: {
+        authenticated: true,
+        extensionToken: "ext-sync-token",
+        user: { name: "Ada Lovelace" },
+        recentPrompts: [
+          {
+            id: "prompt-real-1",
+            title: "Real Cloud Prompt",
+            enhancedText: "Always validate inputs with Zod.",
+            category: "Engineering",
+            createdAt: "2026-12-04T00:00:00.000Z",
+          },
+        ],
+      },
+    });
+  });
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(popup.locator("body")).not.toContainText("/ 100");
+  await expect(popup.locator("#quota-used")).toHaveCount(0);
+  await expect(popup.locator("#quota-limit")).toHaveCount(0);
+
+  await popup.locator("#tab-btn-library").click();
+  await popup.locator("#lib-tab-history").click();
+  await expect(popup.locator("#cloud-prompts-list")).toContainText("Real Cloud Prompt");
+});

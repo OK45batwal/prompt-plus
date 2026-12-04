@@ -251,6 +251,51 @@ assert(backgroundJs.includes("function isTrustedWebSender(sender)"), "background
 assert(backgroundJs.includes("if (!isInternalExtensionSender(sender))") && backgroundJs.includes("saveApiKey") && backgroundJs.includes("getApiKey"), "background.js restricts API key access to internal extension callers only");
 
 // -------------------------------------------------------------------
+// TEST SUITE 6: Provider Routing, Device Isolation, Context & Truthfulness
+// -------------------------------------------------------------------
+console.log("\nTEST SUITE 6: Provider Routing, Device Isolation, Context & Truthfulness");
+
+const providerPath = path.join(__dirname, "lib", "provider.js");
+assert(fs.existsSync(providerPath), "extension/lib/provider.js exists");
+const providerLib = require(providerPath);
+assert(providerLib.detectProvider("sk-proj-1234567890") === "openai", "detectProvider identifies OpenAI keys");
+assert(providerLib.detectProvider("sk-ant-api03-123456") === "anthropic", "detectProvider identifies Anthropic keys");
+assert(providerLib.detectProvider("sk-or-v1-123456") === "openrouter", "detectProvider identifies OpenRouter keys");
+assert(providerLib.detectProvider("AIzaSyDummyGoogleKey") === "google", "detectProvider identifies Google Gemini keys");
+assert(providerLib.detectProvider("nvapi-1234567890") === "nvidia", "detectProvider identifies NVIDIA NIM keys");
+assert(providerLib.detectProvider("unknown-key-format") === null, "detectProvider returns null for unknown key prefixes");
+assert(providerLib.maskKeyLast4("sk-proj-abcd1234") === "1234", "maskKeyLast4 returns last 4 characters");
+
+assert(contentScriptEntry.js.includes("lib/provider.js"), "manifest.json loads lib/provider.js in content_scripts");
+assert(contentScriptEntry.js.indexOf("lib/provider.js") < contentScriptEntry.js.indexOf("content.js"), "lib/provider.js loads before content.js");
+assert(backgroundJs.includes("SUPPORTED_PROVIDERS.includes(resolvedProvider)"), "background.js validates explicit or detected provider against SUPPORTED_PROVIDERS");
+assert(backgroundJs.includes("Unknown API key provider"), "background.js rejects unknown provider when an API key is set");
+
+// No device-to-cloud fallback: device mode falls back only to local deterministic engine
+const popupDeviceSection = popupJs.slice(popupJs.indexOf('currentMode === "device"'), popupJs.indexOf('currentMode === "api"'));
+assert(popupDeviceSection.includes("synthesizeLocalPrompt"), "popup.js device mode falls back to local deterministic engine");
+assert(!popupDeviceSection.includes('action: "enhancePrompt"'), "popup.js device mode never falls back to cloud enhancePrompt");
+const sidepanelDeviceSection = sidepanelJs.slice(sidepanelJs.indexOf('currentMode === "device"'), sidepanelJs.indexOf('currentMode === "api"'));
+assert(sidepanelDeviceSection.includes("synthesizeLocalPrompt"), "sidepanel.js device mode falls back to local deterministic engine");
+assert(!sidepanelDeviceSection.includes('action: "enhancePrompt"'), "sidepanel.js device mode never falls back to cloud enhancePrompt");
+assert(!backgroundJs.includes("synthesizeLocalPrompt"), "background.js does not silently fall back to local engine on cloud failure");
+
+// Context rules (activeContext) forwarded in cloud enhancement
+assert(backgroundJs.includes("activeContext = request.activeContext ?? request.context") && backgroundJs.includes("...(activeContext !== undefined ? { activeContext } : {})"), "background.js forwards activeContext in enhancePrompt payload");
+assert(popupJs.includes("activeContext: getActiveContextList()"), "popup.js sends activeContext in cloud enhancement");
+assert(sidepanelJs.includes("activeContext,") && sidepanelJs.includes('action: "enhancePrompt"'), "sidepanel.js sends activeContext in cloud enhancement");
+assert(contentCode.includes("activeContext") && contentCode.includes('action: "enhancePrompt"'), "content.js sends activeContext in dock cloud enhancement");
+
+// Cloud save and API requests use Authorization: Bearer token
+assert(backgroundJs.includes('headers.Authorization = `Bearer ${extensionToken}`'), "background.js sends Authorization: Bearer token on extension requests");
+assert(backgroundJs.indexOf('request.action === "saveToCloudPrompt"') !== -1 && popupJs.includes('action: "saveToCloudPrompt"') && sidepanelJs.includes('action: "saveToCloudPrompt"'), "popup.js and sidepanel.js route cloud saves via saveToCloudPrompt");
+
+// Real Library data (recentPrompts mapped, no savedBlocks default injection)
+assert(popupJs.includes("mapRecentPrompts(authData.recentPrompts)"), "popup.js maps real recentPrompts from auth sync");
+assert(!popupJs.includes("DEFAULT_SAVED_BLOCKS") && !popupHtml.includes("quota-used") && !popupHtml.includes("quota-limit"), "popup has no fake 100 monthly quota meter or default savedBlocks injection");
+assert(!sidepanelJs.includes("DEFAULT_SAVED_BLOCKS") && !sidepanelHtml.includes("quota-used"), "sidepanel has no fake monthly quota meter or default savedBlocks injection");
+
+// -------------------------------------------------------------------
 // SUMMARY
 // -------------------------------------------------------------------
 console.log("\n==================================================");
