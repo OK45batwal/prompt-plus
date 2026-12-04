@@ -113,6 +113,7 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
     if (typeof window !== "undefined" && currentUser?.id) {
       const broadcastSession = async () => {
         try {
+          let extensionToken = undefined;
           let quota = undefined;
           let savedBlocks = undefined;
           let recentPrompts = undefined;
@@ -120,6 +121,7 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
             const res = await fetch("/api/v1/auth/extension-sync");
             if (res.ok) {
               const data = await res.json();
+              if (data.extensionToken) extensionToken = data.extensionToken;
               if (data.quota) quota = data.quota;
               if (data.savedBlocks) savedBlocks = data.savedBlocks;
               if (data.recentPrompts) recentPrompts = data.recentPrompts;
@@ -136,6 +138,7 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
                 email: currentUser.email || "",
                 avatar: effectiveAvatarRef.current,
               },
+              extensionToken,
               quota,
               savedBlocks,
               recentPrompts,

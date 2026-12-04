@@ -1,46 +1,104 @@
-// @public-route: rate-limited extension enhancement with CORS and deterministic fallback.
+// @public-route: rate-limited extension enhancement with CORS, bearer/session auth, and deterministic fallback.
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { callLLM, createLLMCacheKey } from "@/lib/llm/providers";
-import { buildArchitectMetaPrompt, cleanMasterPromptOutput } from "@/lib/llm/meta-prompt";
-import { resolveServerApiKey, providerForModel, defaultModelForProvider } from "@/lib/llm/server-api-key";
+import {
+  buildArchitectMetaPrompt,
+  cleanMasterPromptOutput,
+  normalizeContextRules,
+} from "@/lib/llm/meta-prompt";
+import { resolveServerApiKey, defaultModelForProvider } from "@/lib/llm/server-api-key";
 import { canIncurProviderCharges, resolveModelReference } from "@/lib/models";
-import { checkIpRateLimitAsync, extractClientIp, getRateLimitHeaders, rateLimitStatus, rateLimitMessage } from "@/lib/rate-limit";
-import { calculateStructuralScore } from "@/lib/scoring";
+import {
+  checkIpRateLimitAsync,
+  extractClientIp,
+  getRateLimitHeaders,
+  rateLimitStatus,
+  rateLimitMessage,
+} from "@/lib/rate-limit";
 import { executeLoopEngineering } from "@/lib/prompt-engine";
 import { enhancementCache } from "@/lib/llm/cache";
 import { auth } from "@/lib/auth/config";
+import { validateCsrf } from "@/lib/auth/csrf";
+import { verifySessionAccount, sessionCheckMessage } from "@/lib/auth/account";
+import { authenticateExtensionBearer } from "@/lib/auth/extension-token";
+import { getExtensionCorsHeaders } from "@/lib/api/extension-cors";
+
+const contextFieldSchema = z
+  .union([z.string().max(5000), z.array(z.string().max(1000)).max(50)])
+  .optional();
 
 const extensionEnhanceSchema = z.object({
   text: z.string().trim().min(1).max(10000),
   apiKey: z.string().min(5).optional(),
   provider: z.enum(["openai", "anthropic", "openrouter", "nvidia", "google"]).optional(),
-  model: z.string().optional(),
+  model: z.string().trim().min(1).optional(),
   category: z.string().optional(),
   tone: z.string().optional(),
   length: z.string().optional(),
   level: z.enum(["quick", "deep", "expert"]).optional().default("deep"),
+  activeContext: contextFieldSchema,
+  context: contextFieldSchema,
 });
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-PromptPlus-Client, X-Requested-With, Authorization, X-Title, HTTP-Referer",
-};
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 200, headers: corsHeaders });
+export async function OPTIONS(request?: NextRequest) {
+  return new NextResponse(null, {
+    status: 200,
+    headers: getExtensionCorsHeaders(request, "POST, OPTIONS"),
+  });
 }
 
 export async function POST(request: NextRequest) {
+  const corsHeaders = getExtensionCorsHeaders(request, "POST, OPTIONS");
   const ip = extractClientIp(request);
 
   const rateCheck = await checkIpRateLimitAsync(`ext:${ip}`, 120, 60 * 60 * 1000);
   if (!rateCheck.allowed) {
     return NextResponse.json(
       { error: rateLimitMessage(rateCheck) },
-      { status: rateLimitStatus(rateCheck), headers: { ...corsHeaders, ...getRateLimitHeaders(rateCheck) } }
+      {
+        status: rateLimitStatus(rateCheck),
+        headers: { ...corsHeaders, ...getRateLimitHeaders(rateCheck) },
+      }
     );
+  }
+
+  let tenantId: string | undefined;
+  let isAuthenticated = false;
+
+  const bearer = await authenticateExtensionBearer(request);
+  if (bearer.provided) {
+    if (!bearer.ok) {
+      return NextResponse.json(
+        { error: bearer.error, code: bearer.code },
+        { status: bearer.status, headers: corsHeaders }
+      );
+    }
+    // Valid extension bearer token skips CSRF.
+    tenantId = bearer.user.id;
+    isAuthenticated = true;
+  } else {
+    const session = await auth().catch(() => null);
+    if (session?.user?.id) {
+      const csrf = validateCsrf(request);
+      if (!csrf.valid) {
+        return NextResponse.json(
+          { error: "CSRF validation failed" },
+          { status: 403, headers: corsHeaders }
+        );
+      }
+
+      const account = await verifySessionAccount(session.user.id, session.user.authVersion);
+      if (!account.ok) {
+        return NextResponse.json(
+          { error: sessionCheckMessage(account), code: account.reason },
+          { status: account.status, headers: corsHeaders }
+        );
+      }
+
+      tenantId = account.user.id;
+      isAuthenticated = true;
+    }
   }
 
   let body: unknown;
@@ -58,21 +116,39 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { text, apiKey, provider, model, category, tone, length, level } = parseResult.data;
+  const { text, apiKey, provider, model, category, tone, length, level, activeContext, context } =
+    parseResult.data;
 
-  const resolvedProvider = provider || (model ? providerForModel(model) : "openrouter");
+  const catalogModel = model ? resolveModelReference(model) : undefined;
+  if (model && !catalogModel) {
+    return NextResponse.json(
+      { error: `Unknown or unsupported model: ${model}` },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+  if (catalogModel && catalogModel.availability !== "active") {
+    return NextResponse.json(
+      { error: `Selected model is unavailable: ${model}` },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+  if (provider && catalogModel && catalogModel.provider !== provider) {
+    return NextResponse.json(
+      { error: `Model ${model} does not belong to provider ${provider}` },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  const resolvedProvider = provider || catalogModel?.provider || "openrouter";
 
   let effectiveKey = apiKey || "";
   let effectiveProvider = resolvedProvider;
 
-  const session = await auth().catch(() => null);
-  const tenantId = session?.user?.id;
   if (!effectiveKey) {
     // Operator keys only ever pay for a model whose terms allow it; a request for a
     // paid model from an anonymous extension user gets the deterministic engine.
-    const requestedEntry = resolveModelReference(model);
-    const operatorMayPay = !requestedEntry || !canIncurProviderCharges(requestedEntry);
-    if (session?.user && operatorMayPay) {
+    const operatorMayPay = !catalogModel || !canIncurProviderCharges(catalogModel);
+    if (isAuthenticated && operatorMayPay) {
       const serverKey = resolveServerApiKey(resolvedProvider);
       if (serverKey && serverKey.provider === resolvedProvider) {
         effectiveKey = serverKey.apiKey;
@@ -83,8 +159,26 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const reqModel = model && effectiveProvider === resolvedProvider ? model : defaultModelForProvider(effectiveProvider);
-  const cacheKey = createLLMCacheKey({ tenantId, apiKey: effectiveKey, provider: effectiveProvider, text, model: reqModel, category, tone, length, level });
+  const reqModel =
+    catalogModel && effectiveProvider === catalogModel.provider
+      ? catalogModel.rawModel
+      : defaultModelForProvider(effectiveProvider);
+
+  const contextRules = normalizeContextRules(activeContext, context);
+  const contextText = contextRules.join("\n");
+
+  const cacheKey = createLLMCacheKey({
+    tenantId,
+    apiKey: effectiveKey,
+    provider: effectiveProvider,
+    text,
+    model: reqModel,
+    category,
+    tone,
+    length,
+    level,
+    activeContext: contextText,
+  });
   const cached = tenantId ? enhancementCache.get(cacheKey) : null;
   if (cached) {
     const cleanCachedText = cleanMasterPromptOutput(cached.enhancedText);
@@ -104,11 +198,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { metaPrompt, systemInstruction } = buildArchitectMetaPrompt(text, category, tone, length, level);
+  const { metaPrompt, systemInstruction } = buildArchitectMetaPrompt(
+    text,
+    category,
+    tone,
+    length,
+    level,
+    contextRules
+  );
 
   const modelCandidates = effectiveKey.trim()
     ? [{ provider: effectiveProvider, key: effectiveKey, model: reqModel }]
     : [];
+
+  let fallback = false;
+  let fallbackReason: string | undefined;
 
   for (const candidate of modelCandidates) {
     try {
@@ -126,39 +230,25 @@ export async function POST(request: NextRequest) {
       const cleanedOutput = cleanMasterPromptOutput(response.content);
       if (!cleanedOutput.trim()) throw new Error("Provider returned an empty enhancement");
 
-      if (tenantId) enhancementCache.set(cacheKey, {
-        enhancedText: cleanedOutput,
-        model: response.model,
-        tokensIn: response.tokensIn,
-        tokensOut: response.tokensOut,
-      });
+      if (tenantId) {
+        enhancementCache.set(cacheKey, {
+          enhancedText: cleanedOutput,
+          model: response.model,
+          tokensIn: response.tokensIn,
+          tokensOut: response.tokensOut,
+        });
+      }
 
-      // Non-blocking background DB logging
-      void (async () => {
-        try {
-          const { getDb } = await import("@/lib/db/prisma");
-          const { auth } = await import("@/lib/auth/config");
-          const session = await auth().catch(() => null);
-
-          if (session?.user?.id) {
-            const title = text.length > 50 ? text.slice(0, 50).trim() + "…" : text.trim() || "Extension Prompt";
-            const createdPrompt = await getDb().prompt.create({
-              data: {
-                userId: session.user.id,
-                title,
-                originalText: text,
-                enhancedText: response.content,
-                model: response.model,
-                category: category || "general",
-                score: JSON.parse(JSON.stringify(calculateStructuralScore(response.content))),
-              },
-            }).catch(() => null);
-
-            if (createdPrompt) {
-              await getDb().usageLog.create({
+      // Non-blocking usage logging only (save-prompt is the only Prompt creation path)
+      if (tenantId) {
+        const logUserId = tenantId;
+        void (async () => {
+          try {
+            const { getDb } = await import("@/lib/db/prisma");
+            await getDb()
+              .usageLog.create({
                 data: {
-                  userId: session.user.id,
-                  promptId: createdPrompt.id,
+                  userId: logUserId,
                   action: "extension_enhance",
                   provider: response.provider,
                   model: response.model,
@@ -166,13 +256,13 @@ export async function POST(request: NextRequest) {
                   tokensOut: response.tokensOut,
                   success: true,
                 },
-              }).catch(() => {});
-            }
+              })
+              .catch(() => {});
+          } catch {
+            // DB fail-safe
           }
-        } catch {
-          // DB fail-safe
-        }
-      })();
+        })();
+      }
 
       return NextResponse.json(
         {
@@ -182,18 +272,33 @@ export async function POST(request: NextRequest) {
         },
         { headers: corsHeaders }
       );
-    } catch {
+    } catch (err) {
+      fallback = true;
+      fallbackReason = err instanceof Error ? err.message : "Cloud provider request failed";
       console.warn(`[Extension Backend] Candidate ${candidate.model} failed; using deterministic engine.`);
     }
   }
 
-  const preferences = [tone && `Tone: ${tone}`, length && `Length: ${length}`, category && `Category: ${category}`].filter(Boolean).join("\n");
+  const preferences = [
+    tone && `Tone: ${tone}`,
+    length && `Length: ${length}`,
+    category && `Category: ${category}`,
+    contextText && `Active Context Rules:\n${contextText}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
   const result = executeLoopEngineering(preferences ? `${text}\n\n${preferences}` : text, {
     maxCycles: level === "quick" ? 1 : 3,
     zeroFluff: true,
   });
   return NextResponse.json(
-    { enhanced: result.finalPrompt, model: "promptplus-engine", provider: "engine", source: "engine" },
+    {
+      enhanced: result.finalPrompt,
+      model: "promptplus-engine",
+      provider: "engine",
+      source: "engine",
+      ...(fallback ? { fallback: true, fallbackReason } : {}),
+    },
     { headers: corsHeaders }
   );
 }

@@ -130,19 +130,37 @@ export function cleanMasterPromptOutput(rawText: string): string {
   return text;
 }
 
+export function normalizeContextRules(
+  activeContext?: string | string[],
+  context?: string | string[]
+): string[] {
+  const raw = activeContext !== undefined ? activeContext : context;
+  if (!raw) return [];
+  const items = Array.isArray(raw) ? raw : [raw];
+  return items
+    .map((item) => sanitizeUserInput(typeof item === "string" ? item : ""))
+    .filter(Boolean);
+}
+
 export function buildArchitectMetaPrompt(
   originalPrompt: string,
   category?: string,
   tone?: string,
   length?: string,
-  level: EnhanceLevel = "deep"
+  level: EnhanceLevel = "deep",
+  activeContext?: string | string[]
 ): { metaPrompt: string; systemInstruction: string } {
   const sanitizedPrompt = sanitizeUserInput(originalPrompt);
   const detectedTone = tone || detectImplicitTone(sanitizedPrompt);
   const cat = category || "General Task";
   const preferredLength = length || "Comprehensive & Detailed";
+  const contextRules = normalizeContextRules(activeContext);
 
   const systemInstruction = LEVEL_SYSTEM[level];
+  const contextSection =
+    contextRules.length > 0
+      ? `\n\n[ACTIVE CONTEXT RULES]\n${contextRules.map((rule) => `- ${rule}`).join("\n")}`
+      : "";
 
   const metaPrompt = `Transform this raw user input into an elite, ready-to-execute Master Prompt for AI models:
 "${sanitizedPrompt}"
@@ -150,7 +168,7 @@ export function buildArchitectMetaPrompt(
 [COMPILATION METADATA]
 - Domain Context: ${cat}
 - Tone Profile: ${detectedTone}
-- Output Depth: ${preferredLength}
+- Output Depth: ${preferredLength}${contextSection}
 
 OUTPUT ONLY THE FINAL MASTER PROMPT. DO NOT INCLUDE INTRODUCTORY OR CONVERSATIONAL ANNOUNCEMENTS.`;
 
