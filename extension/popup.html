@@ -9,14 +9,11 @@
   <style>
     :root {
       --bg: #0a0b10;
-      --surface-1: rgba(12, 17, 30, 0.82);
-      --surface-2: rgba(18, 24, 38, 0.88);
+      --surface-1: rgba(12, 17, 30, 0.85);
+      --surface-2: rgba(18, 24, 38, 0.9);
       --surface-inner: rgba(0, 0, 0, 0.35);
-      --border-subtle: rgba(255, 255, 255, 0.05);
-      --border-highlight: rgba(255, 255, 255, 0.14);
-      /* One accent, declared once: every tint below is derived from --accent-rgb. */
-      /* Brand values come from design-tokens.css, which the website imports
-         too: the brand is declared in one place for both products. */
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-highlight: rgba(255, 255, 255, 0.16);
       --accent-rgb: var(--brand-rgb);
       --accent-text: var(--brand-300);
       --border-active: rgba(var(--accent-rgb), 0.55);
@@ -24,13 +21,13 @@
       --primary-hover: var(--brand-400);
       --primary-deep: var(--brand-700);
       --glass-blur: blur(12px) saturate(160%);
-      --emerald: #10b981;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
       --text-white: #ffffff;
-      --text-main: #ededf0;
-      --text-muted: #9a9aa3;
-      --text-dim: #6b6b74;
+      --text-main: var(--text-main-dark, #ededf0);
+      --text-muted: var(--text-muted-dark, #b4bdc9);
+      --text-dim: var(--text-dim-dark, #94a3b8);
       --radius-outer: 11px;
       --radius-inner: 8px;
       --radius-pill: 9999px;
@@ -50,20 +47,20 @@
       background: transparent;
     }
     ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.14);
       border-radius: 4px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.28);
     }
 
     html, body {
       width: 410px;
       height: 560px;
       max-height: 560px;
-      background: radial-gradient(420px 220px at 50% -20px, rgba(6, 182, 212, 0.16), transparent 75%),
-                  radial-gradient(350px 200px at 100% 100%, rgba(8, 145, 178, 0.1), transparent 70%),
-                  #09090b;
+      background: radial-gradient(420px 220px at 50% -20px, rgba(6, 182, 212, 0.14), transparent 75%),
+                  radial-gradient(350px 200px at 100% 100%, rgba(8, 145, 178, 0.08), transparent 70%),
+                  #0a0b10;
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Outfit", "Segoe UI", sans-serif;
       font-size: 12px;
@@ -75,14 +72,12 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Keyboard users need to see where they are. */
     :focus-visible {
       outline: 2px solid var(--border-active);
       outline-offset: 2px;
       border-radius: 6px;
     }
 
-    /* The result is meant to be read and re-used: it must be selectable. */
     .result-body-card,
     textarea#input,
     .library-search-input {
@@ -98,31 +93,31 @@
       }
     }
 
-    /* ---------- Header (Inspired by Promptive Sentry) ---------- */
+    /* ---------- Header ---------- */
     .header {
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 11px 14px 10px;
-      background: rgba(13, 12, 19, 0.95);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 10px 14px 9px;
+      background: rgba(13, 14, 20, 0.96);
+      border-bottom: 1px solid var(--border-subtle);
       z-index: 50;
     }
 
     .header-brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       min-width: 0;
     }
 
     .brand-mark {
       width: 28px;
       height: 28px;
-      border-radius: 9px;
+      border-radius: 8px;
       background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 12px rgba(6, 182, 212, 0.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -130,56 +125,67 @@
     }
 
     .brand-mark svg {
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
     }
 
     .brand-text {
       display: flex;
       flex-direction: column;
-      gap: 1.5px;
+      gap: 1px;
       min-width: 0;
     }
 
     .brand-name {
       font-size: 13.5px;
       font-weight: 800;
-      color: #ffffff;
+      color: var(--text-white);
       letter-spacing: -0.02em;
       line-height: 1.15;
     }
 
     .brand-subtitle {
-      font-size: 8px;
-      font-weight: 700;
-      color: #94a3b8;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      line-height: 1;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
     .vault-status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 9999px;
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      color: #34d399;
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
       flex-shrink: 0;
       cursor: default;
+    }
+
+    .vault-status-pill.is-connected {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.32);
+      color: #6ee7b7;
+    }
+
+    .vault-status-pill.is-offline {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.32);
+      color: #fca5a5;
     }
 
     .sync-indicator-dot {
@@ -187,20 +193,11 @@
       height: 6px;
       border-radius: 50%;
       background: #34d399;
-      box-shadow: 0 0 6px rgba(16, 185, 129, 0.45);
-      animation: statusPulse 2s ease-in-out infinite;
       flex-shrink: 0;
-    }
-
-    @keyframes statusPulse {
-      0%, 100% { box-shadow: 0 0 6px rgba(16, 185, 129, 0.30); }
-      50% { box-shadow: 0 0 11px rgba(16, 185, 129, 0.70); }
     }
 
     .sync-indicator-dot.offline {
       background: var(--text-dim);
-      box-shadow: none;
-      animation: none;
     }
 
     .user-pill-btn {
@@ -209,18 +206,18 @@
       gap: 5px;
       padding: 3px 8px 3px 4px;
       border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
       color: var(--text-main);
       text-decoration: none;
       cursor: pointer;
       flex-shrink: 0;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .user-pill-btn:hover {
-      background: rgba(255, 255, 255, 0.09);
-      border-color: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--border-highlight);
     }
 
     .user-avatar-img {
@@ -231,28 +228,26 @@
     }
 
     .user-name-label {
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 600;
-      color: #e4e4e7;
-      max-width: 65px;
+      color: var(--text-main);
+      max-width: 64px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    /* ---------- Navigation Tabs Bar (Capsule Segmented Pill) ---------- */
+    /* ---------- Navigation Tabs Bar ---------- */
     .nav-tabs-bar {
       flex-shrink: 0;
       display: flex;
       align-items: center;
-      margin: 8px 12px 6px;
+      margin: 8px 12px 4px;
       padding: 3px;
-      background: rgba(18, 16, 26, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 9999px;
+      background: rgba(18, 22, 34, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
       gap: 4px;
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
     }
 
     .nav-tab-btn {
@@ -262,26 +257,26 @@
       justify-content: center;
       gap: 5px;
       height: 29px;
-      border-radius: 9999px;
+      border-radius: var(--radius-pill);
       border: 1px solid transparent;
       background: transparent;
-      color: #94a3b8;
+      color: var(--text-dim);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.18s var(--ease-spring), color 0.18s ease, border-color 0.18s ease;
     }
 
     .nav-tab-btn:hover {
-      color: #ffffff;
+      color: var(--text-white);
       background: rgba(255, 255, 255, 0.06);
     }
 
     .nav-tab-btn.active {
-      background: rgba(139, 92, 246, 0.24);
-      border-color: rgba(168, 85, 247, 0.6);
-      color: #ffffff;
-      box-shadow: 0 0 16px rgba(139, 92, 246, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      background: rgba(var(--accent-rgb), 0.18);
+      border-color: rgba(var(--accent-rgb), 0.45);
+      color: var(--text-white);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
 
     .nav-tab-btn svg {
@@ -294,17 +289,23 @@
     .main-viewport {
       flex: 1;
       overflow-y: auto;
-      padding: 12px 14px;
+      padding: 10px 14px 12px;
       position: relative;
     }
 
     .tab-content-panel {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
 
-    /* ---------- Engine Segmented Switcher ---------- */
+    /* ---------- Compact Config Row (Engine + Tone) ---------- */
+    .compact-config-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
     .engine-segmented-box {
       display: flex;
       background: rgba(0, 0, 0, 0.45);
@@ -316,40 +317,44 @@
 
     .engine-segmented-tab {
       flex: 1;
-      height: 26px;
+      height: 27px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
       border-radius: 6px;
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--text-muted);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .engine-segmented-tab:hover {
+      color: var(--text-white);
+      background: rgba(255, 255, 255, 0.05);
     }
 
     .engine-segmented-tab.active {
-      background: rgba(var(--accent-rgb), 0.25);
-      border: 1px solid rgba(var(--accent-rgb), 0.4);
-      color: #ffffff;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      background: rgba(var(--accent-rgb), 0.22);
+      border-color: rgba(var(--accent-rgb), 0.48);
+      color: var(--text-white);
     }
 
     .engine-segmented-tab svg {
       width: 12px;
       height: 12px;
+      flex-shrink: 0;
     }
 
-    /* ---------- Tone Selector Strip ---------- */
     .tone-selector-strip {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       overflow-x: auto;
-      padding-bottom: 2px;
+      padding-bottom: 1px;
       scrollbar-width: none;
     }
 
@@ -361,28 +366,27 @@
       flex-shrink: 0;
       padding: 4px 9px;
       border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border-subtle);
       color: var(--text-muted);
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 4px;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
     .tone-pill-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-white);
     }
 
     .tone-pill-btn.active {
-      background: rgba(var(--accent-rgb), 0.15);
-      border-color: rgba(var(--accent-rgb), 0.45);
+      background: rgba(var(--accent-rgb), 0.16);
+      border-color: rgba(var(--accent-rgb), 0.48);
       color: var(--accent-text);
-      box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.15);
     }
 
     /* ---------- Input Bezel Card ---------- */
@@ -393,21 +397,18 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      transition: border-color 0.2s ease;
     }
 
     .input-bezel-card:focus-within {
-      border-color: rgba(var(--accent-rgb), 0.4);
-      box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.12);
+      border-color: rgba(var(--accent-rgb), 0.45);
     }
 
     .input-bezel-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 10px;
+      padding: 7px 10px;
       background: rgba(0, 0, 0, 0.25);
       border-bottom: 1px solid var(--border-subtle);
     }
@@ -433,26 +434,26 @@
       background: transparent;
       border: 1px solid transparent;
       color: var(--text-muted);
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.12s ease;
+      transition: background 0.12s ease, color 0.12s ease;
     }
 
     .tool-icon-btn:hover {
       background: rgba(255, 255, 255, 0.08);
-      color: #fff;
+      color: var(--text-white);
     }
 
     .tool-icon-btn.recording {
       background: rgba(239, 68, 68, 0.2);
       border-color: rgba(239, 68, 68, 0.4);
-      color: #f87171;
+      color: #fca5a5;
     }
 
     .tool-icon-btn svg {
-      width: 11px;
-      height: 11px;
+      width: 12px;
+      height: 12px;
     }
 
     textarea#input {
@@ -463,7 +464,7 @@
       outline: none;
       resize: none;
       padding: 8px 10px;
-      color: #ffffff;
+      color: var(--text-white);
       font-family: inherit;
       font-size: 12px;
       line-height: 1.45;
@@ -477,46 +478,96 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 10px;
+      padding: 5px 10px;
       background: rgba(0, 0, 0, 0.2);
       border-top: 1px solid var(--border-subtle);
-      font-size: 10px;
+      font-size: 11px;
       color: var(--text-dim);
     }
 
+    .token-cost-chip {
+      font-size: 11px;
+      color: var(--brand-300);
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.25);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* ---------- Inline Cloud Error Banner ---------- */
+    .cloud-error-banner {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: var(--radius-inner);
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      color: #fecaca;
+      font-size: 11.5px;
+    }
+
+    .cloud-error-banner.is-visible {
+      display: flex;
+    }
+
+    .cloud-error-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cloud-err-btn {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-white);
+    }
+
+    .cloud-err-btn.primary {
+      background: rgba(var(--accent-rgb), 0.24);
+      border-color: rgba(var(--accent-rgb), 0.5);
+      color: var(--accent-text);
+    }
+
+    .cloud-err-btn:hover {
+      filter: brightness(1.1);
+    }
+
     /* ---------- Master Enhance Action Button ---------- */
-    /* No entrance animation here: any fill-mode that persists keeps `transform`
-       applied and silently cancels the :hover lift and :active press below. */
     .master-enhance-btn {
       width: 100%;
-      height: 46px;
+      height: 42px;
       padding: 0 14px;
-      border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
       color: #04141c;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 800;
       letter-spacing: -0.01em;
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 10px;
-      box-shadow: 0 4px 18px rgba(6, 182, 212, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-      transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.16s ease, filter 0.16s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transition: transform 0.16s var(--ease-spring), filter 0.16s ease;
       position: relative;
       overflow: hidden;
     }
 
     .master-enhance-btn:hover:not(:disabled) {
       filter: brightness(1.08);
-      box-shadow: 0 6px 26px rgba(6, 182, 212, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-      transform: translateY(-1.5px);
+      transform: translateY(-1px);
     }
 
     .master-enhance-btn:active:not(:disabled) {
       transform: translateY(1px) scale(0.985);
-      box-shadow: 0 2px 8px rgba(6, 182, 212, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.3);
       filter: none;
     }
 
@@ -525,20 +576,16 @@
       outline-offset: 2px;
     }
 
-    /* Light tints, not dark: the label and icon are dark ink, so a dark well
-       would leave the bolt nearly invisible against its own panel. */
     .cta-icon {
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
       background: rgba(255, 255, 255, 0.22);
       border: 1px solid rgba(255, 255, 255, 0.35);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 6px rgba(0, 0, 0, 0.2);
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      backdrop-filter: blur(4px);
     }
 
     .cta-center {
@@ -550,7 +597,6 @@
       gap: 6px;
     }
 
-    /* Ellipsises instead of running under the keyboard hint. */
     .cta-label {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -559,24 +605,22 @@
 
     #btn-timer {
       display: none;
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      opacity: 0.62;
+      opacity: 0.72;
       flex-shrink: 0;
     }
 
     .btn-kbd-pill {
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 3px 7px;
-      border-radius: 9999px;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
       background: rgba(4, 20, 28, 0.18);
       border: 1px solid rgba(4, 20, 28, 0.25);
-      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
       color: #04141c;
-      line-height: 1;
-      letter-spacing: 0;
+      line-height: 1.1;
       flex-shrink: 0;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
@@ -585,7 +629,6 @@
       cursor: wait;
     }
 
-    /* Sweeps a highlight across without fighting the gradient. */
     .master-enhance-btn.is-loading::after {
       content: "";
       position: absolute;
@@ -605,28 +648,25 @@
       border-color: rgba(5, 150, 105, 0.5);
     }
 
-    /* Dimming is for "unavailable", not for the running shimmer. */
     .master-enhance-btn:disabled:not(.is-loading) {
       opacity: 0.55;
       cursor: not-allowed;
     }
 
     .master-enhance-btn svg {
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
     }
 
-    /* ---------- Usage Card (single source of truth for capacity) ---------- */
+    /* ---------- Usage Card ---------- */
     .context-runway-card {
       background: var(--surface-1);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-outer);
-      padding: 11px 12px;
+      padding: 10px 12px;
       display: flex;
       align-items: center;
       gap: 12px;
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
     }
 
     .usage-ring {
@@ -662,9 +702,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 700;
-      color: #fff;
+      color: var(--text-white);
       font-variant-numeric: tabular-nums;
     }
 
@@ -686,7 +726,7 @@
     .usage-model {
       font-size: 11.5px;
       font-weight: 700;
-      color: #ffffff;
+      color: var(--text-white);
       letter-spacing: -0.01em;
       white-space: nowrap;
       overflow: hidden;
@@ -701,7 +741,7 @@
     }
 
     .usage-foot {
-      font-size: 10px;
+      font-size: 11px;
       color: var(--text-dim);
     }
 
@@ -716,12 +756,23 @@
       border: 1px solid var(--border-subtle);
       cursor: pointer;
       user-select: none;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .advanced-tools-toggle:hover {
       background: rgba(255, 255, 255, 0.04);
       border-color: var(--border-highlight);
+    }
+
+    .advanced-arrow {
+      display: inline-flex;
+      align-items: center;
+      color: var(--text-dim);
+      transition: transform 0.2s ease;
+    }
+
+    .advanced-arrow.is-open {
+      transform: rotate(180deg);
     }
 
     /* ---------- Compact context selector row ---------- */
@@ -730,28 +781,22 @@
       align-items: center;
       gap: 8px;
       width: 100%;
-      padding: 8px 11px;
-      border-radius: 9px;
+      padding: 6px 10px;
+      border-radius: 8px;
       background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-subtle);
       color: var(--text-muted);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       text-align: left;
-      transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .context-compact-row:hover {
       background: rgba(255, 255, 255, 0.07);
       border-color: rgba(var(--accent-rgb), 0.35);
-      color: #fff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-      transform: translateY(-0.5px);
-    }
-
-    .context-compact-row:active {
-      transform: translateY(0.5px);
+      color: var(--text-white);
     }
 
     .context-compact-row svg {
@@ -771,7 +816,7 @@
       font-weight: 700;
     }
 
-    /* ---------- Quick links (recent work, studio) ---------- */
+    /* ---------- Quick links ---------- */
     .quick-links {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -779,10 +824,10 @@
     }
 
     .quick-link-btn {
-      height: 32px;
+      height: 30px;
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-subtle);
       color: var(--text-muted);
       font-size: 11px;
       font-weight: 600;
@@ -790,43 +835,28 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .quick-link-btn:hover {
       background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.16);
-      color: #fff;
-      transform: translateY(-0.5px);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      border-color: var(--border-highlight);
+      color: var(--text-white);
     }
 
-    .quick-link-btn:active {
-      transform: translateY(0.5px);
-    }
-
-    /* Plain-language caption for a drawer control. */
-    .drawer-hint {
-      font-size: 10px;
-      color: var(--text-dim);
-      line-height: 1.4;
-      margin-top: -2px;
-    }
-
-    /* ---------- Usage ring & status ---------- */
     .runway-status-tag {
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 600;
       padding: 1px 6px;
       border-radius: 4px;
       background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
+      color: #6ee7b7;
       border: 1px solid rgba(16, 185, 129, 0.25);
       white-space: nowrap;
     }
 
     .runway-used-txt {
-      font-size: 10.5px;
+      font-size: 11px;
       color: var(--text-muted);
       font-weight: 500;
       white-space: nowrap;
@@ -837,9 +867,7 @@
     .runway-rem-badge {
       font-size: 11.5px;
       font-weight: 700;
-      color: #34d399;
-      background: none;
-      padding: 0;
+      color: #6ee7b7;
       white-space: nowrap;
     }
 
@@ -847,51 +875,22 @@
       width: 100%;
       height: 3px;
       background: rgba(255, 255, 255, 0.08);
-      border-radius: 9999px;
+      border-radius: var(--radius-pill);
       overflow: hidden;
     }
 
     .runway-fill {
       height: 100%;
       background: var(--emerald);
-      border-radius: 9999px;
+      border-radius: var(--radius-pill);
       transition: width 0.35s ease, background 0.35s ease;
     }
 
-    /* Prompt+ Quota Secondary Bar */
-    .promptplus-quota-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10px;
-      color: var(--text-dim);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .promptplus-quota-row strong {
-      color: var(--emerald);
-    }
-
-    .promptplus-quota-track {
-      width: 100%;
-      height: 2.5px;
-      background: rgba(255, 255, 255, 0.06);
-      border-radius: 9999px;
-      overflow: hidden;
-    }
-
-    .promptplus-quota-fill {
-      height: 100%;
-      background: var(--primary);
-      border-radius: 9999px;
-      transition: width 0.3s ease;
-    }
-
-    /* ---------- Multi-AI Launcher (8 Platforms) ---------- */
+    /* ---------- Multi-AI Launcher ---------- */
     .multi-ai-section {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
       padding-top: 2px;
     }
 
@@ -899,10 +898,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
       color: var(--text-dim);
     }
 
@@ -910,20 +907,20 @@
       background: rgba(var(--accent-rgb), 0.15);
       border: 1px solid rgba(var(--accent-rgb), 0.35);
       color: var(--accent-text);
-      font-size: 9px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 1px 7px;
-      border-radius: 4px;
+      padding: 2px 8px;
+      border-radius: 5px;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 3px;
-      transition: all 0.15s ease;
+      gap: 4px;
+      transition: background 0.15s ease, color 0.15s ease;
     }
 
     .send-all-btn:hover {
       background: rgba(var(--accent-rgb), 0.28);
-      color: #fff;
+      color: var(--text-white);
     }
 
     .multi-ai-grid {
@@ -933,20 +930,20 @@
     }
 
     .ai-pill-btn {
-      height: 26px;
+      height: 28px;
       border-radius: 6px;
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--border-subtle);
       border-left-width: 3px;
       color: var(--text-muted);
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 4px;
-      transition: all 0.14s ease;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -955,9 +952,8 @@
 
     .ai-pill-btn:hover {
       background: rgba(255, 255, 255, 0.08);
-      color: #ffffff;
+      color: var(--text-white);
       border-color: var(--border-highlight);
-      transform: translateY(-1px);
     }
 
     .ai-pill-btn[data-bot="chatgpt"] { border-left-color: #10a37f; }
@@ -978,17 +974,15 @@
     }
 
     .ai-pill-dot.is-active {
-      background: #10b981;
-      box-shadow: 0 0 6px #10b981;
+      background: #34d399;
     }
 
     /* ---------- Stage 2: Compiled Result View ---------- */
     .result-view-panel {
       display: none;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       height: 100%;
-      /* Leaves room for the toast, so it never sits on the action buttons. */
       padding-bottom: 34px;
     }
 
@@ -999,15 +993,34 @@
       gap: 8px;
     }
 
-    /* Measured token change between the raw idea and the compiled prompt. */
-    .result-delta {
-      font-size: 10px;
-      color: var(--text-dim);
-      font-variant-numeric: tabular-nums;
-      margin-top: -4px;
+    .result-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
-    /* ---------- Review Step (what changed before you insert it) ---------- */
+    .result-delta {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-source-line {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .result-fallback-note {
+      font-size: 11px;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 6px;
+      padding: 5px 8px;
+    }
+
     .review-switch {
       display: flex;
       gap: 3px;
@@ -1017,7 +1030,6 @@
       border: 1px solid var(--border-subtle);
     }
 
-    /* Beats the author-level display below when the prompt is unchanged. */
     .review-switch[hidden] {
       display: none;
     }
@@ -1046,8 +1058,8 @@
 
     .diff-pane {
       flex: 1;
-      min-height: 180px;
-      max-height: 285px;
+      min-height: 170px;
+      max-height: 265px;
       overflow-y: auto;
       background: var(--surface-1);
       border: 1px solid var(--border-subtle);
@@ -1055,14 +1067,14 @@
       padding: 12px;
       font-size: 12px;
       line-height: 1.55;
-      color: #ffffff;
+      color: var(--text-white);
     }
 
     .diff-label {
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       color: var(--text-dim);
       margin-bottom: 4px;
     }
@@ -1078,21 +1090,25 @@
       -webkit-user-select: text;
     }
 
-    /* Strikethrough/underline carry the add/remove meaning on their own, so the
-       diff never depends on colour alone. */
     .diff-body del,
     .diff-body ins {
       border-radius: 4px;
       padding: 1px 4px;
     }
 
-    .diff-body del { text-decoration: line-through; }
-    .diff-body ins { text-decoration: underline; }
+    .diff-body del {
+      text-decoration: line-through;
+      background: rgba(239, 68, 68, 0.22);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+    .diff-body ins {
+      text-decoration: underline;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #86efac;
+    }
 
-    .diff-body del { background: rgba(239, 68, 68, 0.22); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
-    .diff-body ins { background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(16, 185, 129, 0.35); color: #86efac; }
-
-    /* The switch only ever swaps these two, so one class on the panel drives it. */
     #panel-result.mode-diff #result-body { display: none; }
     #panel-result.mode-result #diff-pane { display: none; }
 
@@ -1100,26 +1116,20 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
       padding: 5px 10px;
       border-radius: 7px;
       color: var(--text-muted);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.15s ease, color 0.15s ease;
     }
 
     .back-to-edit-btn:hover {
-      background: rgba(255, 255, 255, 0.09);
-      border-color: rgba(255, 255, 255, 0.16);
-      color: #fff;
-      transform: translateX(-1px);
-    }
-
-    .back-to-edit-btn:active {
-      transform: translateX(0);
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-white);
     }
 
     .back-to-edit-btn svg {
@@ -1134,22 +1144,18 @@
       padding: 12px;
       font-size: 12px;
       line-height: 1.55;
-      color: #ffffff;
+      color: var(--text-white);
       white-space: pre-wrap;
       word-break: break-word;
       flex: 1;
-      max-height: 285px;
-      min-height: 180px;
+      max-height: 265px;
+      min-height: 170px;
       overflow-y: auto;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
     }
 
-    /* Brief accent flash so a fresh result is noticed without a toast. */
     @keyframes resultFlash {
-      from { box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.4); }
-      to { box-shadow: 0 0 0 rgba(var(--accent-rgb), 0); }
+      from { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.65); }
+      to { box-shadow: inset 0 0 0 1px transparent; }
     }
 
     .result-body-card.flash-in {
@@ -1172,7 +1178,7 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.15s ease, filter 0.15s ease, transform 0.15s ease;
     }
 
     .action-btn svg {
@@ -1181,39 +1187,23 @@
     }
 
     .btn-copy {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-highlight);
+      color: var(--text-white);
     }
 
     .btn-copy:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.22);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-    }
-
-    .btn-copy:active {
-      transform: translateY(1px);
+      background: rgba(255, 255, 255, 0.11);
     }
 
     .btn-inject {
       background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
-      border: 1px solid rgba(255, 255, 255, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       color: #04141c;
-      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
     }
 
     .btn-inject:hover {
       filter: brightness(1.08);
-      box-shadow: 0 6px 18px rgba(6, 182, 212, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-      transform: translateY(-1px);
-    }
-
-    .btn-inject:active {
-      transform: translateY(1px);
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
     }
 
     .result-secondary-actions {
@@ -1226,7 +1216,7 @@
       height: 32px;
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-subtle);
       color: var(--text-muted);
       font-size: 11px;
       font-weight: 600;
@@ -1235,21 +1225,42 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.15s ease, color 0.15s ease;
     }
 
     .btn-save-cloud:hover, .btn-studio:hover {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.16);
-      color: #fff;
-      transform: translateY(-0.5px);
-    }
-
-    .btn-save-cloud:active, .btn-studio:active {
-      transform: translateY(0.5px);
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-white);
     }
 
     /* ---------- Library Tab View ---------- */
+    .library-segmented-box {
+      display: flex;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-inner);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .library-seg-btn {
+      flex: 1;
+      height: 27px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .library-seg-btn.active {
+      background: rgba(var(--accent-rgb), 0.22);
+      border-color: rgba(var(--accent-rgb), 0.45);
+      color: var(--text-white);
+    }
+
     .library-search-box {
       display: flex;
       align-items: center;
@@ -1271,22 +1282,20 @@
       flex: 1;
       background: transparent;
       border: none;
-      color: #ffffff;
+      color: var(--text-white);
       font-size: 11.5px;
+      outline: none;
     }
 
-    /* Keyboard users need the focus ring back: `outline: none` used to hide it. */
     .library-search-box:focus-within {
       border-color: var(--border-active);
-      box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.25);
+      box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.22);
     }
 
     .library-grid {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 420px;
-      overflow-y: auto;
     }
 
     .library-card {
@@ -1297,8 +1306,6 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
     }
 
     .library-card:hover {
@@ -1315,13 +1322,13 @@
     .library-card-title {
       font-size: 11.5px;
       font-weight: 700;
-      color: #ffffff;
+      color: var(--text-white);
     }
 
     .library-card-category {
-      font-size: 9px;
-      font-weight: 700;
-      padding: 1px 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
       border-radius: 4px;
       background: rgba(var(--accent-rgb), 0.15);
       color: var(--accent-text);
@@ -1329,7 +1336,7 @@
     }
 
     .library-card-desc {
-      font-size: 10.5px;
+      font-size: 11px;
       color: var(--text-muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1337,7 +1344,7 @@
       -webkit-line-clamp: 2;
       line-clamp: 2;
       -webkit-box-orient: vertical;
-      line-height: 1.35;
+      line-height: 1.4;
       user-select: text;
     }
 
@@ -1347,46 +1354,72 @@
       padding-top: 2px;
     }
 
+    .library-empty-state {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 18px 12px;
+      border: 1px dashed var(--border-subtle);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
     .use-blueprint-btn,
     .load-hist-btn {
       background: rgba(var(--accent-rgb), 0.15);
-      border: 1px solid rgba(var(--accent-rgb), 0.35);
+      border: 1px solid rgba(var(--accent-rgb), 0.38);
       color: var(--accent-text);
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
       border-radius: 5px;
-      padding: 3px 8px;
+      padding: 3px 9px;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease;
     }
 
     .use-blueprint-btn:hover,
     .load-hist-btn:hover {
       background: rgba(var(--accent-rgb), 0.28);
-      color: #fff;
+      color: var(--text-white);
     }
 
-    /* ---------- Context Vault View ---------- */
+    .section-subheader {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    /* ---------- Context Vault View (Single Unified Card) ---------- */
+    .context-divider {
+      height: 1px;
+      background: var(--border-subtle);
+      margin: 4px 0;
+    }
+
     .context-rule-card {
-      background: var(--surface-1);
+      background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--border-subtle);
-      border-radius: 9px;
-      padding: 9px 12px;
+      border-radius: 8px;
+      padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
+      gap: 3px;
     }
 
     .context-rule-card.active {
-      border-color: rgba(var(--accent-rgb), 0.35);
+      border-color: rgba(var(--accent-rgb), 0.38);
+      background: rgba(var(--accent-rgb), 0.06);
     }
 
     .rule-toggle {
       accent-color: var(--primary);
       cursor: pointer;
-      transform: scale(1.15);
+      width: 15px;
+      height: 15px;
     }
 
     .context-rule-head {
@@ -1398,19 +1431,20 @@
 
     .context-rule-name {
       font-size: 11.5px;
-      color: #fff;
+      color: var(--text-white);
     }
 
     .context-rule-desc {
-      font-size: 10px;
+      font-size: 11px;
       color: var(--text-muted);
+      line-height: 1.35;
     }
 
     .history-item {
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--border-subtle);
       border-radius: 8px;
-      padding: 7px 9px;
+      padding: 8px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1423,16 +1457,16 @@
     }
 
     .history-item-title {
-      font-size: 10.5px;
+      font-size: 11.5px;
       font-weight: 600;
-      color: #fff;
+      color: var(--text-white);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .history-item-meta {
-      font-size: 9.5px;
+      font-size: 11px;
       color: var(--text-dim);
       margin-top: 2px;
     }
@@ -1446,15 +1480,14 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
     }
 
     .sync-card-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 11px;
+      gap: 8px;
+      font-size: 11.5px;
     }
 
     .sync-card-btn {
@@ -1462,21 +1495,21 @@
       height: 32px;
       border-radius: 8px;
       background: rgba(var(--accent-rgb), 0.2);
-      border: 1px solid rgba(var(--accent-rgb), 0.4);
+      border: 1px solid rgba(var(--accent-rgb), 0.42);
       color: var(--accent-text);
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease;
     }
 
-    .sync-card-btn:hover {
+    .sync-card-btn:hover:not(:disabled) {
       background: rgba(var(--accent-rgb), 0.3);
-      color: #fff;
+      color: var(--text-white);
     }
 
     .sync-card-btn.ghost {
@@ -1485,14 +1518,58 @@
       color: var(--text-muted);
     }
 
-    .sync-card-btn.ghost:hover {
+    .sync-card-btn.ghost:hover:not(:disabled) {
       background: rgba(255, 255, 255, 0.1);
-      color: #fff;
+      color: var(--text-white);
     }
 
     .sync-card-btn:disabled {
       opacity: 0.45;
       cursor: not-allowed;
+    }
+
+    .settings-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .key-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    .provider-select,
+    .key-input {
+      width: 100%;
+      height: 32px;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 0 8px;
+      color: var(--text-white);
+      font-size: 11.5px;
+    }
+
+    .provider-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(var(--accent-rgb), 0.14);
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+      color: var(--accent-text);
+    }
+
+    .masked-key-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--text-white);
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 4px 8px;
     }
 
     /* ---------- Toast Notification ---------- */
@@ -1509,7 +1586,6 @@
       text-align: center;
       font-weight: 600;
       animation: toastIn 0.2s ease;
-      /* Status text only. It must never swallow clicks on what it covers. */
       pointer-events: none;
     }
 
@@ -1519,96 +1595,49 @@
     }
 
     .toast-msg.ok {
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      color: #34d399;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.38);
+      color: #6ee7b7;
     }
 
     .toast-msg.err {
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      color: #f87171;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      color: #fca5a5;
     }
 
-    /* ---------- Vault Empty State ---------- */
-    .vault-empty-card {
-      border: 1px dashed rgba(6, 182, 212, 0.32);
-      border-radius: 16px;
-      background: rgba(10, 13, 20, 0.55);
-      padding: 30px 18px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 12px;
-      margin: 10px 0;
-    }
-
-    .vault-halo-icon {
-      width: 54px;
-      height: 54px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(34, 211, 238, 0.2) 0%, rgba(6, 182, 212, 0.05) 100%);
-      border: 1px solid rgba(34, 211, 238, 0.38);
-      box-shadow: 0 0 22px rgba(6, 182, 212, 0.28);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #22d3ee;
-    }
-
-    .vault-halo-icon svg {
-      width: 24px;
-      height: 24px;
-    }
-
-    .vault-empty-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: #ffffff;
-      letter-spacing: -0.01em;
-    }
-
-    .vault-empty-desc {
-      font-size: 11px;
-      color: #94a3b8;
-      max-width: 250px;
-      line-height: 1.5;
-    }
-
-    /* ---------- Bottom Meta Footer (Inspired by Image 1) ---------- */
+    /* ---------- Bottom Meta Footer ---------- */
     .extension-bottom-footer {
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 8px;
       padding: 7px 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      background: rgba(12, 11, 18, 0.95);
-      font-size: 10px;
-      color: #71717a;
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(12, 13, 19, 0.96);
+      font-size: 11px;
+      color: var(--text-dim);
     }
 
     .extension-bottom-footer a {
-      color: #94a3b8;
+      color: var(--text-muted);
       text-decoration: none;
       transition: color 0.15s ease;
     }
 
     .extension-bottom-footer a:hover {
-      color: #ffffff;
+      color: var(--text-white);
     }
 
     .footer-dot {
-      opacity: 0.4;
+      opacity: 0.5;
     }
   </style>
 </head>
 
 <body>
-  <!-- Header (Inspired by Promptive Sentry UI) -->
+  <!-- Header -->
   <header class="header">
     <div class="header-brand">
       <span class="brand-mark" aria-hidden="true">
@@ -1619,23 +1648,24 @@
       </span>
       <span class="brand-text">
         <span class="brand-name">Prompt+ Architect</span>
-        <span class="brand-subtitle">AUTHORITATIVE AI SUITE</span>
+        <span class="brand-subtitle" id="header-state-subtitle">
+          <span id="header-engine-status">Instant</span> · <span id="header-account-status">Guest</span>
+        </span>
         <span class="brand-meta-row" style="display:none;">
           <span class="brand-version" id="header-version-pill"></span>
-          <span class="brand-sep" aria-hidden="true"></span>
           <span class="brand-latency" id="sync-latency-badge">—</span>
         </span>
       </span>
     </div>
 
     <div class="header-actions">
-      <div class="vault-status-pill" id="vault-status-pill" title="Security & Inference Engine Status">
-        <span class="sync-indicator-dot" id="sync-dot"></span>
-        <span id="sync-status-text" aria-live="polite">SECURE VAULT</span>
+      <div class="vault-status-pill" id="vault-status-pill" title="Cloud connection status">
+        <span class="sync-indicator-dot offline" id="sync-dot"></span>
+        <span id="sync-status-text" aria-live="polite">Not checked</span>
       </div>
-      <a href="https://prompt-plus-three.vercel.app/dashboard" target="_blank" class="user-pill-btn" id="user-profile-link" title="Open the web dashboard">
+      <a href="https://prompt-plus-three.vercel.app/dashboard" target="_blank" rel="noopener noreferrer" class="user-pill-btn" id="user-profile-link" title="Open the web dashboard">
         <img src="icons/icon48.png" class="user-avatar-img" id="user-avatar" alt="" />
-        <span class="user-name-label" id="user-name">Account</span>
+        <span class="user-name-label" id="user-name">Guest</span>
       </a>
     </div>
   </header>
@@ -1662,18 +1692,17 @@
 
   <!-- Main Viewport -->
   <main class="main-viewport">
-    <!-- PANEL 1: ENHANCE — quick entry: write, enhance, review -->
+    <!-- PANEL 1: ENHANCE -->
     <div class="tab-content-panel" id="panel-enhance" role="tabpanel" aria-labelledby="tab-btn-enhance">
-      <!-- Prompt input -->
       <div class="input-bezel-card">
         <div class="input-bezel-header">
           <label class="input-bezel-label" for="input">What do you want the AI to do?</label>
           <div class="input-actions-group">
-            <button type="button" class="tool-icon-btn" id="paste-btn" title="Paste from clipboard">
+            <button type="button" class="tool-icon-btn" id="paste-btn" title="Paste from clipboard" aria-label="Paste from clipboard">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
               <span>Paste</span>
             </button>
-            <button type="button" class="tool-icon-btn" id="voice-btn" title="Dictate">
+            <button type="button" class="tool-icon-btn" id="voice-btn" title="Dictate" aria-label="Dictate prompt">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
               <span>Voice</span>
             </button>
@@ -1688,9 +1717,35 @@
         <div class="input-bezel-footer">
           <span id="char-count">0 characters</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            <span id="token-cost-badge" class="token-cost-chip" style="font-size:9.5px;color:var(--brand-300);background:rgba(var(--accent-rgb),0.12);border:1px solid rgba(var(--accent-rgb),0.25);border-radius:4px;padding:1px 5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;" title="Estimated cost at $2.50/1M tokens">&lt;$0.0001</span>
+            <span id="token-cost-badge" class="token-cost-chip" title="Estimated cost at $2.50/1M tokens">&lt;$0.0001</span>
             <span id="token-estimate" style="font-weight:600;color:var(--text-main);">~0 tokens</span>
           </div>
+        </div>
+      </div>
+
+      <!-- Compact Engine & Tone Row above Primary CTA -->
+      <div class="compact-config-stack">
+        <div class="engine-segmented-box" role="group" aria-label="Engine">
+          <button type="button" class="engine-segmented-tab active" id="mode-algo" aria-pressed="true" title="Runs instantly on this device. No network, no key.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Instant</span>
+          </button>
+          <button type="button" class="engine-segmented-tab" id="mode-device" aria-pressed="false" title="Chrome's built-in model, with local deterministic fallback only.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M20 15h2"/></svg>
+            <span>On-device</span>
+          </button>
+          <button type="button" class="engine-segmented-tab" id="mode-api" aria-pressed="false" title="Runs via Prompt+ cloud using your saved API key or signed-in account.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            <span>Cloud</span>
+          </button>
+        </div>
+
+        <div class="tone-selector-strip" role="group" aria-label="Tone">
+          <button type="button" class="tone-pill-btn active" data-tone="human">Natural</button>
+          <button type="button" class="tone-pill-btn" data-tone="code">Technical</button>
+          <button type="button" class="tone-pill-btn" data-tone="exec">Executive</button>
+          <button type="button" class="tone-pill-btn" data-tone="copy">Marketing</button>
+          <button type="button" class="tone-pill-btn" data-tone="deep">Reasoning</button>
         </div>
       </div>
 
@@ -1701,7 +1756,16 @@
         <span class="context-compact-action">Choose</span>
       </button>
 
-      <!-- The one action -->
+      <!-- Inline Cloud Error Banner -->
+      <div class="cloud-error-banner" id="cloud-error-banner" role="alert">
+        <span id="cloud-error-text">Cloud enhancement failed.</span>
+        <div class="cloud-error-actions">
+          <button type="button" class="cloud-err-btn primary" id="cloud-retry-btn">Retry</button>
+          <button type="button" class="cloud-err-btn" id="cloud-use-instant-btn">Use Instant</button>
+        </div>
+      </div>
+
+      <!-- Primary CTA -->
       <button type="button" class="master-enhance-btn" id="enhance-btn">
         <span class="cta-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
@@ -1720,17 +1784,19 @@
         <button type="button" class="quick-link-btn" id="open-panel-btn" style="grid-column: 1 / -1;" hidden title="Open a bigger workspace for longer editing and comparison">Open side panel</button>
       </div>
 
-      <!-- Secondary: one disclosure for engine, tone, capacity and other AI apps -->
-      <div class="advanced-tools-toggle" id="advanced-tools-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="advanced-tools-drawer" title="Engine, tone, chat capacity and other AI apps">
+      <!-- Secondary: capacity and AI launcher -->
+      <div class="advanced-tools-toggle" id="advanced-tools-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="advanced-tools-drawer" title="Chat capacity and other AI apps">
         <div style="display:flex; align-items:center; gap:6px;">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span style="font-weight:600; font-size:10.5px; color:#9a9aa3;">More options</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span style="font-weight:600; font-size:11px; color:var(--text-muted);">Capacity &amp; AI launcher</span>
         </div>
-        <span class="advanced-arrow" id="advanced-arrow" style="font-size:11px; color:#71717a; transition:transform 0.2s ease;">▾</span>
+        <span class="advanced-arrow" id="advanced-arrow" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
       </div>
 
       <div class="advanced-tools-drawer" id="advanced-tools-drawer" style="display:none; flex-direction:column; gap:8px;">
-        <!-- Capacity: the one card that reports it, nothing duplicated -->
+        <!-- Capacity card -->
         <div class="usage-card context-runway-card" id="context-runway-card">
           <div class="usage-ring" title="Share of this model's context limit used in the chat">
             <svg class="runway-svg-ring" viewBox="0 0 44 44" aria-hidden="true">
@@ -1756,48 +1822,12 @@
           </div>
         </div>
 
-        <!-- Tone: same five names everywhere (popup, in-page dock, modal) -->
-        <div class="tone-selector-strip" role="group" aria-label="Tone">
-          <button type="button" class="tone-pill-btn active" data-tone="human">Natural</button>
-          <button type="button" class="tone-pill-btn" data-tone="code">Technical</button>
-          <button type="button" class="tone-pill-btn" data-tone="exec">Executive</button>
-          <button type="button" class="tone-pill-btn" data-tone="copy">Marketing</button>
-          <button type="button" class="tone-pill-btn" data-tone="deep">Reasoning</button>
-        </div>
-        <p class="drawer-hint">Tone changes the wording. The capacity card shows how full the chat you have open is.</p>
-
-        <!-- Engine: which model writes the prompt -->
-        <div class="engine-segmented-box" role="group" aria-label="Engine">
-          <button type="button" class="engine-segmented-tab active" id="mode-algo" aria-pressed="true" title="Runs instantly on this device. No network, no key.">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <span>Instant</span>
-          </button>
-          <button type="button" class="engine-segmented-tab" id="mode-api" aria-pressed="false" title="Runs on your saved API key. Needs a signed-in account.">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-            <span>Cloud key</span>
-          </button>
-          <button type="button" class="engine-segmented-tab" id="mode-device" aria-pressed="false" title="Chrome's built-in model, when your browser provides it.">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            <span>Chrome AI</span>
-          </button>
-        </div>
-        <p class="drawer-hint">Instant runs on this device with no network. Cloud key uses the API key saved in Settings. Chrome AI uses your browser's built-in model.</p>
-
-        <!-- This app's own free quota, not the chat model's context -->
-        <div class="promptplus-quota-row">
-          <span>Free quota: <strong id="token-remaining-badge">—</strong></span>
-          <span id="token-needed-txt">~0 tok in</span>
-        </div>
-        <div class="promptplus-quota-track">
-          <div class="promptplus-quota-fill" id="token-meter-fill" style="width: 100%;"></div>
-        </div>
-
         <!-- Take the compiled prompt to another AI -->
         <div class="multi-ai-section">
           <div class="multi-ai-title">
             <span>Open in another AI</span>
             <button type="button" class="send-all-btn" id="bridge-send-all" title="Open the compiled prompt in every listed AI">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>Open in all</span>
             </button>
           </div>
@@ -1840,11 +1870,15 @@
         </button>
         <div style="display: flex; gap: 5px; align-items: center;">
           <span class="score-badge" id="quality-score-badge" hidden></span>
-          <span class="loop-badge" id="loop-telemetry-badge" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:5px; background:rgba(var(--accent-rgb),0.12); border:1px solid rgba(var(--accent-rgb),0.25); color:var(--accent-text);" aria-live="polite"></span>
+          <span class="loop-badge" id="loop-telemetry-badge" style="font-size:11px; font-weight:700; padding:2px 7px; border-radius:5px; background:rgba(var(--accent-rgb),0.12); border:1px solid rgba(var(--accent-rgb),0.25); color:var(--accent-text);" aria-live="polite"></span>
         </div>
       </div>
 
-      <div class="result-delta" id="result-token-delta"></div>
+      <div class="result-meta-row">
+        <div class="result-source-line" id="result-source-line"></div>
+        <div class="result-delta" id="result-token-delta"></div>
+      </div>
+      <div class="result-fallback-note" id="result-fallback-note" hidden></div>
 
       <div class="review-switch" id="review-switch" role="group" aria-label="Review view" hidden>
         <button type="button" class="review-switch-btn active" id="review-tab-diff" aria-pressed="true">What changed</button>
@@ -1883,64 +1917,76 @@
       </div>
     </div>
 
-    <!-- PANEL 2: TEMPLATES -->
+    <!-- PANEL 2: LIBRARY (Templates + History) -->
     <div class="tab-content-panel" id="panel-library" role="tabpanel" aria-labelledby="tab-btn-library" style="display: none;">
+      <div class="library-segmented-box" role="group" aria-label="Library view">
+        <button type="button" class="library-seg-btn active" id="lib-tab-templates" aria-pressed="true">Templates</button>
+        <button type="button" class="library-seg-btn" id="lib-tab-history" aria-pressed="false">History</button>
+      </div>
+
       <div class="library-search-box">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="library-search-input" id="lib-search" placeholder="Search templates…" />
+        <input type="text" class="library-search-input" id="lib-search" placeholder="Search templates…" aria-label="Search library" />
       </div>
 
-      <div class="library-grid" id="library-grid">
-        <!-- Dynamic templates injected via JS -->
-      </div>
-
-      <!-- Recent History Timeline (Phase 5) -->
-      <div class="history-timeline-section" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="font-size:10px; font-weight:700; text-transform:uppercase; color:var(--text-dim); letter-spacing:0.04em;">Recent</span>
-          <button type="button" id="clear-history-btn" style="background:none; border:none; font-size:9.5px; color:#ef4444; cursor:pointer; font-weight:600;">Clear</button>
+      <div id="library-templates-view">
+        <div class="library-grid" id="library-grid">
+          <!-- Dynamic templates injected via JS -->
         </div>
-        <div id="history-timeline-list" style="display:flex; flex-direction:column; gap:6px;">
-          <!-- Injected via JS -->
+      </div>
+
+      <div id="library-history-view" style="display: none; flex-direction: column; gap: 10px;">
+        <div>
+          <div class="section-subheader">
+            <span>Cloud prompts</span>
+          </div>
+          <div class="library-grid" id="cloud-prompts-list">
+            <!-- Injected via JS -->
+          </div>
+        </div>
+
+        <div class="history-timeline-section" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
+          <div class="section-subheader">
+            <span>Local history</span>
+            <button type="button" id="clear-history-btn" style="background:none; border:none; font-size:11px; color:var(--red); cursor:pointer; font-weight:600;">Clear</button>
+          </div>
+          <div id="history-timeline-list" style="display:flex; flex-direction:column; gap:6px;">
+            <!-- Injected via JS -->
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- PANEL 3: CONTEXT -->
+    <!-- PANEL 3: CONTEXT (Collapsed into one card) -->
     <div class="tab-content-panel" id="panel-context" role="tabpanel" aria-labelledby="tab-btn-context" style="display: none;">
-      <!-- Move the conversation you are reading to whichever chatbot you want -->
       <div class="sync-card-box">
         <div class="sync-card-row">
-          <span style="font-weight:700; color:#fff;">Move this chat to another AI</span>
+          <span style="font-weight:700; color:var(--text-white);">Saved chat handoff</span>
         </div>
         <div class="sync-card-row">
           <span style="color:var(--text-muted);">This tab</span>
-          <strong id="chat-context-this" style="color:#cbd5e1;">Checking…</strong>
+          <strong id="chat-context-this" style="color:var(--text-main);">Checking…</strong>
         </div>
         <button type="button" class="sync-card-btn" id="chat-context-save-btn" disabled>Save this chat's context</button>
         <div class="sync-card-row">
           <span style="color:var(--text-muted);">Saved copy</span>
-          <strong id="chat-context-saved" style="color:#cbd5e1;">Nothing yet</strong>
+          <strong id="chat-context-saved" style="color:var(--text-main);">Nothing yet</strong>
         </div>
-        <button type="button" class="sync-card-btn ghost" id="chat-context-insert-btn" disabled>Insert it into this tab</button>
-        <button type="button" class="sync-card-btn ghost" id="chat-context-clear-btn" disabled>Clear saved context</button>
-        <div style="font-size:9.5px; color:var(--text-dim); line-height:1.45;">Saves the text visible in the page and inserts it into the chat you open next. Attachments and files stay behind. Stored in this browser only.</div>
-      </div>
-
-      <!-- Sentry Vault Ready Card (Inspired by Image 1) -->
-      <div class="vault-empty-card" id="vault-empty-card">
-        <div class="vault-halo-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <div class="settings-actions-row">
+          <button type="button" class="sync-card-btn ghost" id="chat-context-insert-btn" disabled>Insert into tab</button>
+          <button type="button" class="sync-card-btn ghost" id="chat-context-clear-btn" disabled>Clear saved</button>
         </div>
-        <div class="vault-empty-title">Vault Ready for Context</div>
-        <div class="vault-empty-desc">Saved conversations will appear here for instant cross-session handoffs</div>
-      </div>
+        <div style="font-size:11px; color:var(--text-dim); line-height:1.45;">Saves visible turns in this browser and inserts them into your next chat for review.</div>
 
-      <div style="font-size: 11px; color: var(--text-muted); line-height: 1.45;">
-        Rules added to every prompt you compile here.
-      </div>
-      <div id="context-vault-list" style="display: flex; flex-direction: column; gap: 6px;">
-        <!-- Injected via JS -->
+        <div class="context-divider"></div>
+
+        <div class="sync-card-row">
+          <span style="font-weight:700; color:var(--text-white);">Context rules</span>
+          <span style="font-size:11px; color:var(--text-dim);">Added to prompts</span>
+        </div>
+        <div id="context-vault-list" style="display: flex; flex-direction: column; gap: 6px;">
+          <!-- Injected via JS -->
+        </div>
       </div>
     </div>
 
@@ -1948,46 +1994,80 @@
     <div class="tab-content-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-btn-settings" style="display: none;">
       <div class="sync-card-box">
         <div class="sync-card-row">
-          <span style="font-weight: 700; color: #fff;">Connection</span>
-          <span id="settings-health-status" style="font-weight: 700; color: #10b981; display:flex; align-items:center; gap:4px;">
-            <span style="width:6px; height:6px; border-radius:50%; background:#10b981; display:inline-block;"></span>
+          <span style="font-weight: 700; color: var(--text-white);">Connection</span>
+          <span id="settings-health-status" style="font-weight: 700; color: var(--text-muted); display:flex; align-items:center; gap:5px;">
+            <span style="width:6px; height:6px; border-radius:50%; background:var(--text-dim); display:inline-block;"></span>
             Not checked
           </span>
         </div>
         <div class="sync-card-row" style="color: var(--text-muted);">
-          <span>Target: <strong id="settings-health-url" style="color: #cbd5e1; font-size:10px;">Cloud Production API</strong></span>
-          <button type="button" id="ping-health-btn" style="background:rgba(255,255,255,0.06); border:1px solid var(--border-subtle); border-radius:4px; padding:2px 8px; color:#fff; font-size:9.5px; cursor:pointer;">Ping</button>
+          <span>Target: <strong id="settings-health-url" style="color: var(--text-main); font-size:11px;">Cloud Production API</strong></span>
+          <button type="button" id="ping-health-btn" style="background:rgba(255,255,255,0.06); border:1px solid var(--border-subtle); border-radius:5px; padding:3px 9px; color:var(--text-white); font-size:11px; cursor:pointer;" aria-label="Ping server">Ping</button>
         </div>
       </div>
 
       <div class="sync-card-box">
         <div class="sync-card-row">
-          <span style="font-weight: 700; color: #fff;">Account</span>
+          <span style="font-weight: 700; color: var(--text-white);">Account</span>
           <span id="settings-auth-status" style="font-weight: 700; color: var(--text-muted);">Not connected</span>
         </div>
         <div class="sync-card-row" style="color: var(--text-muted);">
-          <span>User: <strong id="settings-user-name" style="color: #fff;">—</strong></span>
-          <span>Quota: <strong id="settings-quota-txt" style="color: var(--text-muted);">—</strong></span>
+          <span>User: <strong id="settings-user-name" style="color: var(--text-white);">—</strong></span>
         </div>
-        <button type="button" class="sync-card-btn" id="manual-sync-btn">Sync with web account</button>
+        <div class="settings-actions-row">
+          <button type="button" class="sync-card-btn" id="manual-sync-btn">Sync</button>
+          <button type="button" class="sync-card-btn ghost" id="disconnect-btn" disabled>Disconnect</button>
+        </div>
       </div>
 
       <div class="sync-card-box">
-        <div style="font-weight: 700; font-size: 11px; color: #fff;">Your own API key</div>
-        <div style="font-size: 10px; color: var(--text-muted);">Stored encrypted on this device. The 120-per-hour request cap is shared and still applies.</div>
-        <input type="password" id="custom-api-key-input" aria-label="API key" placeholder="sk-... / AIza... / nvapi-..." style="width: 100%; height: 32px; background: rgba(0,0,0,0.35); border: 1px solid var(--border-subtle); border-radius: 7px; padding: 0 8px; color: #fff; font-size: 11px; outline: none;" />
-        <button type="button" class="sync-card-btn" id="save-key-btn">Save key</button>
+        <div class="sync-card-row">
+          <span style="font-weight: 700; color: var(--text-white);">Your own API key</span>
+          <span class="provider-badge" id="detected-provider-badge">No key</span>
+        </div>
+
+        <label for="provider-select" style="font-size:11px; color:var(--text-muted);">Provider</label>
+        <select id="provider-select" class="provider-select" aria-label="API provider">
+          <option value="auto">Auto-detect from key</option>
+          <option value="openai">OpenAI (openai)</option>
+          <option value="anthropic">Anthropic (anthropic)</option>
+          <option value="google">Google (google)</option>
+          <option value="openrouter">OpenRouter (openrouter)</option>
+          <option value="nvidia">NVIDIA (nvidia)</option>
+        </select>
+
+        <div id="stored-key-row" style="display:none; flex-direction:column; gap:6px;">
+          <div class="sync-card-row">
+            <span style="color:var(--text-muted);">Saved key</span>
+            <span class="masked-key-pill" id="stored-key-masked">••••</span>
+          </div>
+          <div class="key-actions-row">
+            <button type="button" class="sync-card-btn ghost" id="replace-key-btn">Replace</button>
+            <button type="button" class="sync-card-btn ghost" id="remove-key-btn">Remove</button>
+            <button type="button" class="sync-card-btn" id="test-key-btn">Test</button>
+          </div>
+        </div>
+
+        <div id="key-input-row" style="display:flex; flex-direction:column; gap:6px;">
+          <input type="password" id="custom-api-key-input" class="key-input" aria-label="API key" placeholder="sk-... / sk-ant-... / AIza... / nvapi-..." />
+          <button type="button" class="sync-card-btn" id="save-key-btn">Save key</button>
+        </div>
+
+        <div style="font-size: 11px; color: var(--text-dim); line-height: 1.45;">
+          Obfuscated in local extension storage (not hardware-isolated). Cloud mode sends your prompt and key to Prompt+ and then your selected provider.
+        </div>
       </div>
+    </div>
   </main>
 
-  <!-- Bottom Meta Footer (Inspired by Image 1) -->
+  <!-- Bottom Meta Footer -->
   <footer class="extension-bottom-footer">
-    <span>⭐ Rate us</span>
-    <span class="footer-dot">•</span>
-    <a href="https://prompt-plus-three.vercel.app/feedback" target="_blank">Feedback</a>
-    <span class="footer-dot">•</span>
-    <a href="https://prompt-plus-three.vercel.app" target="_blank">Studio</a>
-    <span class="footer-dot">•</span>
+    <a href="https://github.com/omkarbhostekar/prompt-plus" target="_blank" rel="noopener noreferrer">Rate us</a>
+    <span class="footer-dot" aria-hidden="true">•</span>
+    <a href="https://prompt-plus-three.vercel.app/feedback" target="_blank" rel="noopener noreferrer">Feedback</a>
+    <span class="footer-dot" aria-hidden="true">•</span>
+    <a href="https://prompt-plus-three.vercel.app" target="_blank" rel="noopener noreferrer">Studio</a>
+    <span class="footer-dot" aria-hidden="true">•</span>
     <span>Prompt+ AI</span>
   </footer>
 
