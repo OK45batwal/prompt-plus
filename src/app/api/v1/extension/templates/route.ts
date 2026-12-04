@@ -1,34 +1,41 @@
 // @public-route
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { jsonResponse } from "@/lib/api/response-headers";
+import { getExtensionCorsHeaders } from "@/lib/api/extension-cors";
 import { auth } from "@/lib/auth/config";
+import { authenticateExtensionBearer } from "@/lib/auth/extension-token";
 import { getDb } from "@/lib/db/prisma";
 import { EXTENSION_VERSION } from "@/lib/version";
 import { EXTENSION_CURATED_BLUEPRINTS } from "@/lib/extension-blueprints";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-PromptPlus-Client, X-Requested-With",
-};
-
-export async function OPTIONS() {
-  return new Response(null, { status: 200, headers: corsHeaders });
+export async function OPTIONS(request?: NextRequest) {
+  return new NextResponse(null, {
+    status: 200,
+    headers: getExtensionCorsHeaders(request, "GET, OPTIONS"),
+  });
 }
-
 
 export async function GET(request: NextRequest) {
   const requestId = request.headers.get("x-request-id") || crypto.randomUUID();
+  const corsHeaders = getExtensionCorsHeaders(request, "GET, OPTIONS");
 
   try {
     let userBlueprints: Array<{ id: string; title: string; category: string; desc: string; text: string }> = [];
 
-    // Check optional authenticated session for user's own cloud saved prompts
+    // Check optional authenticated session or bearer token for user's own cloud saved prompts
     try {
-      const session = await auth();
-      if (session?.user?.id) {
+      let userId: string | undefined;
+      const bearer = await authenticateExtensionBearer(request);
+      if (bearer.provided) {
+        if (bearer.ok) userId = bearer.user.id;
+      } else {
+        const session = await auth();
+        userId = session?.user?.id;
+      }
+
+      if (userId) {
         const savedPrompts = await getDb().prompt.findMany({
-          where: { userId: session.user.id, deletedAt: null },
+          where: { userId, deletedAt: null },
           select: {
             id: true,
             title: true,
@@ -45,7 +52,9 @@ export async function GET(request: NextRequest) {
           id: p.id,
           title: p.title || "Untitled Blueprint",
           category: p.category || "Cloud",
-          desc: p.originalText ? p.originalText.slice(0, 90) + (p.originalText.length > 90 ? "…" : "") : "Cloud prompt",
+          desc: p.originalText
+            ? p.originalText.slice(0, 90) + (p.originalText.length > 90 ? "…" : "")
+            : "Cloud prompt",
           text: p.enhancedText || p.originalText,
         }));
       }

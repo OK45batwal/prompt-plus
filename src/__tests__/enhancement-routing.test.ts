@@ -33,7 +33,8 @@ describe("automatic engine routing", () => {
     const response = await enhance(request({ text }));
     const data = await response.json();
     expect(response.status).toBe(200);
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(response.headers.get("Vary")).toBe("Origin");
     expect(data).toMatchObject({ provider: "engine", source: "engine", enhanced: executeLoopEngineering(text).finalPrompt });
     expect(data.enhanced).not.toContain("### Task");
     expect(mocks.llm).not.toHaveBeenCalled();
@@ -93,7 +94,8 @@ describe("automatic engine routing", () => {
     for (const route of [enhance, extensionOptimize]) {
       const response = await route(request({ text }));
       expect(response.status).toBe(429);
-      expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+      expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
+      expect(response.headers.get("Vary")).toBe("Origin");
       expect(response.headers.get("Retry-After")).toBe("60");
     }
     expect(mocks.rate.mock.calls.every(call => call[0] === "ext:test")).toBe(true);

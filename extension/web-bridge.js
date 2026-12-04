@@ -40,7 +40,7 @@
     if (!event.data || typeof event.data !== "object") return;
 
     if (event.data.source === "promptplus_web") {
-      const { type, user, quota, savedBlocks, recentPrompts } = event.data;
+      const { type, user, extensionToken, quota, savedBlocks, recentPrompts } = event.data;
 
       if (type === "SESSION_UPDATE" || type === "SYNC_TRIGGER") {
         try {
@@ -49,6 +49,7 @@
               {
                 action: "saveSessionFromWeb",
                 user,
+                extensionToken,
                 quota,
                 savedBlocks,
                 recentPrompts,

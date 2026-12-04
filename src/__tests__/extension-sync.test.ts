@@ -116,7 +116,10 @@ describe("Extension Web Sync & Save Endpoints (v2.1.3.2)", () => {
     const json = await res.json();
     expect(json.authenticated).toBe(true);
     expect(json.user.name).toBe("Test User");
-    expect(json.quota.monthlyLimit).toBe(100);
+    expect(typeof json.extensionToken).toBe("string");
+    expect(json.quota.monthlyUsed).toBe(12);
+    expect(json.quota.monthlyLimit).toBeUndefined();
+    expect(json.savedBlocks).toEqual([]);
   });
 
   it("GET /api/v1/extension/templates should return curated blueprints with the real extension version", async () => {
