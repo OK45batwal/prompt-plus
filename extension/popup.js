@@ -1,11 +1,12 @@
 /**
  * Prompt+ Architect AI — popup.
- * Compile a prompt with the on-device engine or a cloud key, review the result, then insert it.
+ * Compile a prompt with Instant, On-device, or Cloud mode, review the result, then insert it.
  */
 document.addEventListener("DOMContentLoaded", () => {
   const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const ENTER_HINT = isMac ? "⌘↵" : "Ctrl+Enter";
   const PASTE_HINT = isMac ? "⌘V" : "Ctrl+V";
+
   // Core elements
   const input = document.getElementById("input");
   const charCount = document.getElementById("char-count");
@@ -15,8 +16,30 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnTimer = document.getElementById("btn-timer");
   const btnKbdPill = document.getElementById("btn-kbd-pill");
   const toastMsg = document.getElementById("toast-msg");
+
+  // Header state elements
+  const headerEngineStatus = document.getElementById("header-engine-status");
+  const headerAccountStatus = document.getElementById("header-account-status");
+  const vaultStatusPill = document.getElementById("vault-status-pill");
+  const userAvatar = document.getElementById("user-avatar");
+  const userName = document.getElementById("user-name");
+  const syncStatusText = document.getElementById("sync-status-text");
+  const syncDot = document.getElementById("sync-dot");
+  const syncLatencyBadge = document.getElementById("sync-latency-badge");
+  const headerVersionPill = document.getElementById("header-version-pill");
+  if (headerVersionPill) headerVersionPill.textContent = `v${chrome.runtime.getManifest().version}`;
+
+  // Inline cloud error banner
+  const cloudErrorBanner = document.getElementById("cloud-error-banner");
+  const cloudErrorText = document.getElementById("cloud-error-text");
+  const cloudRetryBtn = document.getElementById("cloud-retry-btn");
+  const cloudUseInstantBtn = document.getElementById("cloud-use-instant-btn");
+
+  // Result view elements
   const panelResult = document.getElementById("panel-result");
   const resultBody = document.getElementById("result-body");
+  const resultSourceLine = document.getElementById("result-source-line");
+  const resultFallbackNote = document.getElementById("result-fallback-note");
   const reviewSwitch = document.getElementById("review-switch");
   const reviewTabDiff = document.getElementById("review-tab-diff");
   const reviewTabResult = document.getElementById("review-tab-result");
@@ -26,24 +49,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const copyBtn = document.getElementById("copy-btn");
   const useBtn = document.getElementById("use-btn");
   const saveCloudBtn = document.getElementById("save-cloud-btn");
-  // Labels live in their own spans so swapping text never deletes the button icon.
   const copyBtnLabel = document.getElementById("copy-btn-label");
   const useBtnLabel = document.getElementById("use-btn-label");
   const saveCloudBtnLabel = document.getElementById("save-cloud-btn-label");
   const resultTokenDelta = document.getElementById("result-token-delta");
   const openStudioBtn = document.getElementById("open-studio-btn");
   const backToEditBtn = document.getElementById("back-to-edit-btn");
+
+  // Input tools & mode buttons
   const pasteBtn = document.getElementById("paste-btn");
   const clearBtn = document.getElementById("clear-btn");
   const modeApi = document.getElementById("mode-api");
   const modeAlgo = document.getElementById("mode-algo");
   const modeDevice = document.getElementById("mode-device");
   const voiceBtn = document.getElementById("voice-btn");
-  const userAvatar = document.getElementById("user-avatar");
-  const userName = document.getElementById("user-name");
-  const syncStatusText = document.getElementById("sync-status-text");
-  const syncDot = document.getElementById("sync-dot");
-  const syncLatencyBadge = document.getElementById("sync-latency-badge");
 
   // Usage card elements
   const runwayRingFg = document.getElementById("runway-ring-fg");
@@ -54,16 +73,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const runwayRemBadge = document.getElementById("runway-rem-badge");
   const runwayBurnRate = document.getElementById("runway-burn-rate");
   const runwayFill = document.getElementById("runway-fill");
-
-  // Prompt+ Quota Elements
-  const tokenRemainingBadge = document.getElementById("token-remaining-badge");
-  const headerVersionPill = document.getElementById("header-version-pill");
-  if (headerVersionPill) headerVersionPill.textContent = `v${chrome.runtime.getManifest().version}`;
-  const tokenNeededTxt = document.getElementById("token-needed-txt");
-  const tokenMeterFill = document.getElementById("token-meter-fill");
   const tokenCostBadge = document.getElementById("token-cost-badge");
 
-  // Tab Panels
+  // Tab Panels & Library
   const tabBtnEnhance = document.getElementById("tab-btn-enhance");
   const tabBtnLibrary = document.getElementById("tab-btn-library");
   const tabBtnContext = document.getElementById("tab-btn-context");
@@ -72,22 +84,37 @@ document.addEventListener("DOMContentLoaded", () => {
   const panelLibrary = document.getElementById("panel-library");
   const panelContext = document.getElementById("panel-context");
   const panelSettings = document.getElementById("panel-settings");
+
+  const libTabTemplates = document.getElementById("lib-tab-templates");
+  const libTabHistory = document.getElementById("lib-tab-history");
+  const libraryTemplatesView = document.getElementById("library-templates-view");
+  const libraryHistoryView = document.getElementById("library-history-view");
   const libraryGrid = document.getElementById("library-grid");
+  const cloudPromptsList = document.getElementById("cloud-prompts-list");
   const libSearch = document.getElementById("lib-search");
   const contextVaultList = document.getElementById("context-vault-list");
   const historyTimelineList = document.getElementById("history-timeline-list");
   const clearHistoryBtn = document.getElementById("clear-history-btn");
 
-  // Settings & Health Elements
+  // Settings & Key Card Elements
   const settingsHealthStatus = document.getElementById("settings-health-status");
   const settingsHealthUrl = document.getElementById("settings-health-url");
   const pingHealthBtn = document.getElementById("ping-health-btn");
   const settingsAuthStatus = document.getElementById("settings-auth-status");
   const settingsUserName = document.getElementById("settings-user-name");
-  const settingsQuotaTxt = document.getElementById("settings-quota-txt");
   const manualSyncBtn = document.getElementById("manual-sync-btn");
+  const disconnectBtn = document.getElementById("disconnect-btn");
+  const detectedProviderBadge = document.getElementById("detected-provider-badge");
+  const providerSelect = document.getElementById("provider-select");
+  const storedKeyRow = document.getElementById("stored-key-row");
+  const storedKeyMasked = document.getElementById("stored-key-masked");
+  const replaceKeyBtn = document.getElementById("replace-key-btn");
+  const removeKeyBtn = document.getElementById("remove-key-btn");
+  const testKeyBtn = document.getElementById("test-key-btn");
+  const keyInputRow = document.getElementById("key-input-row");
   const customApiKeyInput = document.getElementById("custom-api-key-input");
   const saveKeyBtn = document.getElementById("save-key-btn");
+
   const bridgeSendAll = document.getElementById("bridge-send-all");
   const contextPickerBtn = document.getElementById("context-picker-btn");
   const contextPickerCount = document.getElementById("context-picker-count");
@@ -97,17 +124,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let currentMode = "algo";
   let currentTone = "human";
+  let currentLibraryTab = "templates";
   let enhancedResult = "";
   let rawPromptMemory = "";
   let lastResultSource = "";
+  let lastFallbackReason = "";
   let isListening = false;
   let recognitionInstance = null;
   let compileTimerInterval = null;
   let compileStartTime = 0;
   let liveTokenData = null;
-
-  let userQuota = null;
   let cloudPrompts = [];
+
   let contextRules = [
     { id: "react_tailwind", name: "Next.js 16 + Tailwind CSS v4", desc: "Production React 19 rules, responsive styling, anti-slop guidelines", active: true },
     { id: "fastapi", name: "Python FastAPI Architecture", desc: "Strict typing, Pydantic v2, and async DB patterns", active: true },
@@ -142,22 +170,39 @@ document.addEventListener("DOMContentLoaded", () => {
     },
   ];
 
-  // Vendor names only. The exact model is reported live by the page adapter when it can be read.
   const BOT_PROFILES = [
     { match: "chatgpt", name: "ChatGPT", maxContext: 128000, color: "#10a37f" },
     { match: "claude", name: "Claude", maxContext: 200000, color: "#d97706" },
     { match: "gemini", name: "Gemini", maxContext: 1000000, color: "#3b82f6" },
     { match: "deepseek", name: "DeepSeek", maxContext: 128000, color: "#6366f1" },
     { match: "grok", name: "Grok", maxContext: 128000, color: "#ec4899" },
-    { match: "perplexity", name: "Perplexity", maxContext: 32000, color: "#20808d" },
+    { match: "perplexity", name: "Perplexity", maxContext: 32768, color: "#20808d" },
     { match: "copilot", name: "Copilot", maxContext: 128000, color: "#0078d4" },
     { match: "meta", name: "Meta AI", maxContext: 128000, color: "#0668e1" },
   ];
 
   let activeBot = { name: "Universal AI", maxContext: 128000, color: "#6366f1" };
 
-  // Canonical tone names. The in-page dock and modal use the same words.
   const TONE_LABELS = { human: "Natural", code: "Technical", exec: "Executive", copy: "Marketing", deep: "Reasoning" };
+  const MODE_NAMES = { algo: "Instant", device: "On-device", api: "Cloud" };
+  const PROVIDER_LABELS = {
+    openai: "OpenAI",
+    anthropic: "Anthropic",
+    google: "Google",
+    openrouter: "OpenRouter",
+    nvidia: "NVIDIA",
+  };
+
+  function detectProvider(key) {
+    const trimmed = (key || "").trim();
+    if (!trimmed) return "";
+    if (trimmed.startsWith("sk-ant-")) return "anthropic";
+    if (trimmed.startsWith("sk-or-")) return "openrouter";
+    if (trimmed.startsWith("sk-")) return "openai";
+    if (trimmed.startsWith("AIza")) return "google";
+    if (trimmed.startsWith("nvapi-")) return "nvidia";
+    return "";
+  }
 
   function formatK(num) {
     if (num == null) return "0";
@@ -166,7 +211,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return String(num);
   }
 
-  // Single token-count path for the whole popup, with the same fallback the content script uses.
   function countTokens(text) {
     if (!text) return 0;
     if (window.PromptPlusTokenizer && typeof window.PromptPlusTokenizer.count === "function") {
@@ -185,6 +229,12 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/'/g, "&#39;");
   }
 
+  function getActiveContextList() {
+    return contextRules
+      .filter((r) => r.active)
+      .map((r) => (r.content ? r.content : `${r.name}: ${r.desc}`));
+  }
+
   // ---------- 1. Live chat usage & tab token state ----------
   function applyLiveTokenState(data) {
     if (!data) return;
@@ -200,17 +250,17 @@ document.addEventListener("DOMContentLoaded", () => {
       activeBotPill.textContent = data.modelName || activeBot.name;
     }
 
-    let color = "#10b981";
+    let color = "#34d399";
     let statusText = known ? "Estimated" : "Not measured";
 
     if (pct >= 95) {
-      color = "#dc2626";
+      color = "#f87171";
       statusText = "Nearly full";
     } else if (pct >= 80) {
-      color = "#ef4444";
+      color = "#f87171";
       statusText = "80% full";
     } else if (pct >= 60) {
-      color = "#f59e0b";
+      color = "#fbbf24";
       statusText = "Filling up";
     }
 
@@ -220,7 +270,6 @@ document.addEventListener("DOMContentLoaded", () => {
       runwayStatusTag.style.borderColor = color + "40";
     }
 
-    // Ring circumference = 2 * PI * 18 ≈ 113.1
     if (runwayRingFg) {
       const circumference = 113.1;
       runwayRingFg.style.strokeDashoffset = circumference - (pct / 100) * circumference;
@@ -237,7 +286,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (runwayRemBadge) {
-      // Nothing to say when the limit is unknown: the ring already shows "—".
       runwayRemBadge.textContent = known ? `~${formatK(remaining)} left` : "";
       runwayRemBadge.style.color = known ? color : "var(--text-dim)";
     }
@@ -252,11 +300,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const PACE = { steady: "Steady pace", heavy: "Heavy usage", accelerating: "Growing faster", decelerating: "Slowing down" };
       const pace = PACE[data.burnRate] || "";
       const turns = data.turnCount ? `${data.turnCount} turns` : "";
-      runwayBurnRate.textContent = [pace, turns].filter(Boolean).join(" · ");
+      runwayBurnRate.textContent = [pace, turns].filter(Boolean).join(" · ") || "—";
     }
   }
 
-  // Fetch initial token state from background
   try {
     chrome.runtime?.sendMessage({ action: "getTokenState" }, (res) => {
       if (res?.data) {
@@ -265,31 +312,27 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   } catch {}
 
-  // ---------- Draft recovery ----------
-  // Chrome closes the popup the moment focus moves and the extension cannot stop
-  // it. The draft, the chosen context and a finished result are kept in storage
-  // and restored on reopen, so nothing typed is lost.
+  // ---------- 2. Draft persistence (mode, tone, context, input, result) ----------
   const DRAFT_KEY = "pp_popup_draft";
 
   function saveDraft() {
-    // Only a result the user is actually looking at is worth resuming.
     const resultVisible = !!(panelResult && panelResult.style.display !== "none");
     try {
       chrome.storage.local.set({
         [DRAFT_KEY]: {
           input: input ? input.value : "",
+          mode: currentMode,
           tone: currentTone,
           context: contextRules.map((r) => ({ id: r.id, active: r.active })),
           result: resultVisible ? (enhancedResult || "") : "",
           raw: rawPromptMemory || "",
           source: resultVisible ? (lastResultSource || "") : "",
+          fallbackReason: resultVisible ? (lastFallbackReason || "") : "",
         },
       });
     } catch {}
   }
 
-  // Prefill from the chat the user is on, but only when there is no saved draft
-  // to overwrite.
   function autoFillFromActiveTab() {
     try {
       chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
@@ -315,6 +358,9 @@ document.addEventListener("DOMContentLoaded", () => {
           autoFillFromActiveTab();
           return;
         }
+        if (draft.mode && MODE_NAMES[draft.mode]) {
+          setMode(draft.mode, { persist: false });
+        }
         if (Array.isArray(draft.context)) {
           draft.context.forEach((saved) => {
             const rule = contextRules.find((r) => r.id === saved.id);
@@ -334,9 +380,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (draft.raw) rawPromptMemory = draft.raw;
         if (draft.result) {
-          // A finished result survives reopening: resume exactly where you left off.
           lastResultSource = draft.source || "";
-          showResultView(draft.result, "", lastResultSource);
+          lastFallbackReason = draft.fallbackReason || "";
+          showResultView(draft.result, "", lastResultSource, lastFallbackReason);
         } else {
           autoFillFromActiveTab();
         }
@@ -345,9 +391,7 @@ document.addEventListener("DOMContentLoaded", () => {
       autoFillFromActiveTab();
     }
   }
-  restoreDraft();
 
-  // Listen for broadcast token updates
   try {
     chrome.runtime?.onMessage.addListener((msg) => {
       if ((msg.action === "tokenStateUpdate" || msg.action === "tokenUpdate") && (msg.data || msg.platform)) {
@@ -356,7 +400,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   } catch {}
 
-  // ---------- 2. Active Tab & Bot Detection ----------
+  // ---------- 3. Active Tab & Bot Detection ----------
   function detectActiveChatbot() {
     try {
       chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
@@ -377,7 +421,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   detectActiveChatbot();
 
-  // Scan open tabs for multi-AI active dots
   function checkOpenAITabs() {
     try {
       chrome.tabs?.query({}, (tabs) => {
@@ -385,9 +428,7 @@ document.addEventListener("DOMContentLoaded", () => {
         BOT_PROFILES.forEach((p) => {
           const dot = document.getElementById(`dot-${p.match}`);
           if (dot) {
-            const isOpen = urls.some((u) => u.includes(p.match));
-            if (isOpen) dot.classList.add("is-active");
-            else dot.classList.remove("is-active");
+            dot.classList.toggle("is-active", urls.some((u) => u.includes(p.match)));
           }
         });
       });
@@ -395,7 +436,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   checkOpenAITabs();
 
-  // ---------- 3. Typing cost ----------
+  // ---------- 4. Typing cost ----------
   function updateTokenMetrics() {
     const raw = input ? input.value : "";
     const estTokens = countTokens(raw);
@@ -403,23 +444,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (charCount) charCount.textContent = `${raw.length} char${raw.length === 1 ? "" : "s"}`;
     if (tokenEstimate) tokenEstimate.textContent = `~${estTokens} tokens`;
-    if (tokenNeededTxt) tokenNeededTxt.textContent = `~${estTokens} tok in`;
     if (tokenCostBadge) {
       tokenCostBadge.textContent = estTokens === 0 ? "<$0.0001" : estCost < 0.0001 ? "<$0.0001" : `$${estCost.toFixed(4)}`;
-    }
-
-    if (tokenMeterFill && userQuota) {
-      const fillPct = userQuota.monthlyLimit > 0 ? Math.max(0, Math.min(100, Math.round((userQuota.remaining / userQuota.monthlyLimit) * 100))) : 0;
-      tokenMeterFill.style.width = `${fillPct}%`;
     }
   }
 
   if (input) {
-    input.addEventListener("input", updateTokenMetrics);
-    input.addEventListener("input", saveDraft);
+    input.addEventListener("input", () => {
+      hideCloudError();
+      updateTokenMetrics();
+      saveDraft();
+    });
   }
 
-  // How many context rules are currently added to every prompt.
   function updateContextPicker() {
     if (!contextPickerCount) return;
     const count = contextRules.filter((r) => r.active).length;
@@ -427,59 +464,41 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   updateContextPicker();
 
-  // ---------- 4. Engine Switcher ----------
-  const ENGINE_LABELS = { algo: "Enhance prompt", device: "Enhance with Chrome AI", api: "Enhance with cloud key" };
+  // ---------- 5. Engine Switcher ----------
+  const ENGINE_LABELS = { algo: "Enhance prompt", device: "Enhance on-device", api: "Enhance with cloud" };
 
   function updateEnhanceButtonLabel() {
-    if (!btnText) return;
-    btnText.textContent = ENGINE_LABELS[currentMode] || ENGINE_LABELS.algo;
+    if (btnText) btnText.textContent = ENGINE_LABELS[currentMode] || ENGINE_LABELS.algo;
     if (enhanceBtn) enhanceBtn.title = `Shortcut: ${ENTER_HINT}`;
     if (btnKbdPill) {
       btnKbdPill.textContent = ENTER_HINT;
       btnKbdPill.hidden = false;
     }
+    if (headerEngineStatus) {
+      headerEngineStatus.textContent = MODE_NAMES[currentMode] || "Instant";
+    }
   }
 
-  function setMode(mode) {
-    currentMode = mode;
+  function setMode(mode, { persist = true } = {}) {
+    currentMode = MODE_NAMES[mode] ? mode : "algo";
     [[modeApi, "api"], [modeAlgo, "algo"], [modeDevice, "device"]].forEach(([btn, m]) => {
       if (!btn) return;
-      btn.classList.toggle("active", mode === m);
-      btn.setAttribute("aria-pressed", String(mode === m));
+      btn.classList.toggle("active", currentMode === m);
+      btn.setAttribute("aria-pressed", String(currentMode === m));
     });
+    hideCloudError();
     updateEnhanceButtonLabel();
+    if (persist) saveDraft();
   }
 
   if (modeApi) modeApi.addEventListener("click", () => setMode("api"));
   if (modeAlgo) modeAlgo.addEventListener("click", () => setMode("algo"));
   if (modeDevice) modeDevice.addEventListener("click", () => setMode("device"));
 
-  // Chrome's on-device Gemini Nano model is not in every build. Hide the option instead of offering a dead end.
-  (async () => {
-    try {
-      const lm = window.LanguageModel || window.ai?.languageModel;
-      if (!lm) {
-        if (modeDevice) modeDevice.style.display = "none";
-        return;
-      }
-      let avail = "unavailable";
-      if (typeof lm.capabilities === "function") {
-        const c = await lm.capabilities();
-        avail = c?.available === "readily" ? "available" : c?.available === "after-download" ? "downloading" : "unavailable";
-      } else if (typeof lm.availability === "function") {
-        avail = await lm.availability();
-      }
-      if (avail === "unavailable" || avail === "no") {
-        if (modeDevice) modeDevice.style.display = "none";
-      }
-    } catch {
-      if (modeDevice) modeDevice.style.display = "none";
-    }
-  })();
+  setMode(currentMode, { persist: false });
+  restoreDraft();
 
-  setMode(currentMode);
-
-  // ---------- 5. Tab Navigation ----------
+  // ---------- 6. Tab Navigation ----------
   const tabs = [
     { btn: tabBtnEnhance, panel: panelEnhance },
     { btn: tabBtnLibrary, panel: panelLibrary },
@@ -513,24 +532,23 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Quick entry: jump straight to the context rules, saved work, or the studio.
   contextPickerBtn?.addEventListener("click", () => switchTab(tabBtnContext, panelContext));
-  quickRecentBtn?.addEventListener("click", () => switchTab(tabBtnLibrary, panelLibrary));
+  quickRecentBtn?.addEventListener("click", () => {
+    setLibraryTab("history");
+    switchTab(tabBtnLibrary, panelLibrary);
+  });
 
-  // The side panel opens from a user gesture, so it is this one click and nothing
-  // earlier. Older Chrome without chrome.sidePanel.open keeps a working popup:
-  // the control stays hidden instead of becoming a dead button.
   if (openPanelBtn && chrome.sidePanel?.open) {
     openPanelBtn.hidden = false;
     openPanelBtn.addEventListener("click", () => {
-      saveDraft(); // hands the current draft to the panel through storage
+      saveDraft();
       chrome.sidePanel
         .open({ windowId: chrome.windows.WINDOW_ID_CURRENT })
         .catch(() => showToast("This page cannot show the side panel.", true));
     });
   }
 
-  // Tone Chips & Pills
+  // Tone Pills
   document.querySelectorAll(".tone-pill-btn, .tone-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       document.querySelectorAll(".tone-pill-btn, .tone-chip").forEach((c) => c.classList.remove("active"));
@@ -549,7 +567,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function toggleAdvanced() {
     isAdvancedOpen = !isAdvancedOpen;
     if (advancedDrawer) advancedDrawer.style.display = isAdvancedOpen ? "flex" : "none";
-    if (advancedArrow) advancedArrow.textContent = isAdvancedOpen ? "▴" : "▾";
+    if (advancedArrow) advancedArrow.classList.toggle("is-open", isAdvancedOpen);
     advancedToggle?.setAttribute("aria-expanded", String(isAdvancedOpen));
   }
 
@@ -654,7 +672,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 2800);
   }
 
-  // ---------- 6. Multi-AI Launcher (8 Platforms) ----------
+  // ---------- 7. Multi-AI Launcher ----------
   function openMultiAITab(platform, promptText = null) {
     const text = promptText != null ? promptText : (enhancedResult || (input ? input.value.trim() : ""));
     const encoded = encodeURIComponent(text);
@@ -683,14 +701,14 @@ document.addEventListener("DOMContentLoaded", () => {
   bridgeSendAll?.addEventListener("click", () => {
     const text = enhancedResult || (input ? input.value.trim() : "");
     if (!text) {
-      showToast("Type or compile a prompt first!", true);
+      showToast("Type or compile a prompt first.", true);
       return;
     }
     ["chatgpt", "claude", "gemini", "deepseek"].forEach((bot) => openMultiAITab(bot, text));
-    showToast("Launching across 4 primary AI platforms!");
+    showToast("Opened across 4 AI platforms.");
   });
 
-  // ---------- 7. Connection Health & Web Sync System ----------
+  // ---------- 8. Connection Health & Web Sync ----------
   async function updateHealthDisplay() {
     try {
       chrome.runtime?.sendMessage({ action: "getHealthStatus" }, (res) => {
@@ -699,27 +717,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const isOk = health.status === "connected";
         const isDegraded = health.status === "degraded";
+        const isUnknown = health.status === "unknown";
 
         if (syncDot) {
           syncDot.className = "sync-indicator-dot";
           if (!isOk && !isDegraded) syncDot.classList.add("offline");
         }
 
+        if (vaultStatusPill) {
+          vaultStatusPill.classList.toggle("is-connected", isOk);
+          vaultStatusPill.classList.toggle("is-offline", !isOk && !isDegraded && !isUnknown);
+        }
+
         if (syncStatusText) {
-          syncStatusText.textContent = isOk ? "Connected" : isDegraded ? "Degraded" : health.status === "unknown" ? "Not checked" : "Offline";
+          syncStatusText.textContent = isOk ? "Connected" : isDegraded ? "Degraded" : isUnknown ? "Not checked" : "Offline";
         }
 
         if (syncLatencyBadge) {
           syncLatencyBadge.textContent = health.latencyMs > 0 ? `${health.latencyMs}ms` : "—";
-          syncLatencyBadge.style.color = isOk ? "#94a3b8" : isDegraded ? "#f59e0b" : "#ef4444";
+          syncLatencyBadge.style.color = isOk ? "#94a3b8" : isDegraded ? "#fbbf24" : "#f87171";
         }
 
         if (settingsHealthStatus) {
-          const color = isOk ? "#10b981" : isDegraded ? "#f59e0b" : "#ef4444";
-          settingsHealthStatus.innerHTML = `
-            <span style="width:6px; height:6px; border-radius:50%; background:${color}; display:inline-block;"></span>
-            ${isOk ? `Connected (${health.latencyMs}ms)` : isDegraded ? `Degraded (${health.latencyMs}ms)` : health.status === "unknown" ? "Not checked" : "Offline"}
-          `;
+          const color = isOk ? "#34d399" : isDegraded ? "#fbbf24" : isUnknown ? "#94a3b8" : "#f87171";
+          const label = isOk ? `Connected (${health.latencyMs}ms)` : isDegraded ? `Degraded (${health.latencyMs}ms)` : isUnknown ? "Not checked" : "Offline";
+          settingsHealthStatus.innerHTML = `<span style="width:6px; height:6px; border-radius:50%; background:${color}; display:inline-block;"></span> ${escapeHtml(label)}`;
           settingsHealthStatus.style.color = color;
         }
 
@@ -744,67 +766,103 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  function mapRecentPrompts(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList.map((p) => ({
+      id: p.id,
+      title: p.title || (p.originalText ? p.originalText.slice(0, 60) : "Saved prompt"),
+      text: p.enhancedText || p.text || p.originalText || "",
+      original: p.originalText || "",
+      category: p.category || "Cloud",
+      tone: p.tone || "",
+      createdAt: p.createdAt || null,
+    }));
+  }
+
+  function applyAccountHeader(authData) {
+    if (authData?.authenticated && authData.user) {
+      const shortName = authData.user.name ? authData.user.name.split(" ")[0] : "Account";
+      if (userName) userName.textContent = shortName;
+      if (headerAccountStatus) headerAccountStatus.textContent = shortName;
+      if (userAvatar && authData.user.avatar) userAvatar.src = authData.user.avatar;
+    } else {
+      if (userName) userName.textContent = "Guest";
+      if (headerAccountStatus) headerAccountStatus.textContent = "Guest";
+    }
+  }
+
   async function syncWithWebPlatform() {
     return new Promise((resolve) => {
       chrome.runtime.sendMessage({ action: "syncAuth" }, (authData) => {
-        // This path owns identity and quota. The connection label has exactly one
-        // owner, the health probe: writing "Offline" here meant every signed-out
-        // user was told the server was unreachable while it was healthy.
-        if (authData?.authenticated && authData.user) {
-          if (userName) userName.textContent = authData.user.name ? authData.user.name.split(" ")[0] : "Account";
-          if (userAvatar && authData.user.avatar) userAvatar.src = authData.user.avatar;
-
-          if (authData.quota) {
-            userQuota = authData.quota;
-            if (tokenRemainingBadge) {
-              tokenRemainingBadge.textContent = `${userQuota.remaining}/${userQuota.monthlyLimit} left`;
-            }
-          }
-          if (authData.savedBlocks && authData.savedBlocks.length > 0) {
-            // The API returns ContextBlock ({name, content}); the library renders {title, text}.
-            // Without this mapping every cloud blueprint rendered blank.
-            cloudPrompts = authData.savedBlocks.map((b) => ({
-              id: b.id,
-              title: b.name,
-              text: b.content,
-              category: b.category,
-            }));
-          }
-        } else {
-          if (userName) userName.textContent = "Guest";
+        applyAccountHeader(authData);
+        if (authData?.authenticated && Array.isArray(authData.recentPrompts)) {
+          cloudPrompts = mapRecentPrompts(authData.recentPrompts);
+        } else if (!authData?.authenticated) {
+          cloudPrompts = [];
         }
-        updateTokenMetrics();
         resolve(authData);
       });
     });
   }
   syncWithWebPlatform();
 
+  // ---------- 9. Settings & Key Card ----------
+  function renderKeyCardMeta(meta) {
+    const hasKey = !!(meta?.hasKey || meta?.maskedKey);
+    const provider = meta?.provider || "";
+
+    if (providerSelect && provider && PROVIDER_LABELS[provider]) {
+      providerSelect.value = provider;
+    }
+
+    if (detectedProviderBadge) {
+      detectedProviderBadge.textContent = provider
+        ? (PROVIDER_LABELS[provider] || provider)
+        : hasKey ? "Custom key" : "No key";
+    }
+
+    if (storedKeyRow && keyInputRow) {
+      if (hasKey) {
+        storedKeyRow.style.display = "flex";
+        keyInputRow.style.display = "none";
+        if (storedKeyMasked) {
+          storedKeyMasked.textContent = meta.maskedKey || (meta.last4 ? `••••${meta.last4}` : "••••");
+        }
+      } else {
+        storedKeyRow.style.display = "none";
+        keyInputRow.style.display = "flex";
+      }
+    }
+  }
+
   function renderSettings() {
     updateHealthDisplay();
     chrome.storage.local.get("pp_web_session", (data) => {
       const authData = data?.pp_web_session;
+      applyAccountHeader(authData);
       if (authData?.authenticated && authData.user) {
         if (settingsAuthStatus) {
           settingsAuthStatus.textContent = "Connected";
-          settingsAuthStatus.style.color = "#10b981";
+          settingsAuthStatus.style.color = "#34d399";
         }
-        if (settingsUserName) settingsUserName.textContent = authData.user.name || authData.user.email;
-        if (settingsQuotaTxt && authData.quota) {
-          settingsQuotaTxt.textContent = `${authData.quota.remaining} of ${authData.quota.monthlyLimit} left this month`;
-        }
+        if (settingsUserName) settingsUserName.textContent = authData.user.name || authData.user.email || "Signed in";
+        if (disconnectBtn) disconnectBtn.disabled = false;
       } else {
         if (settingsAuthStatus) {
           settingsAuthStatus.textContent = "Not connected";
           settingsAuthStatus.style.color = "var(--text-muted)";
         }
+        if (settingsUserName) settingsUserName.textContent = "—";
+        if (disconnectBtn) disconnectBtn.disabled = true;
       }
     });
 
-    chrome.runtime.sendMessage({ action: "getApiKey" }, (res) => {
-      if (res?.apiKey && customApiKeyInput) {
-        customApiKeyInput.value = res.apiKey;
+    chrome.runtime.sendMessage({ action: "getApiKeyMeta" }, (meta) => {
+      if (chrome.runtime?.lastError) {
+        renderKeyCardMeta(null);
+        return;
       }
+      renderKeyCardMeta(meta);
     });
   }
 
@@ -812,22 +870,129 @@ document.addEventListener("DOMContentLoaded", () => {
     manualSyncBtn.textContent = "Syncing…";
     await syncWithWebPlatform();
     renderSettings();
-    setTimeout(() => {
-      manualSyncBtn.textContent = "Synced";
-      setTimeout(() => { manualSyncBtn.textContent = "Sync with web account"; }, 1800);
-    }, 400);
+    manualSyncBtn.textContent = "Synced";
+    setTimeout(() => { manualSyncBtn.textContent = "Sync"; }, 1800);
   });
 
-  saveKeyBtn?.addEventListener("click", () => {
-    const rawKey = customApiKeyInput ? customApiKeyInput.value.trim() : "";
-    chrome.runtime.sendMessage({ action: "saveApiKey", apiKey: rawKey }, (r) => {
-      if (r?.success) {
-        showToast("Key encrypted and saved on this device.");
+  disconnectBtn?.addEventListener("click", () => {
+    disconnectBtn.disabled = true;
+    chrome.runtime.sendMessage({ action: "disconnectAuth" }, () => {
+      chrome.storage.local.remove("pp_web_session", () => {
+        cloudPrompts = [];
+        applyAccountHeader(null);
+        renderSettings();
+        showToast("Disconnected from Prompt+ account.");
+      });
+    });
+  });
+
+  customApiKeyInput?.addEventListener("input", () => {
+    const detected = detectProvider(customApiKeyInput.value);
+    if (detectedProviderBadge) {
+      detectedProviderBadge.textContent = detected
+        ? `Detected: ${PROVIDER_LABELS[detected] || detected}`
+        : providerSelect?.value && providerSelect.value !== "auto"
+          ? PROVIDER_LABELS[providerSelect.value] || providerSelect.value
+          : "No key";
+    }
+    if (detected && providerSelect && providerSelect.value === "auto") {
+      // Keep auto-detect visual feedback without forcing override
+    }
+  });
+
+  providerSelect?.addEventListener("change", () => {
+    const chosen = providerSelect.value;
+    if (chosen && chosen !== "auto") {
+      chrome.runtime.sendMessage({ action: "saveApiKey", provider: chosen, keepExistingKey: true }, () => {
+        if (detectedProviderBadge) detectedProviderBadge.textContent = PROVIDER_LABELS[chosen] || chosen;
+      });
+    }
+  });
+
+  replaceKeyBtn?.addEventListener("click", () => {
+    if (storedKeyRow) storedKeyRow.style.display = "none";
+    if (keyInputRow) keyInputRow.style.display = "flex";
+    if (customApiKeyInput) {
+      customApiKeyInput.value = "";
+      customApiKeyInput.focus();
+    }
+  });
+
+  removeKeyBtn?.addEventListener("click", () => {
+    chrome.runtime.sendMessage({ action: "removeApiKey" }, (res) => {
+      if (chrome.runtime?.lastError || !res?.success) {
+        chrome.runtime.sendMessage({ action: "saveApiKey", apiKey: "", provider: "" }, () => {
+          renderSettings();
+          showToast("API key removed.");
+        });
+        return;
+      }
+      renderSettings();
+      showToast("API key removed.");
+    });
+  });
+
+  testKeyBtn?.addEventListener("click", () => {
+    testKeyBtn.disabled = true;
+    testKeyBtn.textContent = "Testing…";
+    chrome.runtime.sendMessage({ action: "testApiKey", provider: providerSelect?.value !== "auto" ? providerSelect?.value : undefined }, (res) => {
+      testKeyBtn.disabled = false;
+      testKeyBtn.textContent = "Test";
+      if (chrome.runtime?.lastError || !res) {
+        showToast("Key test unavailable in this build.", true);
+        return;
+      }
+      if (res.success) {
+        showToast(res.message || `Key verified (${res.provider || "provider"}).`);
+      } else {
+        showToast(res.error || "Key test failed.", true);
       }
     });
   });
 
-  // ---------- 8. Prompt History Timeline (Phase 5) ----------
+  saveKeyBtn?.addEventListener("click", () => {
+    const rawKey = customApiKeyInput ? customApiKeyInput.value.trim() : "";
+    if (!rawKey) {
+      showToast("Enter an API key first.", true);
+      return;
+    }
+    const chosenProvider = providerSelect?.value && providerSelect.value !== "auto"
+      ? providerSelect.value
+      : detectProvider(rawKey);
+    chrome.runtime.sendMessage({ action: "saveApiKey", apiKey: rawKey, provider: chosenProvider }, (r) => {
+      if (r?.success) {
+        if (customApiKeyInput) customApiKeyInput.value = "";
+        renderSettings();
+        showToast("API key saved to local extension storage.");
+      } else {
+        showToast(r?.error || "Could not save API key.", true);
+      }
+    });
+  });
+
+  // ---------- 10. Library (Templates & History) ----------
+  function setLibraryTab(tab) {
+    currentLibraryTab = tab === "history" ? "history" : "templates";
+    const isHistory = currentLibraryTab === "history";
+    if (libTabTemplates) {
+      libTabTemplates.classList.toggle("active", !isHistory);
+      libTabTemplates.setAttribute("aria-pressed", String(!isHistory));
+    }
+    if (libTabHistory) {
+      libTabHistory.classList.toggle("active", isHistory);
+      libTabHistory.setAttribute("aria-pressed", String(isHistory));
+    }
+    if (libraryTemplatesView) libraryTemplatesView.style.display = isHistory ? "none" : "block";
+    if (libraryHistoryView) libraryHistoryView.style.display = isHistory ? "flex" : "none";
+    if (libSearch) {
+      libSearch.placeholder = isHistory ? "Search history & cloud prompts…" : "Search templates…";
+    }
+    renderLibrary();
+  }
+
+  libTabTemplates?.addEventListener("click", () => setLibraryTab("templates"));
+  libTabHistory?.addEventListener("click", () => setLibraryTab("history"));
+
   function saveToHistory(orig, enhanced, tone) {
     chrome.storage.local.get("pp_prompt_history", (data) => {
       let list = data?.pp_prompt_history || [];
@@ -838,17 +1003,19 @@ document.addEventListener("DOMContentLoaded", () => {
         tone,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
-      list = [item, ...list].slice(0, 20); // Keep last 20
+      list = [item, ...list].slice(0, 20);
       chrome.storage.local.set({ pp_prompt_history: list });
     });
   }
 
-  function renderHistory() {
+  function renderHistory(filter = "") {
     if (!historyTimelineList) return;
     chrome.storage.local.get("pp_prompt_history", (data) => {
-      const list = data?.pp_prompt_history || [];
+      const list = (data?.pp_prompt_history || []).filter(
+        (item) => !filter || (item.original || "").toLowerCase().includes(filter) || (item.enhanced || "").toLowerCase().includes(filter)
+      );
       if (list.length === 0) {
-        historyTimelineList.innerHTML = `<div style="font-size:10.5px; color:#71717a; text-align:center; padding:12px;">No recent compilations yet.</div>`;
+        historyTimelineList.innerHTML = `<div class="library-empty-state">${filter ? "No local history matches your search." : "No local compilations yet."}</div>`;
         return;
       }
 
@@ -856,9 +1023,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="history-item">
           <div class="history-item-main">
             <div class="history-item-title">${escapeHtml(item.original)}</div>
-            <div class="history-item-meta">${item.timestamp} · ${escapeHtml(TONE_LABELS[item.tone] || item.tone || "")}</div>
+            <div class="history-item-meta">${escapeHtml(item.timestamp)} · ${escapeHtml(TONE_LABELS[item.tone] || item.tone || "")}</div>
           </div>
-          <button type="button" class="load-hist-btn" data-id="${item.id}">Load</button>
+          <button type="button" class="load-hist-btn" data-id="${escapeHtml(item.id)}">Load</button>
         </div>
       `).join("");
 
@@ -870,7 +1037,7 @@ document.addEventListener("DOMContentLoaded", () => {
             input.value = target.original;
             input.dispatchEvent(new Event("input"));
             switchTab(tabBtnEnhance, panelEnhance);
-            showToast("Loaded from history!");
+            showToast("Loaded from history.");
           }
         });
       });
@@ -879,23 +1046,78 @@ document.addEventListener("DOMContentLoaded", () => {
 
   clearHistoryBtn?.addEventListener("click", () => {
     chrome.storage.local.set({ pp_prompt_history: [] }, () => {
-      renderHistory();
+      renderHistory((libSearch?.value || "").toLowerCase().trim());
       showToast("History cleared.");
     });
   });
 
-  // ---------- 9. Blueprints & Context Vault ----------
+  function renderCloudPrompts(filter = "") {
+    if (!cloudPromptsList) return;
+    const renderItems = (items) => {
+      const filtered = items.filter(
+        (p) => !filter || (p.title || "").toLowerCase().includes(filter) || (p.text || "").toLowerCase().includes(filter)
+      );
+      if (filtered.length === 0) {
+        cloudPromptsList.innerHTML = `<div class="library-empty-state">${filter ? "No cloud prompts match your search." : "No cloud prompts yet. Sign in and save a prompt to see it here."}</div>`;
+        return;
+      }
+      cloudPromptsList.innerHTML = filtered.map((p) => `
+        <div class="library-card" data-id="${escapeHtml(p.id)}">
+          <div class="library-card-header">
+            <span class="library-card-title">${escapeHtml(p.title)}</span>
+            <span class="library-card-category">${escapeHtml(p.category || "Cloud")}</span>
+          </div>
+          <div class="library-card-desc">${escapeHtml(p.text)}</div>
+          <div class="library-card-footer">
+            <button type="button" class="use-blueprint-btn" data-text="${escapeHtml(p.text)}">Insert</button>
+          </div>
+        </div>
+      `).join("");
+
+      cloudPromptsList.querySelectorAll(".use-blueprint-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const text = e.currentTarget.getAttribute("data-text");
+          if (text && input) {
+            input.value = text;
+            input.dispatchEvent(new Event("input"));
+            switchTab(tabBtnEnhance, panelEnhance);
+            input.focus();
+          }
+        });
+      });
+    };
+
+    if (cloudPrompts.length > 0) {
+      renderItems(cloudPrompts);
+    } else {
+      chrome.storage.local.get("pp_web_session", (data) => {
+        const cached = mapRecentPrompts(data?.pp_web_session?.recentPrompts);
+        if (cached.length > 0) cloudPrompts = cached;
+        renderItems(cloudPrompts);
+      });
+    }
+  }
+
   function renderLibrary() {
-    renderHistory();
-    if (!libraryGrid) return;
     const filter = (libSearch?.value || "").toLowerCase().trim();
-    const allTemplates = [...DEFAULT_TEMPLATES, ...cloudPrompts];
-    const filtered = allTemplates.filter(
-      (t) => (t.title || "").toLowerCase().includes(filter) || (t.text || "").toLowerCase().includes(filter)
+    if (currentLibraryTab === "history") {
+      renderCloudPrompts(filter);
+      renderHistory(filter);
+      return;
+    }
+
+    if (!libraryGrid) return;
+    const filtered = DEFAULT_TEMPLATES.filter(
+      (t) => !filter || (t.title || "").toLowerCase().includes(filter) || (t.text || "").toLowerCase().includes(filter)
     );
 
+    if (filtered.length === 0) {
+      libraryGrid.innerHTML = `<div class="library-empty-state">No templates match your search.</div>`;
+      return;
+    }
+
     libraryGrid.innerHTML = filtered.map((tpl) => `
-      <div class="library-card" data-id="${tpl.id}">
+      <div class="library-card" data-id="${escapeHtml(tpl.id)}">
         <div class="library-card-header">
           <span class="library-card-title">${escapeHtml(tpl.title)}</span>
           <span class="library-card-category">${escapeHtml(tpl.category || "General")}</span>
@@ -909,7 +1131,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     libraryGrid.querySelectorAll(".use-blueprint-btn").forEach((btn) => {
       btn.addEventListener("click", (e) => {
-        const text = e.target.getAttribute("data-text");
+        const text = e.currentTarget.getAttribute("data-text");
         if (text && input) {
           input.value = text;
           input.dispatchEvent(new Event("input"));
@@ -922,10 +1144,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   libSearch?.addEventListener("input", renderLibrary);
 
-  // ---------- Chat context handoff, driven from the popup ----------
-  // The same single saved copy the in-page dock writes. This popup only reads and
-  // clears it; saving and inserting happen in the tab the user is on, so the page
-  // (not the popup) owns what travels.
+  // ---------- 11. Context Tab (Single Card: Chat Handoff + Rules) ----------
   const CONTEXT_KEY = "pp_chat_context_v1";
   const chatContextThis = document.getElementById("chat-context-this");
   const chatContextSaved = document.getElementById("chat-context-saved");
@@ -977,7 +1196,6 @@ document.addEventListener("DOMContentLoaded", () => {
   chatContextInsertBtn?.addEventListener("click", () => {
     askActiveTab({ action: "insertSavedContext" }, (r) => {
       if (!r?.success) { showToast(r?.error || "Nothing to insert here.", true); return; }
-      // The review panel opens in the page behind this popup.
       showToast(`Inserted ${r.turnCount} message${r.turnCount === 1 ? "" : "s"} — review it in the page`);
       setTimeout(() => { try { window.close(); } catch {} }, 700);
     });
@@ -990,10 +1208,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderContextVault() {
     if (!contextVaultList) return;
     contextVaultList.innerHTML = contextRules.map((rule) => `
-      <div class="context-rule-card ${rule.active ? "active" : ""}" data-id="${rule.id}">
+      <div class="context-rule-card ${rule.active ? "active" : ""}" data-id="${escapeHtml(rule.id)}">
         <div class="context-rule-head">
           <strong class="context-rule-name">${escapeHtml(rule.name)}</strong>
-          <input type="checkbox" class="rule-toggle" ${rule.active ? "checked" : ""} data-id="${rule.id}" aria-label="${escapeHtml(rule.name)}" />
+          <input type="checkbox" class="rule-toggle" ${rule.active ? "checked" : ""} data-id="${escapeHtml(rule.id)}" aria-label="${escapeHtml(rule.name)}" />
         </div>
         <div class="context-rule-desc">${escapeHtml(rule.desc)}</div>
       </div>
@@ -1011,23 +1229,51 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // ---------- 10. Local Prompt Synthesizer ----------
+  // ---------- 12. Local Prompt Synthesizer ----------
   function synthesizeLocalPrompt(text) {
-    return globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(text, { tone: currentTone, context: contextRules.filter(r => r.active).map(r => r.content || r.name) });
+    return globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(text, {
+      tone: currentTone,
+      context: getActiveContextList(),
+    });
   }
 
-  // ---------- 11. Enhance Action Trigger with Animated States ----------
+  function showCloudError(message) {
+    if (cloudErrorText) cloudErrorText.textContent = message || "Cloud enhancement failed.";
+    if (cloudErrorBanner) cloudErrorBanner.classList.add("is-visible");
+  }
+
+  function hideCloudError() {
+    if (cloudErrorBanner) cloudErrorBanner.classList.remove("is-visible");
+  }
+
+  cloudRetryBtn?.addEventListener("click", () => {
+    hideCloudError();
+    triggerCompilation();
+  });
+
+  cloudUseInstantBtn?.addEventListener("click", () => {
+    hideCloudError();
+    const rawText = input ? input.value.trim() : rawPromptMemory;
+    if (!rawText) return;
+    rawPromptMemory = rawText;
+    const instantResult = synthesizeLocalPrompt(rawText);
+    saveToHistory(rawText, instantResult, currentTone);
+    showResultView(instantResult, "0ms", "Instant (local template)", "");
+    showToast("Instant (local template)");
+  });
+
+  // ---------- 13. Enhance Action Trigger ----------
   async function triggerCompilation() {
     const rawText = input ? input.value.trim() : "";
     if (!rawText) {
-      showToast("Please type a prompt idea first!", true);
+      showToast("Please type a prompt idea first.", true);
       if (input) input.focus();
       return;
     }
 
+    hideCloudError();
     rawPromptMemory = rawText;
 
-    // Start animated loading state
     if (enhanceBtn) {
       enhanceBtn.disabled = true;
       enhanceBtn.classList.remove("is-success");
@@ -1044,19 +1290,38 @@ document.addEventListener("DOMContentLoaded", () => {
       }, 100);
     }
 
-    let finalResult = "";
-    let resultSource = "Local template (offline)";
+    const finishButton = (success) => {
+      if (compileTimerInterval) clearInterval(compileTimerInterval);
+      if (btnTimer) btnTimer.style.display = "none";
+      if (!enhanceBtn) return;
+      enhanceBtn.disabled = false;
+      enhanceBtn.classList.remove("is-loading");
+      if (success) {
+        enhanceBtn.classList.add("is-success");
+        if (btnText) btnText.textContent = "Enhanced";
+        setTimeout(() => {
+          enhanceBtn.classList.remove("is-success");
+          updateEnhanceButtonLabel();
+        }, 1600);
+      } else {
+        updateEnhanceButtonLabel();
+      }
+    };
 
-    // Mode 1: No-API Offline Turbo Engine
+    let finalResult = "";
+    let resultSource = "Instant (local template)";
+    let fallbackReason = "";
+
+    // Mode 1: Instant (local deterministic engine)
     if (currentMode === "algo") {
       finalResult = synthesizeLocalPrompt(rawText);
+      resultSource = "Instant (local template)";
     }
 
-    // Mode 2: Chrome's on-device Gemini Nano model with local engine fallback
-    if (!finalResult && currentMode === "device") {
+    // Mode 2: On-device (Chrome Gemini Nano) — falls back ONLY to local deterministic engine, NEVER to cloud
+    else if (currentMode === "device") {
       try {
-        const w = window;
-        const lm = w.LanguageModel || w.ai?.languageModel;
+        const lm = window.LanguageModel || window.ai?.languageModel;
         if (lm) {
           let avail = "unavailable";
           if (typeof lm.capabilities === "function") {
@@ -1084,61 +1349,66 @@ document.addEventListener("DOMContentLoaded", () => {
             }
           }
         }
-      } catch {
-        // Automatically falls through to deterministic local template fallback
+      } catch {}
+
+      if (!finalResult) {
+        finalResult = synthesizeLocalPrompt(rawText);
+        resultSource = "Local deterministic engine";
+        fallbackReason = "Chrome on-device model unavailable on this browser; used local engine.";
       }
     }
 
-    // Mode 3: Cloud AI Multi-Model Router
-    if (!finalResult) {
+    // Mode 3: Cloud — sends activeContext, shows inline error with Retry / Use Instant on failure
+    else if (currentMode === "api") {
+      let res = null;
       try {
-        const res = await new Promise((resolve) => {
-          // shortcut: 30s cap with no cancel button. Raise it only if cloud generations routinely exceed it.
-          const timer = setTimeout(() => resolve(null), 30000);
+        res = await new Promise((resolve) => {
+          const timer = setTimeout(() => resolve({ success: false, error: "Cloud request timed out." }), 30000);
           chrome.runtime.sendMessage(
-            { action: "enhancePrompt", text: rawText, mode: currentMode, tone: currentTone },
+            {
+              action: "enhancePrompt",
+              text: rawText,
+              mode: "api",
+              tone: currentTone,
+              activeContext: getActiveContextList(),
+            },
             (r) => {
               clearTimeout(timer);
+              if (chrome.runtime?.lastError) {
+                resolve({ success: false, error: chrome.runtime.lastError.message || "Extension error." });
+                return;
+              }
               resolve(r);
             }
           );
         });
+      } catch (err) {
+        res = { success: false, error: err?.message || "Cloud enhancement failed." };
+      }
 
-        if (res?.success && res.data?.enhanced) {
-          finalResult = res.data.enhanced;
-          resultSource = res.data.source === "engine" ? "Deterministic engine" : res.data.source === "local-template" ? "Local template (offline)" : "Cloud model";
+      if (res?.success && res.data?.enhanced) {
+        finalResult = res.data.enhanced;
+        const provider = res.data.provider ? ` (${res.data.provider})` : "";
+        resultSource = res.data.source === "engine"
+          ? "Deterministic engine"
+          : res.data.source === "local-template"
+            ? "Local template (offline)"
+            : `Cloud model${provider}`;
+        if (res.data.fallback) {
+          fallbackReason = res.data.fallbackReason || "Cloud model unavailable; server returned fallback.";
         }
-      } catch {}
+      } else {
+        finishButton(false);
+        showCloudError(res?.error || "Cloud enhancement failed. Check your connection or API key.");
+        return;
+      }
     }
-
-    // Fallback if network was offline
-    if (!finalResult) {
-      finalResult = synthesizeLocalPrompt(rawText);
-    }
-
-    // Stop timer
-    if (compileTimerInterval) clearInterval(compileTimerInterval);
-    if (btnTimer) btnTimer.style.display = "none";
 
     const elapsedMs = Date.now() - compileStartTime;
+    finishButton(true);
 
-    // Animated completion state
-    if (enhanceBtn) {
-      enhanceBtn.disabled = false;
-      enhanceBtn.classList.remove("is-loading");
-      enhanceBtn.classList.add("is-success");
-      if (btnText) btnText.textContent = "✓ Enhanced";
-
-      setTimeout(() => {
-        enhanceBtn.classList.remove("is-success");
-        updateEnhanceButtonLabel();
-      }, 1600);
-    }
-
-    // Save to history timeline
     saveToHistory(rawText, finalResult, currentTone);
-
-    showResultView(finalResult, `${Math.max(0, elapsedMs)}ms`, resultSource);
+    showResultView(finalResult, `${Math.max(0, elapsedMs)}ms`, resultSource, fallbackReason);
     showToast(resultSource);
   }
 
@@ -1146,8 +1416,6 @@ document.addEventListener("DOMContentLoaded", () => {
     enhanceBtn.addEventListener("click", triggerCompilation);
   }
 
-  // Cmd/Ctrl+Enter enhances. Escape only leaves the result view when it is actually open,
-  // so it stops swallowing the key while the user is typing.
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
@@ -1157,9 +1425,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // ---------- 12. Result View Management ----------
-  // Review step first: the compiled prompt is shown as a diff against the input,
-  // so what the enhancement changed is visible before it gets inserted.
+  // ---------- 14. Result View Management ----------
   function setReviewMode(mode) {
     if (!panelResult) return;
     const showingDiff = mode !== "result";
@@ -1176,16 +1442,17 @@ document.addEventListener("DOMContentLoaded", () => {
   reviewTabDiff?.addEventListener("click", () => setReviewMode("diff"));
   reviewTabResult?.addEventListener("click", () => setReviewMode("result"));
 
-  function showResultView(text, latency, source) {
+  function showResultView(text, latency, source, fallbackReason = "") {
     enhancedResult = text;
     lastResultSource = source || "";
+    lastFallbackReason = fallbackReason || "";
     if (panelEnhance) panelEnhance.style.display = "none";
     if (panelResult) {
       panelResult.style.display = "flex";
       if (resultBody) {
         resultBody.textContent = text;
         resultBody.classList.remove("flash-in");
-        void resultBody.offsetWidth; // reflow so a repeat compile replays the flash
+        void resultBody.offsetWidth;
         resultBody.classList.add("flash-in");
       }
       if (reviewSwitch && diffBefore && diffAfter && window.PromptPlusDiff) {
@@ -1196,6 +1463,18 @@ document.addEventListener("DOMContentLoaded", () => {
         setReviewMode(review.changed ? "diff" : "result");
       }
       if (loopBadge) loopBadge.textContent = [source, latency].filter(Boolean).join(" · ");
+      if (resultSourceLine) {
+        resultSourceLine.textContent = source ? `Source: ${source}` : "";
+      }
+      if (resultFallbackNote) {
+        if (fallbackReason) {
+          resultFallbackNote.textContent = `Fallback: ${fallbackReason}`;
+          resultFallbackNote.hidden = false;
+        } else {
+          resultFallbackNote.textContent = "";
+          resultFallbackNote.hidden = true;
+        }
+      }
       if (resultTokenDelta) {
         const before = countTokens(rawPromptMemory);
         const after = countTokens(text);
@@ -1220,7 +1499,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const setUseLabel = (s) => { if (useBtnLabel) useBtnLabel.textContent = s; };
   const setSaveLabel = (s) => { if (saveCloudBtnLabel) saveCloudBtnLabel.textContent = s; };
 
-  // One clipboard path, so every failure surfaces the same honest message.
   async function copyResultToClipboard() {
     try {
       if (!navigator.clipboard) throw new Error("Clipboard unavailable");
@@ -1249,13 +1527,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       chrome.tabs.sendMessage(tab.id, { action: "injectEnhanced", enhanced: enhancedResult }, async (r) => {
         if (chrome.runtime?.lastError || !r?.success) {
-          // No injectable page (chrome://, the extension itself): copy instead, and say so.
           if (!(await copyResultToClipboard())) return;
-          setUseLabel("Copied to Clipboard!");
+          setUseLabel("Copied to Clipboard");
           showToast(`Copied. Paste it into the chat (${PASTE_HINT}).`);
           setTimeout(() => setUseLabel("Apply"), 2500);
         } else {
-          setUseLabel(r.pendingReview ? "Review in chat" : "✓ Inserted");
+          setUseLabel(r.pendingReview ? "Review in chat" : "Inserted");
           showToast(r.pendingReview ? "Review the changes in your chat before accepting." : "Inserted into the active chat.");
           setTimeout(() => setUseLabel("Apply"), 2000);
         }

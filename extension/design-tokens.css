@@ -32,4 +32,8 @@
   --success: #34d399;
   --danger: #f87171;
   --warning: #fbbf24;
+  --surface-bg: #0a0b10;
+  --text-main-dark: #ededf0;
+  --text-muted-dark: #b4bdc9;
+  --text-dim-dark: #94a3b8;
 }
