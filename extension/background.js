@@ -1,9 +1,44 @@
+if (typeof importScripts === "function") {
+  importScripts("lib/provider.js");
+}
+
+function getProviderUtils() {
+  if (typeof PromptPlusProvider !== "undefined") return PromptPlusProvider;
+  return {
+    SUPPORTED_PROVIDERS: ["openai", "anthropic", "google", "openrouter", "nvidia"],
+    detectProvider(key) {
+      if (!key || typeof key !== "string") return null;
+      const trimmed = key.trim();
+      if (trimmed.startsWith("sk-ant-")) return "anthropic";
+      if (trimmed.startsWith("sk-or-")) return "openrouter";
+      if (trimmed.startsWith("nvapi-")) return "nvidia";
+      if (trimmed.startsWith("AIza")) return "google";
+      if (trimmed.startsWith("sk-")) return "openai";
+      return null;
+    },
+    maskKeyLast4(key) {
+      if (!key || typeof key !== "string") return "";
+      const trimmed = key.trim();
+      return trimmed.length <= 4 ? trimmed : trimmed.slice(-4);
+    },
+  };
+}
+
 const API_URLS = [
   "https://prompt-plus-three.vercel.app",
   "http://localhost:3000"
 ];
 
 const STORAGE_KEY = "pp_settings";
+const HEALTH_ALARM_NAME = "pp-health-check";
+const MAX_STUDIO_PROMPT_CHARS = 1500;
+
+async function getStoredExtensionToken() {
+  const data = await new Promise((resolve) => {
+    chrome.storage.local.get("pp_web_session", resolve);
+  });
+  return data?.pp_web_session?.extensionToken || "";
+}
 
 // ---------- Web Crypto Per-Installation AES-256 Key Management ----------
 async function getOrCreateInstallationKey() {
@@ -62,7 +97,14 @@ chrome.runtime.onInstalled.addListener(() => {
     title: "⚡ Enhance with Prompt+ AI Architect",
     contexts: ["selection"],
   });
+  ensureHealthAlarm();
 });
+
+if (chrome.runtime.onStartup) {
+  chrome.runtime.onStartup.addListener(() => {
+    ensureHealthAlarm();
+  });
+}
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === "pp-enhance-selection" && info.selectionText && tab?.id) {
@@ -86,21 +128,32 @@ chrome.commands.onCommand.addListener((command) => {
 
 // ---------- Web Auth Session Detection & Sync ----------
 async function checkWebAuth() {
+  const existingToken = await getStoredExtensionToken();
   for (const baseUrl of API_URLS) {
     try {
+      const headers = {
+        "Content-Type": "application/json",
+        "X-PromptPlus-Client": "chrome-extension",
+        "X-Requested-With": "XMLHttpRequest",
+      };
+      if (existingToken) {
+        headers.Authorization = `Bearer ${existingToken}`;
+      }
+
       const res = await fetch(`${baseUrl}/api/v1/auth/extension-sync`, {
         method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "X-PromptPlus-Client": "chrome-extension",
-          "X-Requested-With": "XMLHttpRequest",
-        },
+        headers,
         credentials: "include",
       });
       if (res.ok) {
         const data = await res.json();
         if (data.authenticated) {
-          await new Promise((resolve) => chrome.storage.local.set({ pp_web_session: data }, resolve));
+          const sessionPayload = {
+            ...data,
+            extensionToken: data.extensionToken || existingToken || null,
+          };
+          await new Promise((resolve) => chrome.storage.local.set({ pp_web_session: sessionPayload }, resolve));
+          return sessionPayload;
         }
         return data;
       }
@@ -153,94 +206,144 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const settings = data?.[STORAGE_KEY] || {};
         let apiKey = "";
 
-        if (settings.apiKeyEnc) {
+        if (typeof request.apiKey === "string" && request.apiKey.trim()) {
+          apiKey = request.apiKey.trim();
+        } else if (settings.apiKeyEnc) {
           apiKey = await decryptData(settings.apiKeyEnc);
         } else if (settings.apiKey) {
           apiKey = settings.apiKey;
         }
 
+        const providerUtils = getProviderUtils();
+        const explicitProvider = request.provider || settings.provider || null;
+        const detectedProvider = apiKey ? providerUtils.detectProvider(apiKey) : null;
+        const resolvedProvider = explicitProvider || detectedProvider || null;
+
+        if (apiKey && (!resolvedProvider || !providerUtils.SUPPORTED_PROVIDERS.includes(resolvedProvider))) {
+          sendResponse({
+            success: false,
+            error: "Unknown API key provider. Please select a supported provider in Settings.",
+            status: 400,
+            provider: resolvedProvider,
+          });
+          return;
+        }
+
+        const activeContext = request.activeContext ?? request.context ?? undefined;
+
         const payload = {
           text: request.text || "",
-          apiKey: apiKey || request.apiKey || undefined,
-          provider: request.provider || settings.provider || undefined,
+          apiKey: apiKey || undefined,
+          provider: resolvedProvider || undefined,
           model: request.model || settings.model || undefined,
           tokenSaver: request.tokenSaver || settings.tokenSaver || false,
           level: request.level || "deep",
           tone: request.tone || undefined,
+          ...(activeContext !== undefined ? { activeContext } : {}),
         };
 
+        const extensionToken = await getStoredExtensionToken();
         const targetUrls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS.filter((u) => u !== cachedWorkingUrl)] : API_URLS;
         let lastErr = "";
+        let lastStatus = 0;
 
         for (const baseUrl of targetUrls) {
           // Route based on user selected mode:
           // "algo": the offline deterministic engine
-          // "api" or default: Multi-model LLM enhancement engine, with fallback to algorithmic if offline
-          const endpoints = request.mode === "algo"
-            ? [`${baseUrl}/api/v2/extension/optimize`]
-            : [`${baseUrl}/api/v1/extension/enhance`, `${baseUrl}/api/v2/extension/optimize`];
+          // "api" or default: Multi-model LLM enhancement engine (never silently map cloud failures to engine)
+          const url = request.mode === "algo"
+            ? `${baseUrl}/api/v2/extension/optimize`
+            : `${baseUrl}/api/v1/extension/enhance`;
 
-          for (const url of endpoints) {
-            try {
-              const controller = new AbortController();
-              const timeout = setTimeout(() => controller.abort(), 20000);
-              const res = await fetch(url, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "X-PromptPlus-Client": "chrome-extension",
-                  "X-Requested-With": "XMLHttpRequest",
-                },
-                body: JSON.stringify(payload),
-                signal: controller.signal,
-              });
-              clearTimeout(timeout);
+          try {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 20000);
+            const headers = {
+              "Content-Type": "application/json",
+              "X-PromptPlus-Client": "chrome-extension",
+              "X-Requested-With": "XMLHttpRequest",
+            };
+            if (extensionToken) {
+              headers.Authorization = `Bearer ${extensionToken}`;
+            }
 
-              const resData = await res.json().catch(() => ({}));
+            const res = await fetch(url, {
+              method: "POST",
+              headers,
+              credentials: "include",
+              body: JSON.stringify(payload),
+              signal: controller.signal,
+            });
+            clearTimeout(timeout);
 
-              if (!res.ok) {
-                if (res.status === 429) {
-                  const retryAfter = res.headers.get("Retry-After");
-                  sendResponse({ success: false, error: `Rate limited. Retry in ${retryAfter || 5}s.` });
-                  return;
-                }
-                lastErr = resData.error || `Server error (${res.status})`;
-                continue;
+            const resData = await res.json().catch(() => ({}));
+
+            if (!res.ok) {
+              lastStatus = res.status;
+              if (res.status === 429) {
+                const retryAfter = res.headers.get("Retry-After");
+                sendResponse({
+                  success: false,
+                  error: `Rate limited. Retry in ${retryAfter || 5}s.`,
+                  status: 429,
+                  provider: resolvedProvider,
+                });
+                return;
               }
-
-              cachedWorkingUrl = baseUrl;
-              const enhancedText = resData.data?.enhanced || resData.enhanced || "";
-              const modelUsed = resData.data?.model || resData.model || "promptplus-v2";
-              const providerUsed = resData.data?.provider || resData.provider || "cloud";
-              const scoreUsed = resData.data?.score ?? resData.score ?? null;
-              const engine = providerUsed === "engine";
-              const local = providerUsed === "local" || /algorithmic|promptplus-v2/.test(modelUsed) || url.includes("/v2/extension/");
-
-              sendResponse({
-                success: true,
-                data: {
-                  enhanced: enhancedText,
-                  source: engine ? "engine" : local ? "local-template" : "llm",
-                  model: modelUsed,
-                  provider: providerUsed,
-                  score: scoreUsed,
-                  ...resData.data,
-                },
-              });
-              return;
-            } catch (err) {
-              lastErr = err.message || "Connection failed";
+              lastErr = resData.error || `Server error (${res.status})`;
+              // Do not retry other hosts on explicit 4xx validation/auth/provider errors
+              if (res.status >= 400 && res.status < 500) {
+                sendResponse({
+                  success: false,
+                  error: lastErr,
+                  status: res.status,
+                  provider: resolvedProvider,
+                });
+                return;
+              }
               continue;
             }
+
+            cachedWorkingUrl = baseUrl;
+            const enhancedText = resData.data?.enhanced || resData.enhanced || "";
+            const modelUsed = resData.data?.model || resData.model || "promptplus-v2";
+            const providerUsed = resData.data?.provider || resData.provider || resolvedProvider || "cloud";
+            const scoreUsed = resData.data?.score ?? resData.score ?? null;
+            const isFallback = Boolean(resData.fallback ?? resData.data?.fallback);
+            const fallbackReason = resData.fallbackReason || resData.data?.fallbackReason || undefined;
+            const engine = providerUsed === "engine";
+            const local = providerUsed === "local" || /algorithmic|promptplus-v2/.test(modelUsed) || url.includes("/v2/extension/");
+
+            sendResponse({
+              success: true,
+              fallback: isFallback,
+              ...(fallbackReason ? { fallbackReason } : {}),
+              data: {
+                enhanced: enhancedText,
+                source: engine ? "engine" : local ? "local-template" : "llm",
+                model: modelUsed,
+                provider: providerUsed,
+                score: scoreUsed,
+                fallback: isFallback,
+                ...(fallbackReason ? { fallbackReason } : {}),
+                ...resData.data,
+              },
+            });
+            return;
+          } catch (err) {
+            lastErr = err.message || "Connection failed";
+            continue;
           }
         }
 
         sendResponse({
           success: false,
           error: lastErr || "Could not connect to Prompt+ server.",
+          status: lastStatus || 0,
+          provider: resolvedProvider,
         });
       } catch (err) {
-        sendResponse({ success: false, error: err.message || "Enhancement failed." });
+        sendResponse({ success: false, error: err.message || "Enhancement failed.", status: 0, provider: null });
       }
     })();
     return true;
@@ -250,17 +353,23 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     (async () => {
       try {
         const { originalText, enhancedText, category, tone, score } = request;
+        const extensionToken = await getStoredExtensionToken();
         const targetUrls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS.filter((u) => u !== cachedWorkingUrl)] : API_URLS;
 
         for (const baseUrl of targetUrls) {
           try {
+            const headers = {
+              "Content-Type": "application/json",
+              "X-PromptPlus-Client": "chrome-extension",
+              "X-Requested-With": "XMLHttpRequest",
+            };
+            if (extensionToken) {
+              headers.Authorization = `Bearer ${extensionToken}`;
+            }
+
             const res = await fetch(`${baseUrl}/api/v1/extension/save-prompt`, {
               method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "X-PromptPlus-Client": "chrome-extension",
-                "X-Requested-With": "XMLHttpRequest",
-              },
+              headers,
               credentials: "include",
               body: JSON.stringify({
                 originalText,
@@ -302,13 +411,169 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
     }
     (async () => {
-      const encryptedKey = await encryptData(request.apiKey);
+      const rawKey = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
+      if (!rawKey) {
+        sendResponse({ success: false, error: "API key cannot be empty." });
+        return;
+      }
+
+      const encryptedKey = await encryptData(rawKey);
+      if (!encryptedKey) {
+        sendResponse({ success: false, error: "Failed to encrypt API key. Previous key kept." });
+        return;
+      }
+
+      const providerUtils = getProviderUtils();
+      const detected = providerUtils.detectProvider(rawKey);
+      const provider = (request.provider && providerUtils.SUPPORTED_PROVIDERS.includes(request.provider))
+        ? request.provider
+        : detected;
+      const last4 = providerUtils.maskKeyLast4(rawKey);
+
       chrome.storage.local.get(STORAGE_KEY, (data) => {
         const cur = data[STORAGE_KEY] || {};
         cur.apiKeyEnc = encryptedKey;
         cur.apiKey = "";
-        chrome.storage.local.set({ [STORAGE_KEY]: cur }, () => sendResponse({ success: true }));
+        cur.provider = provider || null;
+        cur.apiKeyLast4 = last4;
+        chrome.storage.local.set({ [STORAGE_KEY]: cur }, () => {
+          sendResponse({ success: true, provider: cur.provider, last4 });
+        });
       });
+    })();
+    return true;
+  }
+
+  if (request.action === "getApiKeyMeta") {
+    if (!isInternalExtensionSender(sender)) {
+      sendResponse({ hasKey: false, provider: null, last4: "", error: "Unauthorized sender" });
+      return true;
+    }
+    (async () => {
+      chrome.storage.local.get(STORAGE_KEY, async (data) => {
+        const settings = data[STORAGE_KEY] || {};
+        let rawKey = "";
+        if (settings.apiKeyEnc) {
+          rawKey = await decryptData(settings.apiKeyEnc);
+        } else if (settings.apiKey) {
+          rawKey = settings.apiKey;
+        }
+        const providerUtils = getProviderUtils();
+        const hasKey = Boolean(rawKey);
+        const provider = settings.provider || (hasKey ? providerUtils.detectProvider(rawKey) : null);
+        const last4 = hasKey ? (settings.apiKeyLast4 || providerUtils.maskKeyLast4(rawKey)) : "";
+        sendResponse({ hasKey, provider, last4 });
+      });
+    })();
+    return true;
+  }
+
+  if (request.action === "removeApiKey") {
+    if (!isInternalExtensionSender(sender)) {
+      sendResponse({ success: false, error: "Unauthorized sender" });
+      return true;
+    }
+    chrome.storage.local.get(STORAGE_KEY, (data) => {
+      const cur = data[STORAGE_KEY] || {};
+      delete cur.apiKeyEnc;
+      delete cur.apiKey;
+      delete cur.apiKeyLast4;
+      cur.provider = null;
+      chrome.storage.local.set({ [STORAGE_KEY]: cur }, () => sendResponse({ success: true }));
+    });
+    return true;
+  }
+
+  if (request.action === "testApiKey") {
+    if (!isInternalExtensionSender(sender)) {
+      sendResponse({ success: false, error: "Unauthorized sender" });
+      return true;
+    }
+    (async () => {
+      try {
+        const data = await new Promise((resolve) => chrome.storage.local.get(STORAGE_KEY, resolve));
+        const settings = data?.[STORAGE_KEY] || {};
+        let rawKey = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
+        if (!rawKey) {
+          if (settings.apiKeyEnc) rawKey = await decryptData(settings.apiKeyEnc);
+          else if (settings.apiKey) rawKey = settings.apiKey;
+        }
+
+        if (!rawKey) {
+          sendResponse({ success: false, error: "No API key configured to test." });
+          return;
+        }
+
+        const providerUtils = getProviderUtils();
+        const provider = (request.provider && providerUtils.SUPPORTED_PROVIDERS.includes(request.provider))
+          ? request.provider
+          : (settings.provider || providerUtils.detectProvider(rawKey));
+
+        if (!provider || !providerUtils.SUPPORTED_PROVIDERS.includes(provider)) {
+          sendResponse({
+            success: false,
+            error: "Unknown provider. Select a supported provider before testing.",
+            provider: null,
+          });
+          return;
+        }
+
+        const extensionToken = await getStoredExtensionToken();
+        const targetUrls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS.filter((u) => u !== cachedWorkingUrl)] : API_URLS;
+
+        for (const baseUrl of targetUrls) {
+          try {
+            const headers = {
+              "Content-Type": "application/json",
+              "X-PromptPlus-Client": "chrome-extension",
+              "X-Requested-With": "XMLHttpRequest",
+            };
+            if (extensionToken) headers.Authorization = `Bearer ${extensionToken}`;
+
+            const res = await fetch(`${baseUrl}/api/v1/api-keys/test`, {
+              method: "POST",
+              headers,
+              credentials: "include",
+              body: JSON.stringify({ provider, apiKey: rawKey }),
+              signal: AbortSignal.timeout(8000),
+            });
+            const resData = await res.json().catch(() => ({}));
+            if (res.ok && resData.success) {
+              sendResponse({ success: true, provider, data: resData.data || { provider, status: "connected" } });
+              return;
+            }
+            if (res.status !== 401) {
+              sendResponse({ success: false, error: resData.error || `Key test failed (${res.status})`, status: res.status, provider });
+              return;
+            }
+            break; // 401 -> fall back to direct provider probe
+          } catch {
+            // Try next URL or fall back to direct probe
+          }
+        }
+
+        const probeFn = DIRECT_PROVIDER_PROBES[provider];
+        if (!probeFn) {
+          sendResponse({ success: false, error: "Unsupported provider.", provider });
+          return;
+        }
+        const probe = probeFn(rawKey);
+        const directRes = await fetch(probe.url, {
+          method: "GET",
+          headers: probe.headers,
+          signal: AbortSignal.timeout(8000),
+        });
+        if (directRes.ok) {
+          sendResponse({ success: true, provider, data: { provider, status: "connected" } });
+          return;
+        }
+        const reason = directRes.status === 401 || directRes.status === 403
+          ? `Provider (${provider}) rejected this key.`
+          : `Provider (${provider}) returned HTTP ${directRes.status}.`;
+        sendResponse({ success: false, error: reason, status: directRes.status, provider });
+      } catch (err) {
+        sendResponse({ success: false, error: err.message || "Key test failed." });
+      }
     })();
     return true;
   }
@@ -342,6 +607,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       pp_web_session: {
         authenticated: true,
         user: request.user,
+        extensionToken: request.extensionToken || null,
         quota: request.quota || null,
         savedBlocks: request.savedBlocks || [],
         recentPrompts: request.recentPrompts || [],
@@ -352,13 +618,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === "openInWebStudio") {
-    const promptText = encodeURIComponent(request.prompt || "");
-    const toneVal = encodeURIComponent(request.tone || "");
-    let targetUrl = (cachedWorkingUrl || API_URLS[0]) + "/dashboard/new";
-    if (promptText) {
-      targetUrl += `?prompt=${promptText}&tone=${toneVal}`;
+    const rawPrompt = typeof request.prompt === "string" ? request.prompt.slice(0, MAX_STUDIO_PROMPT_CHARS) : "";
+    const rawTone = typeof request.tone === "string" ? request.tone : "";
+    const baseUrl = cachedWorkingUrl || API_URLS[0];
+    const url = new URL("/dashboard/new", baseUrl);
+    if (rawPrompt) {
+      const params = new URLSearchParams();
+      params.set("prompt", rawPrompt);
+      if (rawTone) params.set("tone", rawTone);
+      url.search = params.toString();
     }
-    chrome.tabs.create({ url: targetUrl }, () => sendResponse({ success: true }));
+    chrome.tabs.create({ url: url.toString() }, () => sendResponse({ success: true }));
     return true;
   }
 
@@ -501,6 +771,45 @@ async function pingServerHealth() {
   return cachedHealthState;
 }
 
-// Ping health every 60s
-setInterval(pingServerHealth, 60000);
+const DIRECT_PROVIDER_PROBES = {
+  openai: (key) => ({
+    url: "https://api.openai.com/v1/models",
+    headers: { Authorization: `Bearer ${key}` },
+  }),
+  anthropic: (key) => ({
+    url: "https://api.anthropic.com/v1/models",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+  }),
+  openrouter: (key) => ({
+    url: "https://openrouter.ai/api/v1/auth/key",
+    headers: { Authorization: `Bearer ${key}` },
+  }),
+  nvidia: (key) => ({
+    url: "https://integrate.api.nvidia.com/v1/models",
+    headers: { Authorization: `Bearer ${key}` },
+  }),
+  google: (key) => ({
+    url: `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`,
+    headers: {},
+  }),
+};
+
+function ensureHealthAlarm() {
+  if (!chrome.alarms) return;
+  chrome.alarms.get(HEALTH_ALARM_NAME, (existing) => {
+    if (!existing) {
+      chrome.alarms.create(HEALTH_ALARM_NAME, { periodInMinutes: 1 });
+    }
+  });
+}
+
+if (chrome.alarms) {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm?.name === HEALTH_ALARM_NAME) {
+      pingServerHealth();
+    }
+  });
+  ensureHealthAlarm();
+}
+
 pingServerHealth();

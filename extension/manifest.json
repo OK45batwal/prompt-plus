@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "minimum_chrome_version": "116",
   "name": "Prompt+ Architect AI — Prompt Compiler & Token Monitor",
   "version": "2.1.8",
   "description": "Enhance prompts with the deterministic engine or your cloud key. Review changes before inserting. Estimate visible chat tokens.",
@@ -23,7 +24,8 @@
     "tabs",
     "activeTab",
     "contextMenus",
-    "sidePanel"
+    "sidePanel",
+    "alarms"
   ],
   "commands": {
     "enhance-prompt": {
@@ -92,6 +94,7 @@
         "lib/tokenizer.js",
         "lib/synthesize.js",
         "lib/diff.js",
+        "lib/provider.js",
         "adapters/chatgpt.js",
         "adapters/claude.js",
         "adapters/gemini.js",
