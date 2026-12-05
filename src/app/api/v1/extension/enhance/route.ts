@@ -139,6 +139,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Without an explicit provider or a catalog model, an apiKey would be forwarded
+  // to the OpenRouter default even if it belongs to another provider.
+  if (apiKey && !provider && !model) {
+    return NextResponse.json(
+      { error: "provider is required when apiKey is supplied" },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
   const resolvedProvider = provider || catalogModel?.provider || "openrouter";
 
   let effectiveKey = apiKey || "";
@@ -249,7 +258,7 @@ export async function POST(request: NextRequest) {
               .usageLog.create({
                 data: {
                   userId: logUserId,
-                  action: "extension_enhance",
+                  action: "enhance",
                   provider: response.provider,
                   model: response.model,
                   tokensIn: response.tokensIn,

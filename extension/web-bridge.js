@@ -28,86 +28,39 @@
     console.debug("[Prompt+ Bridge] Context injection note:", err);
   }
 
-  const ALLOWED_ORIGINS = new Set([
-    "https://prompt-plus-three.vercel.app",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000"
-  ]);
-
-  // 2. Listen for window postMessage broadcasts from Next.js Web Platform
-  window.addEventListener("message", (event) => {
-    if (!ALLOWED_ORIGINS.has(event.origin)) return;
-    if (!event.data || typeof event.data !== "object") return;
-
-    if (event.data.source === "promptplus_web") {
-      const { type, user, extensionToken, quota, savedBlocks, recentPrompts } = event.data;
-
-      if (type === "SESSION_UPDATE" || type === "SYNC_TRIGGER") {
-        try {
-          if (chrome?.runtime?.sendMessage) {
-            chrome.runtime.sendMessage(
-              {
-                action: "saveSessionFromWeb",
-                user,
-                extensionToken,
-                quota,
-                savedBlocks,
-                recentPrompts,
-                version: EXTENSION_VERSION,
-                syncedAt: new Date().toISOString(),
-              },
-              (response) => {
-                if (response?.success) {
-                  // Notify web page of successful bridge acknowledgement
-                  window.postMessage(
-                    {
-                      source: "promptplus_extension",
-                      type: "SESSION_SYNC_ACK",
-                      version: EXTENSION_VERSION,
-                      synced: true,
-                    },
-                    event.origin
-                  );
-                }
-              }
-            );
-          }
-        } catch {
-          // Ignore context invalidation
-        }
-      }
+  // 2. Pull the session from the app's own origin. This runs as a content script,
+  // so page JavaScript cannot forge the token or identity the way a
+  // window.postMessage bridge allowed. The cookie stays same-origin, which is why
+  // this works where the worker's cross-origin fetch cannot send it.
+  async function syncSession() {
+    try {
+      const res = await fetch("/api/v1/auth/extension-sync", {
+        credentials: "include",
+        headers: {
+          "X-PromptPlus-Client": "chrome-extension",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.authenticated) return;
+      chrome.runtime.sendMessage({ action: "saveSessionFromWeb", ...data }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch {
+      // Ignore context invalidation and offline states.
     }
-  });
+  }
 
   // 3. Listen for manual custom sync events dispatched by React components
   window.addEventListener("promptplus:request_sync", () => {
-    try {
-      if (chrome?.runtime?.sendMessage) {
-        chrome.runtime.sendMessage({ action: "syncAuth" }, (response) => {
-          window.dispatchEvent(
-            new CustomEvent("promptplus:sync_response", { detail: response })
-          );
-        });
-      }
-    } catch {}
+    void syncSession();
   });
 
-  // 4. Initial heartbeat sync on DOM content loaded
-  function performInitialSync() {
-    try {
-      if (chrome?.runtime?.sendMessage) {
-        chrome.runtime.sendMessage({ action: "syncAuth" }, (res) => {
-          if (res?.authenticated && res?.user) {
-            console.debug(`[Prompt+ Bridge] Extension v${EXTENSION_VERSION} synced for ${res.user.name || res.user.email}`);
-          }
-        });
-      }
-    } catch {}
-  }
-
+  // 4. Initial sync on DOM content loaded
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", performInitialSync);
+    document.addEventListener("DOMContentLoaded", () => void syncSession());
   } else {
-    performInitialSync();
+    void syncSession();
   }
 })();

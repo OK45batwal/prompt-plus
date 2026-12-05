@@ -24,10 +24,9 @@ function getProviderUtils() {
   };
 }
 
-const API_URLS = [
-  "https://prompt-plus-three.vercel.app",
-  "http://localhost:3000"
-];
+// The bearer token, provider key, and prompt text are only ever sent to this
+// HTTPS origin. Do not add a plaintext or development host here.
+const API_URLS = ["https://prompt-plus-three.vercel.app"];
 
 const STORAGE_KEY = "pp_settings";
 const HEALTH_ALARM_NAME = "pp-health-check";
@@ -40,7 +39,9 @@ async function getStoredExtensionToken() {
   return data?.pp_web_session?.extensionToken || "";
 }
 
-// ---------- Web Crypto Per-Installation AES-256 Key Management ----------
+// ---------- Provider key obfuscation ----------
+// The AES key lives in the same storage area as the ciphertext, so this hides the
+// key from casual inspection only. It is not confidentiality against a profile reader.
 async function getOrCreateInstallationKey() {
   const data = await new Promise((resolve) => chrome.storage.local.get("pp_install_key", resolve));
   if (data?.pp_install_key) {
@@ -173,6 +174,13 @@ async function checkWebAuth() {
 // ---------- Message Router Handler ----------
 let cachedWorkingUrl = null;
 
+// Every secret-bearing request iterates this list, so the HTTPS filter is the
+// single place that keeps credentials off plaintext hosts.
+function getTargetUrls() {
+  const urls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS] : API_URLS;
+  return [...new Set(urls)].filter((url) => url.startsWith("https://"));
+}
+
 // Validate that an incoming message originated from an internal extension page (popup, options, sidepanel)
 function isInternalExtensionSender(sender) {
   if (!sender || sender.id !== chrome.runtime.id) return false;
@@ -180,12 +188,9 @@ function isInternalExtensionSender(sender) {
   return typeof sender.url === "string" && sender.url.startsWith(extOrigin);
 }
 
-// Allowed web origins for session syncing
-const ALLOWED_WEB_ORIGINS = [
-  "https://prompt-plus-three.vercel.app",
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-];
+// Allowed web origins for session syncing (production only; localhost is not a
+// trusted sender because it can run untrusted local code).
+const ALLOWED_WEB_ORIGINS = ["https://prompt-plus-three.vercel.app"];
 
 function isTrustedWebSender(sender) {
   if (!sender || sender.id !== chrome.runtime.id) return false;
@@ -254,7 +259,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             };
 
         const extensionToken = await getStoredExtensionToken();
-        const targetUrls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS.filter((u) => u !== cachedWorkingUrl)] : API_URLS;
+        const targetUrls = getTargetUrls();
         let lastErr = "";
         let lastStatus = 0;
 
@@ -365,7 +370,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       try {
         const { originalText, enhancedText, category, tone, score } = request;
         const extensionToken = await getStoredExtensionToken();
-        const targetUrls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS.filter((u) => u !== cachedWorkingUrl)] : API_URLS;
+        const targetUrls = getTargetUrls();
 
         for (const baseUrl of targetUrls) {
           try {
@@ -530,7 +535,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
 
         const extensionToken = await getStoredExtensionToken();
-        const targetUrls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS.filter((u) => u !== cachedWorkingUrl)] : API_URLS;
+        const targetUrls = getTargetUrls();
 
         for (const baseUrl of targetUrls) {
           try {
@@ -633,11 +638,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     const rawTone = typeof request.tone === "string" ? request.tone : "";
     const baseUrl = cachedWorkingUrl || API_URLS[0];
     const url = new URL("/dashboard/new", baseUrl);
+    // The fragment is never sent to the server or included in Referer, so prompt
+    // text stays out of access logs. The Studio reads and clears it on mount.
     if (rawPrompt) {
       const params = new URLSearchParams();
       params.set("prompt", rawPrompt);
       if (rawTone) params.set("tone", rawTone);
-      url.search = params.toString();
+      url.hash = params.toString();
     }
     chrome.tabs.create({ url: url.toString() }, () => sendResponse({ success: true }));
     return true;
@@ -747,7 +754,7 @@ let cachedHealthState = {
 };
 
 async function pingServerHealth() {
-  const targetUrls = cachedWorkingUrl ? [cachedWorkingUrl, ...API_URLS.filter((u) => u !== cachedWorkingUrl)] : API_URLS;
+  const targetUrls = getTargetUrls();
   for (const baseUrl of targetUrls) {
     const start = Date.now();
     try {

@@ -32,7 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { NotificationBell } from "./notification-bell";
@@ -77,11 +77,6 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
       ? `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(session.user.name)}&backgroundColor=06b6d4`
       : "https://api.dicebear.com/7.x/bottts/svg?seed=Architect&backgroundColor=06b6d4");
 
-  const effectiveAvatarRef = useRef(effectiveAvatar);
-  useEffect(() => {
-    effectiveAvatarRef.current = effectiveAvatar;
-  }, [effectiveAvatar]);
-
   useEffect(() => {
     const syncAvatar = () => {
       if (typeof window !== "undefined") {
@@ -106,57 +101,6 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
           setUserAvatar(userImg);
         }
       });
-    }
-
-    // Direct Extension Communication Bridge: Broadcast active web session to Prompt+ Extension
-    const currentUser = session?.user;
-    if (typeof window !== "undefined" && currentUser?.id) {
-      const broadcastSession = async () => {
-        try {
-          let extensionToken = undefined;
-          let quota = undefined;
-          let savedBlocks = undefined;
-          let recentPrompts = undefined;
-          try {
-            const res = await fetch("/api/v1/auth/extension-sync");
-            if (res.ok) {
-              const data = await res.json();
-              if (data.extensionToken) extensionToken = data.extensionToken;
-              if (data.quota) quota = data.quota;
-              if (data.savedBlocks) savedBlocks = data.savedBlocks;
-              if (data.recentPrompts) recentPrompts = data.recentPrompts;
-            }
-          } catch {}
-
-          window.postMessage(
-            {
-              source: "promptplus_web",
-              type: "SESSION_UPDATE",
-              user: {
-                id: currentUser.id,
-                name: currentUser.name || "Prompt+ User",
-                email: currentUser.email || "",
-                avatar: effectiveAvatarRef.current,
-              },
-              extensionToken,
-              quota,
-              savedBlocks,
-              recentPrompts,
-            },
-            "*"
-          );
-        } catch {
-          // Silently catch postMessage edge cases
-        }
-      };
-
-      broadcastSession();
-
-      const handleExtReady = () => broadcastSession();
-      window.addEventListener("promptplus:extension_ready", handleExtReady);
-      return () => {
-        window.removeEventListener("promptplus:extension_ready", handleExtReady);
-      };
     }
   }, [session]);
 

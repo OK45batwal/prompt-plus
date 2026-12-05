@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 
-const PUBLISHED_EXTENSION_ID = "gdfaohfmmjjmpiggdcankjjihpljoccn";
+export const PUBLISHED_EXTENSION_ID = "gdfaohfmmjjmpiggdcankjjihpljoccn";
 
 function configuredOrigins(): string[] {
   const env = [
