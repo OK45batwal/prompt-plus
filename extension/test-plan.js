@@ -296,6 +296,29 @@ assert(!popupJs.includes("DEFAULT_SAVED_BLOCKS") && !popupHtml.includes("quota-u
 assert(!sidepanelJs.includes("DEFAULT_SAVED_BLOCKS") && !sidepanelHtml.includes("quota-used"), "sidepanel has no fake monthly quota meter or default savedBlocks injection");
 
 // -------------------------------------------------------------------
+// TEST SUITE 7: Secret Egress & Page-Trust Boundaries
+// -------------------------------------------------------------------
+console.log("\nTEST SUITE 7: Secret Egress & Page-Trust Boundaries");
+
+// Bearer tokens, provider keys, and prompt text must never travel to a plaintext host.
+assert(!backgroundJs.includes('"http://localhost:3000"'), "background.js does not retry API calls against plaintext localhost");
+assert(backgroundJs.includes('filter((url) => url.startsWith("https://"))'), "background.js filters every API target to HTTPS before attaching secrets");
+const plaintextHosts = manifest.host_permissions.filter((host) => host.startsWith("http://"));
+assert(plaintextHosts.length === 0, "manifest.json grants no plaintext http:// host permissions");
+const bridgeEntry = manifest.content_scripts.find((script) => script.js.includes("web-bridge.js"));
+assert(Boolean(bridgeEntry) && bridgeEntry.matches.every((match) => match.startsWith("https://")), "web-bridge.js only runs on the HTTPS app origin");
+
+// The page cannot set the extension's token or identity: the content script pulls
+// the session itself instead of accepting window.postMessage data.
+const webBridgeJs = fs.readFileSync(path.join(__dirname, "web-bridge.js"), "utf8");
+assert(!webBridgeJs.includes('addEventListener("message"'), "web-bridge.js does not accept window.postMessage session data");
+assert(webBridgeJs.includes('fetch("/api/v1/auth/extension-sync"') && webBridgeJs.includes('action: "saveSessionFromWeb"'), "web-bridge.js fetches the session on the app origin as a content script");
+
+// Prompt text is handed to the Studio in the fragment, which is never sent to the server.
+assert(backgroundJs.includes("url.hash = params.toString()"), "openInWebStudio passes prompt text in the URL fragment");
+assert(!backgroundJs.includes("url.search = params.toString()"), "openInWebStudio does not put prompt text in the query string");
+
+// -------------------------------------------------------------------
 // SUMMARY
 // -------------------------------------------------------------------
 console.log("\n==================================================");

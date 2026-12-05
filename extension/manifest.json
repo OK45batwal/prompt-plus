@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "116",
   "name": "Prompt+ Architect AI — Prompt Compiler & Token Monitor",
-  "version": "2.1.8",
+  "version": "2.1.9",
   "description": "Enhance prompts with the deterministic engine or your cloud key. Review changes before inserting. Estimate visible chat tokens.",
   "icons": {
     "16": "icons/icon16.png",
@@ -60,10 +60,6 @@
     "https://huggingface.co/chat/*",
     "https://groq.com/*",
     "https://v0.dev/*",
-    "http://localhost/*",
-    "http://localhost:3000/*",
-    "http://127.0.0.1/*",
-    "http://127.0.0.1:3000/*",
     "https://prompt-plus-three.vercel.app/*"
   ],
   "content_scripts": [
@@ -107,10 +103,6 @@
     },
     {
       "matches": [
-        "http://localhost/*",
-        "http://localhost:3000/*",
-        "http://127.0.0.1/*",
-        "http://127.0.0.1:3000/*",
         "https://prompt-plus-three.vercel.app/*"
       ],
       "js": [

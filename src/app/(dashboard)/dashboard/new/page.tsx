@@ -223,6 +223,20 @@ function PromptBuilderPage() {
     };
   }, [handoffPromptId, toast]);
 
+  // The extension hands drafts off in the URL fragment so prompt text never reaches
+  // server logs or the Referer header. Consume it, then clear the fragment.
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const hashPrompt = hash.get("prompt");
+    if (!hashPrompt) return;
+    const hashTone = hash.get("tone");
+    queueMicrotask(() => {
+      setPrompt(hashPrompt);
+      if (hashTone && tones.includes(hashTone)) setSelectedTone(hashTone);
+    });
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, []);
+
   // Context Memory Blocks State
   const [availableBlocks, setAvailableBlocks] = useState<ContextBlock[]>(DEFAULT_CONTEXT_BLOCKS);
   const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>([]);

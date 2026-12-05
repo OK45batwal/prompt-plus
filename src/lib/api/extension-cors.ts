@@ -1,3 +1,5 @@
+import { PUBLISHED_EXTENSION_ID } from "@/lib/auth/csrf";
+
 const STATIC_ALLOWED_ORIGINS = new Set([
   "https://prompt-plus-three.vercel.app",
   "http://localhost:3000",
@@ -5,10 +7,11 @@ const STATIC_ALLOWED_ORIGINS = new Set([
 ]);
 
 function configuredExtensionIds(): string[] {
-  return (process.env.EXTENSION_ORIGINS || "")
+  const configured = (process.env.EXTENSION_ORIGINS || "")
     .split(",")
     .map((value) => value.trim().replace(/^chrome-extension:\/\//, "").replace(/\/$/, ""))
     .filter(Boolean);
+  return configured.length > 0 ? configured : [PUBLISHED_EXTENSION_ID];
 }
 
 function configuredAppOrigins(): string[] {
@@ -44,8 +47,9 @@ export function isAllowedExtensionOrigin(origin: string | null | undefined): ori
 
   if (parsed.protocol === "chrome-extension:") {
     if (!parsed.hostname) return false;
-    const configuredIds = configuredExtensionIds();
-    return configuredIds.length === 0 || configuredIds.includes(parsed.hostname);
+    // Mirror the CSRF gate: an unpacked dev extension has a different id.
+    if (process.env.NODE_ENV !== "production") return true;
+    return configuredExtensionIds().includes(parsed.hostname);
   }
 
   if (STATIC_ALLOWED_ORIGINS.has(parsed.origin)) {
