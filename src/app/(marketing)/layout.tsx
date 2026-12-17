@@ -18,7 +18,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="min-h-screen relative overflow-x-hidden bg-background">
+    <div className="min-h-[100dvh] relative overflow-x-hidden bg-background">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
@@ -37,7 +37,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         </main>
 
       <footer className="py-12 sm:py-16 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto rounded-3xl border border-border/80 dark:border-white/10 bg-card/85 backdrop-blur-2xl p-8 sm:p-12 space-y-10 shadow-xs">
+        <div className="max-w-6xl mx-auto rounded-3xl border border-border bg-card p-8 sm:p-12 space-y-10 shadow-xs">
           {/* Tier 1: Brand & Tagline */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-border/50">
             <div className="space-y-2">

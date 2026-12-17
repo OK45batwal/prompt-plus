@@ -259,7 +259,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-dvh flex flex-col relative overflow-x-hidden bg-transparent">
       {/* Header */}
-      <header className="h-16 flex items-center justify-between px-4 sm:px-6 border-b border-border/40 backdrop-blur-md bg-background/70 sticky top-0 z-50">
+      <header className="h-16 flex items-center justify-between px-4 sm:px-6 border-b border-border bg-background/95 sticky top-0 z-50">
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <Logo size={22} />
         </Link>
@@ -276,7 +276,7 @@ export default function LoginPage() {
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-12 my-auto">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           {/* Left Panel: Three-step outcome flow */}
-          <div className="hidden lg:flex flex-col justify-between gap-6 p-8 rounded-2xl border border-border/60 bg-card/90 backdrop-blur-xl min-w-0">
+          <div className="hidden lg:flex flex-col justify-between gap-6 p-8 rounded-2xl border border-border bg-card shadow-xs min-w-0">
             <div>
               <h2 className="text-2xl xl:text-3xl font-extrabold tracking-tight mb-3">
                 Turn rough requests into clear instructions
@@ -310,7 +310,7 @@ export default function LoginPage() {
 
           {/* Right Panel: Clean Form Container */}
           <div className="w-full max-w-md mx-auto min-w-0">
-            <div className="p-5 sm:p-8 rounded-2xl border border-border/60 bg-card/90 backdrop-blur-xl shadow-xl hover:border-primary/30 transition-all">
+            <div className="p-5 sm:p-8 rounded-2xl border border-border bg-card shadow-lg hover:border-primary/30 transition-all">
               <Suspense fallback={<div className="text-center py-8 text-sm text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />Loading login form...</div>}>
                 <LoginForm />
               </Suspense>

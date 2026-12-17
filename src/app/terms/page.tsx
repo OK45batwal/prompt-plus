@@ -9,7 +9,6 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
-import { LiveBackground } from "@/components/ui/live-background";
 import { Logo } from "@/components/ui/logo";
 
 const sections = [
@@ -155,17 +154,14 @@ const sections = [
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen relative overflow-x-hidden bg-background text-foreground">
-      {/* Dynamic Live Background */}
-      <LiveBackground className="opacity-90 dark:opacity-85" />
-
-      <div className="relative z-10 flex flex-col min-h-screen">
+    <div className="min-h-[100dvh] relative overflow-x-hidden bg-background text-foreground">
+      <div className="relative z-10 flex flex-col min-h-[100dvh]">
         <MarketingNav />
 
         <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 pt-28 pb-20 w-full space-y-10">
           {/* Header Hero Section */}
           <div className="text-center max-w-3xl mx-auto space-y-3 pt-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 text-xs font-mono font-medium tracking-wide">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 text-xs font-mono font-medium tracking-wide">
               <Scale className="h-3.5 w-3.5" />
               <span>LEGAL SPECIFICATION &amp; USER AGREEMENT</span>
             </div>
@@ -179,8 +175,8 @@ export default function TermsPage() {
 
           {/* Key Commitments Highlights Banner */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="p-4 rounded-2xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl space-y-1.5">
-              <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-xs font-semibold">
+            <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <ShieldCheck className="h-4 w-4" />
                 <span>100% User Ownership</span>
               </div>
@@ -188,8 +184,8 @@ export default function TermsPage() {
                 You retain full rights to your original prompts and generated outputs.
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl space-y-1.5">
-              <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-xs font-semibold">
+            <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <Lock className="h-4 w-4" />
                 <span>Zero Model Training</span>
               </div>
@@ -197,8 +193,8 @@ export default function TermsPage() {
                 We never use your prompt history or private inputs to train AI models.
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl space-y-1.5">
-              <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-xs font-semibold">
+            <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <Cpu className="h-4 w-4" />
                 <span>On-Device Privacy</span>
               </div>
@@ -206,8 +202,8 @@ export default function TermsPage() {
                 Gemini Nano runs locally in-browser — zero data leaves your machine.
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl space-y-1.5">
-              <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-xs font-semibold">
+            <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <Scale className="h-4 w-4" />
                 <span>Encrypted Vaults</span>
               </div>
@@ -220,9 +216,9 @@ export default function TermsPage() {
           {/* Two-Column Layout: Sticky Navigation + Main Legal Text */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Sticky Table of Contents (4 Cols) */}
-            <aside className="hidden lg:block lg:col-span-4 sticky top-24 p-5 rounded-3xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-2xl shadow-xs space-y-4">
+            <aside className="hidden lg:block lg:col-span-4 sticky top-24 p-5 rounded-3xl border border-border bg-card shadow-xs space-y-4">
               <div className="flex items-center gap-2 pb-3 border-b border-border/50">
-                <FileText className="h-4 w-4 text-cyan-500" />
+                <FileText className="h-4 w-4 text-primary" />
                 <h2 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
                   Document Sections
                 </h2>
@@ -243,7 +239,7 @@ export default function TermsPage() {
                   href="mailto:promptplus2@gmail.com"
                   className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-border/80 bg-background/80 hover:bg-accent text-xs font-medium text-foreground transition-all"
                 >
-                  <HelpCircle className="h-3.5 w-3.5 text-cyan-500" />
+                  <HelpCircle className="h-3.5 w-3.5 text-primary" />
                   <span>Contact Legal Team</span>
                 </a>
               </div>
@@ -255,10 +251,10 @@ export default function TermsPage() {
                 <section
                   key={s.id}
                   id={s.id}
-                  className="p-6 sm:p-7 rounded-3xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl shadow-xs space-y-3.5 scroll-mt-28"
+                  className="p-6 sm:p-7 rounded-3xl border border-border bg-card shadow-xs space-y-3.5 scroll-mt-28"
                 >
                   <h2 className="text-base sm:text-lg font-bold text-foreground tracking-tight flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 shrink-0" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
                     <span>{s.title}</span>
                   </h2>
                   <div className="space-y-2.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -292,7 +288,7 @@ export default function TermsPage() {
         </main>
 
         {/* Global Footer */}
-        <footer className="py-12 px-4 sm:px-6 border-t border-border/50 bg-background/80 backdrop-blur-xl mt-auto">
+        <footer className="py-12 px-4 sm:px-6 border-t border-border/50 bg-background mt-auto">
           <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
               <Link href="/" className="hover:opacity-90 transition-opacity">

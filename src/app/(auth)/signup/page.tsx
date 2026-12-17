@@ -91,12 +91,23 @@ export default function SignupPage() {
 
   const handleResendOtp = async () => {
     setOtpError(null);
-    await fetch("/api/auth/resend-otp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    setOtpError("New verification code sent!");
+    setOtpLoading(true);
+    try {
+      const res = await fetch("/api/auth/resend-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to resend verification code");
+      }
+      setOtpError("New verification code sent!");
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "Failed to resend verification code");
+    } finally {
+      setOtpLoading(false);
+    }
   };
 
   const handleOAuth = (provider: "google" | "github") => {
@@ -106,9 +117,9 @@ export default function SignupPage() {
   const hasOauth = providers.google || providers.github;
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden bg-transparent">
+    <div className="min-h-[100dvh] flex flex-col relative overflow-x-hidden bg-transparent">
       {/* Header */}
-      <header className="h-16 flex items-center justify-between px-6 border-b border-border/40 backdrop-blur-md bg-background/70 sticky top-0 z-50">
+      <header className="h-16 flex items-center justify-between px-4 sm:px-6 border-b border-border bg-background/95 sticky top-0 z-50">
         <Link href="/" className="flex items-center gap-2">
           <Logo size={22} />
         </Link>
@@ -125,7 +136,7 @@ export default function SignupPage() {
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-12 my-auto">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           {/* Left Panel: Value Proposition & Zero-Cost Guarantees */}
-          <div className="hidden lg:flex flex-col justify-between p-8 rounded-2xl border border-border/60 bg-card/40 backdrop-blur-xl h-full min-h-120">
+          <div className="hidden lg:flex flex-col justify-between p-8 rounded-2xl border border-border bg-card shadow-xs h-full min-h-120">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/30 text-xs font-semibold text-primary mb-6">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -140,7 +151,7 @@ export default function SignupPage() {
 
               <div className="space-y-4 text-xs font-medium">
                 <div className="flex items-start gap-3 p-3 rounded-xl bg-background/40 border border-border/40">
-                  <div className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">✓</div>
+                  <div className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">✓</div>
                   <div>
                     <strong className="text-foreground block mb-0.5">100% Free Out-of-the-Box</strong>
                     <span className="text-muted-foreground">Enhance prompts with the built-in engine — no credit card, no API key required.</span>
@@ -154,7 +165,7 @@ export default function SignupPage() {
                   </div>
                 </div>
                 <div className="flex items-start gap-3 p-3 rounded-xl bg-background/40 border border-border/40">
-                  <div className="w-6 h-6 rounded-full bg-cyan-500/10 text-cyan-400 flex items-center justify-center shrink-0 mt-0.5">📦</div>
+                  <div className="w-6 h-6 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 flex items-center justify-center shrink-0 mt-0.5">📦</div>
                   <div>
                     <strong className="text-foreground block mb-0.5">Reusable context</strong>
                     <span className="text-muted-foreground">Save the preferences you keep repeating &mdash; tone, audience, rules &mdash; and apply them to every enhancement.</span>
@@ -165,13 +176,13 @@ export default function SignupPage() {
 
             <div className="pt-4 border-t border-border/40 flex items-center justify-between text-xs text-muted-foreground">
               <span>Prompt+ Studio</span>
-              <span className="text-emerald-400 font-medium">🟢 Production Ready</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-medium">🟢 Production Ready</span>
             </div>
           </div>
 
           {/* Right Panel: Clean Auth Form Container */}
           <div className="w-full max-w-md mx-auto">
-            <div className="p-6 sm:p-8 rounded-2xl border border-border/60 bg-card/80 backdrop-blur-xl shadow-xl hover:border-primary/30 transition-all">
+            <div className="p-6 sm:p-8 rounded-2xl border border-border bg-card shadow-lg hover:border-primary/30 transition-all">
               {showOtp ? (
                 <div className="animate-slide-up">
                   <div className="text-center mb-6">
@@ -187,7 +198,7 @@ export default function SignupPage() {
                   {otpError && (
                     <div className={`mb-4 p-3 rounded-xl text-xs text-center font-medium animate-slide-up ${
                       otpError === "New verification code sent!"
-                        ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                        ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
                         : "bg-destructive/10 border border-destructive/30 text-destructive"
                     }`}>
                       {otpError}
@@ -216,7 +227,12 @@ export default function SignupPage() {
 
                   <p className="text-center text-xs text-muted-foreground mt-5">
                     Didn&apos;t receive code?{" "}
-                    <button onClick={handleResendOtp} className="text-primary font-semibold hover:underline cursor-pointer bg-transparent border-none p-0">
+                    <button
+                      type="button"
+                      disabled={otpLoading}
+                      onClick={handleResendOtp}
+                      className="text-primary font-semibold hover:underline cursor-pointer bg-transparent border-none p-0 disabled:opacity-50"
+                    >
                       Resend code
                     </button>
                   </p>
@@ -329,6 +345,7 @@ export default function SignupPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -340,14 +357,14 @@ export default function SignupPage() {
                       <div className="space-y-1 text-xs">
                         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                           <span>Strength:</span>
-                          <span className={password.length >= 10 ? "text-emerald-400 font-semibold" : password.length >= 8 ? "text-amber-400 font-semibold" : "text-red-400"}>
+                          <span className={password.length >= 10 ? "text-emerald-700 dark:text-emerald-400 font-semibold" : password.length >= 8 ? "text-amber-700 dark:text-amber-400 font-semibold" : "text-red-600 dark:text-red-400"}>
                             {password.length >= 10 ? "Strong" : password.length >= 8 ? "Fair" : "Weak"}
                           </span>
                         </div>
-                        <div className="h-1 w-full bg-background/60 rounded-full overflow-hidden">
+                        <div className="h-1 w-full bg-muted rounded-full overflow-hidden">
                           <div
                             className={`h-full transition-all duration-300 ${
-                              password.length >= 10 ? "w-full bg-emerald-400" : password.length >= 8 ? "w-2/3 bg-amber-400" : "w-1/3 bg-red-400"
+                              password.length >= 10 ? "w-full bg-emerald-600 dark:bg-emerald-400" : password.length >= 8 ? "w-2/3 bg-amber-600 dark:bg-amber-400" : "w-1/3 bg-red-600 dark:bg-red-400"
                             }`}
                           />
                         </div>

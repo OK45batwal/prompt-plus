@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MarketingNav } from "@/components/marketing/marketing-nav";
 
 export const metadata: Metadata = {
   title: "Curated AI Prompt Templates — Prompt+",
@@ -37,7 +38,9 @@ const TEMPLATES = [
 
 export default function PromptTemplatesPage() {
   return (
-    <div className="min-h-screen pt-24 pb-16 px-4 max-w-4xl mx-auto">
+    <div className="min-h-[100dvh] bg-background text-foreground">
+      <MarketingNav />
+      <main className="pt-28 pb-16 px-4 max-w-4xl mx-auto">
       <div className="text-center mb-12">
         <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl mb-3">
           Curated AI Prompt Templates
@@ -50,7 +53,7 @@ export default function PromptTemplatesPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {TEMPLATES.map((tpl, i) => (
-          <div key={i} className="p-6 rounded-xl border bg-card/50 flex flex-col justify-between">
+          <div key={i} className="p-6 rounded-xl border border-border bg-card flex flex-col justify-between">
             <div>
               <span className="text-xs font-semibold text-primary">
                 {tpl.category}
@@ -70,6 +73,7 @@ export default function PromptTemplatesPage() {
           </div>
         ))}
       </div>
+      </main>
     </div>
   );
 }
