@@ -96,7 +96,7 @@ export function ThemeToggle({ className = "" }: ThemeToggleProps) {
       onClick={toggleTheme}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className={`group relative flex h-8.5 w-8.5 items-center justify-center rounded-full border border-border bg-card/90 hover:bg-accent hover:border-primary/40 text-foreground transition-all duration-300 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${className}`}
+      className={`group relative flex h-8.5 w-8.5 items-center justify-center whitespace-nowrap rounded-full border border-border bg-card/90 hover:bg-accent hover:border-primary/40 text-foreground transition-all duration-300 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${className}`}
     >
       <div className="relative h-4 w-4 overflow-hidden flex items-center justify-center">
         {/* Sun Icon (light mode) */}

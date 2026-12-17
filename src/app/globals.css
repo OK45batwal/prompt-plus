@@ -78,6 +78,10 @@
   --destructive-fg: #ffffff;
 }
 
+html, body {
+  overflow-x: hidden;
+}
+
 body {
   background: var(--bg);
   color: var(--fg);
@@ -102,11 +106,39 @@ h1 {
 code, kbd, samp, pre {
   font-family: var(--font-mono);
   font-feature-settings: "liga" 1, "calt" 1, "zero" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-zero {
+  font-family: var(--font-mono);
+  font-feature-settings: "liga" 1, "calt" 1, "zero" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tap-pill-glide {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.fade-group {
+  isolation: isolate;
+}
+
+.quote-hang {
+  hanging-punctuation: first allow-end;
+}
+
+.shadow-brand {
+  box-shadow: 0 4px 14px -3px rgba(var(--brand-rgb), 0.35), 0 1px 3px 0 rgba(var(--brand-rgb), 0.2);
 }
 
 /* Smooth transition when toggling dark/light theme (applied to html & body, not all descendant nodes) */
 html.theme-transition,
-html.theme-transition body {
+html.theme-transition html, body {
+  overflow-x: hidden;
+}
+
+body {
   transition: background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
               color 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
@@ -177,22 +209,47 @@ html.theme-transition body {
 }
 .animate-spin-slow { animation: spin-slow 8s linear infinite; }
 
-/* Pulse glow for logo and accent items */
+/* Pulse glow for logo and accent items (GPU-composited opacity on pseudo-element) */
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--brand-rgb), 0); }
-  50% { box-shadow: 0 0 18px 4px rgba(var(--brand-rgb), 0.22); }
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.85; }
 }
-.animate-pulse-glow { animation: pulse-glow 3s ease-in-out infinite; }
+.animate-pulse-glow {
+  position: relative;
+}
+.animate-pulse-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 18px 4px rgba(var(--brand-rgb), 0.22);
+  pointer-events: none;
+  animation: pulse-glow 3s ease-in-out infinite;
+}
 
-/* Shimmer sweep for badges */
+/* Shimmer sweep for badges (GPU-composited transform) */
 @keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
 }
 .animate-shimmer {
-  background: linear-gradient(90deg, transparent 25%, rgba(255,255,255,0.15) 50%, transparent 75%);
-  background-size: 200% auto;
-  animation: shimmer 2.5s linear infinite;
+  position: relative;
+  overflow: hidden;
+}
+.animate-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.04) 22%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.04) 78%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: shimmer 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 /* Bounce-in for hero badge */
@@ -222,9 +279,9 @@ html.theme-transition body {
   box-shadow: 0 0 0 1px var(--primary), 0 0 16px -2px rgba(var(--brand-rgb), 0.2);
 }
 
-/* Smooth Interactive Spring */
+/* Smooth Interactive Spring (GPU-composited) */
 .transition-spring {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes smooth-tab-enter {
@@ -259,7 +316,17 @@ html.theme-transition body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(var(--brand-rgb), 0.15) 50%, transparent 100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--brand-rgb), 0.03) 20%,
+    rgba(var(--brand-rgb), 0.12) 44%,
+    rgba(var(--brand-rgb), 0.16) 50%,
+    rgba(var(--brand-rgb), 0.12) 56%,
+    rgba(var(--brand-rgb), 0.03) 80%,
+    transparent 100%
+  );
+  pointer-events: none;
   animation: shimmer-sweep 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
@@ -458,8 +525,24 @@ html.theme-transition body {
 }
 
 .fade-mask {
-  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.35) 4%,
+    black 10%,
+    black 90%,
+    rgba(0, 0, 0, 0.35) 96%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.35) 4%,
+    black 10%,
+    black 90%,
+    rgba(0, 0, 0, 0.35) 96%,
+    transparent 100%
+  );
 }
 
 @keyframes beam-pulse {
@@ -481,17 +564,21 @@ html.theme-transition body {
 
 @keyframes aurora {
   0% {
-    background-position: 0% 50%, 0% 50%;
+    transform: translate3d(0%, 0%, 0) scale(1);
+    opacity: 0.85;
   }
   50% {
-    background-position: 100% 50%, 100% 50%;
+    transform: translate3d(2%, -1.5%, 0) scale(1.03);
+    opacity: 1;
   }
   100% {
-    background-position: 0% 50%, 0% 50%;
+    transform: translate3d(0%, 0%, 0) scale(1);
+    opacity: 0.85;
   }
 }
 .animate-aurora {
   animation: aurora 40s ease-in-out infinite alternate;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -511,7 +598,9 @@ html.theme-transition body {
   .animate-float-delay,
   .animate-spin-slow,
   .animate-pulse-glow,
+  .animate-pulse-glow::after,
   .animate-shimmer,
+  .animate-shimmer::after,
   .animate-shimmer-sweep::after {
     animation: none !important;
   }

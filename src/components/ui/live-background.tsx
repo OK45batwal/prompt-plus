@@ -380,7 +380,7 @@ export function LiveBackground({ className = "" }: { className?: string }) {
       ref={containerRef}
       aria-hidden="true"
       suppressHydrationWarning
-      className={`fixed inset-0 pointer-events-none select-none overflow-hidden z-0 transition-opacity duration-700 ${className}`}
+      className={`fade-group fixed inset-0 pointer-events-none select-none overflow-hidden z-0 transition-opacity duration-700 ${className}`}
     >
       {/* Lightweight Ambient Gradient Washes (no full-screen blur filters) */}
       <div className="absolute inset-0 overflow-hidden">
