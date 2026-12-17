@@ -132,10 +132,10 @@ export function MarketingNav() {
           </div>
           <Link
             href="/dashboard/new"
-            className={`whitespace-nowrap group h-8.5 inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground pl-3.5 pr-1.5 text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-all duration-200 active:scale-[0.98] shadow-xs ${focusRing}`}
+            className={`whitespace-nowrap group h-8.5 inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground pl-3.5 pr-1.5 text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-all duration-200 active:scale-[0.98] shadow-brand ${focusRing}`}
           >
             <span>Try Free</span>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-foreground/20 text-primary-foreground transition-transform group-hover:translate-x-0.5 shrink-0">
+            <span className="pointer-events-none flex h-6 w-6 items-center justify-center rounded-full bg-primary-foreground/20 text-primary-foreground transition-transform group-hover:translate-x-0.5 shrink-0">
               <ArrowRight className="h-3 w-3" />
             </span>
           </Link>
@@ -147,7 +147,7 @@ export function MarketingNav() {
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileOpen}
-            className={`sm:hidden flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-border/80 text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors ${focusRing}`}
+            className={`sm:hidden flex h-8.5 w-8.5 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-border/80 text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors ${focusRing}`}
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -235,14 +235,14 @@ export function MarketingNav() {
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
-                  className={`flex-1 text-center py-2 text-xs font-semibold rounded-lg border border-border hover:bg-accent/70 transition-colors ${focusRing}`}
+                  className={`flex-1 whitespace-nowrap text-center py-2 text-xs font-semibold rounded-lg border border-border hover:bg-accent/70 transition-colors ${focusRing}`}
                 >
                   Log in
                 </Link>
                 <Link
                   href="/signup"
                   onClick={() => setMobileOpen(false)}
-                  className={`flex-1 text-center py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors ${focusRing}`}
+                  className={`flex-1 whitespace-nowrap text-center py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground shadow-brand hover:bg-primary/90 transition-colors ${focusRing}`}
                 >
                   Get Started
                 </Link>

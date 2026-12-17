@@ -139,6 +139,46 @@ export function PromptDemo() {
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<string>("");
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const presetTablistRef = useRef<HTMLDivElement | null>(null);
+  const presetButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [presetPill, setPresetPill] = useState<{ x: number; width: number } | null>(null);
+
+  const outputTablistRef = useRef<HTMLDivElement | null>(null);
+  const outputButtonRefs = useRef<Record<"enhanced" | "diff" | "structure", HTMLButtonElement | null>>({
+    enhanced: null,
+    diff: null,
+    structure: null,
+  });
+  const [outputPill, setOutputPill] = useState<{ x: number; width: number } | null>(null);
+  const isCustomMode = customInput !== null;
+
+  useEffect(() => {
+    const updatePresetPill = () => {
+      const btn = presetButtonRefs.current[activeSampleIndex];
+      if (!btn || isCustomMode) return;
+      setPresetPill({ x: btn.offsetLeft, width: btn.offsetWidth });
+    };
+    updatePresetPill();
+    const container = presetTablistRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(updatePresetPill);
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [activeSampleIndex, isCustomMode]);
+
+  useEffect(() => {
+    const updateOutputPill = () => {
+      const btn = outputButtonRefs.current[outputTab];
+      if (!btn) return;
+      setOutputPill({ x: btn.offsetLeft, width: btn.offsetWidth });
+    };
+    updateOutputPill();
+    const container = outputTablistRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(updateOutputPill);
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [outputTab]);
 
   useEffect(() => {
     return () => {
@@ -149,7 +189,6 @@ export function PromptDemo() {
   }, []);
 
   const activePreset = samplePrompts[activeSampleIndex];
-  const isCustomMode = customInput !== null;
   const activeRaw = isCustomMode ? customInput : activePreset.raw;
   const activeEnhanced = customEnhanced || (isCustomMode ? "" : activePreset.enhanced);
 
@@ -222,7 +261,7 @@ export function PromptDemo() {
       {/* Top macOS-style Terminal Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-border/80 bg-muted/50">
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
+          <div className="flex items-center gap-1.5 pointer-events-none" aria-hidden="true">
             <span className="h-3 w-3 rounded-full bg-[#ef4444]/80 inline-block" />
             <span className="h-3 w-3 rounded-full bg-[#f59e0b]/80 inline-block" />
             <span className="h-3 w-3 rounded-full bg-[#10b981]/80 inline-block" />
@@ -234,21 +273,39 @@ export function PromptDemo() {
         </div>
 
         {/* Preset Selector Chips */}
-        <div className="flex items-center gap-1 overflow-x-auto py-0.5" role="tablist" aria-label="Preset Prompts">
+        <div
+          ref={presetTablistRef}
+          className="relative flex items-center gap-1 overflow-x-auto py-0.5"
+          role="tablist"
+          aria-label="Preset Prompts"
+        >
+          <span
+            aria-hidden="true"
+            className={`tap-pill-glide pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-primary shadow-brand transition-opacity duration-200 ${
+              presetPill && !isCustomMode ? "opacity-100" : "opacity-0"
+            }`}
+            style={{
+              width: presetPill?.width ?? 0,
+              transform: `translateX(${presetPill?.x ?? 0}px)`,
+            }}
+          />
           {samplePrompts.map((s, idx) => {
             const Icon = s.icon;
             const isSelected = activeSampleIndex === idx && !isCustomMode;
             return (
               <button
                 key={s.id}
+                ref={(el) => {
+                  presetButtonRefs.current[idx] = el;
+                }}
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
                 disabled={isEnhancing}
                 onClick={() => handleSelectPreset(idx)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap active:scale-95 ${focusRing} ${
+                className={`relative z-10 px-2.5 py-1 rounded-full text-xs font-medium transition-colors duration-150 flex items-center gap-1.5 whitespace-nowrap active:scale-95 ${focusRing} ${
                   isSelected
-                    ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                    ? `${presetPill ? "" : "bg-primary shadow-brand "}text-primary-foreground font-semibold`
                     : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
                 }`}
               >
@@ -261,9 +318,9 @@ export function PromptDemo() {
       </div>
 
       {error && (
-        <div role="alert" className="px-5 py-2.5 bg-destructive/10 border-b border-destructive/20 text-xs text-destructive flex items-center justify-between">
+        <div role="alert" className="px-5 py-2.5 bg-red-500/10 border-b border-red-500/20 text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-2">
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className={`underline hover:opacity-80 rounded px-1 ${focusRing}`}>
+          <button type="button" onClick={() => setError(null)} className={`whitespace-nowrap underline hover:opacity-80 rounded px-1 ${focusRing}`}>
             Dismiss
           </button>
         </div>
@@ -295,7 +352,7 @@ export function PromptDemo() {
               }}
               rows={6}
               placeholder="Type any rough prompt here to test..."
-              className="w-full p-3.5 rounded-xl border border-input bg-card font-mono text-xs text-foreground leading-relaxed focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all shadow-2xs"
+              className={`w-full p-3.5 rounded-xl border border-input bg-card font-mono text-xs text-foreground leading-relaxed focus:border-primary resize-none transition-colors shadow-2xs ${focusRing}`}
             />
 
             <div className="flex items-center gap-2">
@@ -303,8 +360,8 @@ export function PromptDemo() {
                 type="button"
                 onClick={handleEnhanceCustom}
                 disabled={isEnhancing || !activeRaw.trim()}
-                className={`flex-1 h-9.5 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all duration-200 disabled:opacity-50 active:scale-[0.98] shadow-xs ${focusRing} ${
-                  isEnhancing ? "animate-shimmer-sweep cursor-wait opacity-90" : "hover:shadow-sm"
+                className={`flex-1 h-9.5 whitespace-nowrap inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all duration-200 disabled:opacity-50 active:scale-[0.98] shadow-brand ${focusRing} ${
+                  isEnhancing ? "animate-shimmer-sweep cursor-wait opacity-90" : "hover:opacity-95"
                 }`}
               >
                 <Sparkles className={`h-3.5 w-3.5 ${isEnhancing ? "animate-spin" : ""}`} />
@@ -319,7 +376,7 @@ export function PromptDemo() {
                     setCustomEnhanced("");
                     setError(null);
                   }}
-                  className={`h-9.5 px-3 rounded-xl border border-border bg-card text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/70 transition-colors ${focusRing}`}
+                  className={`h-9.5 px-3 whitespace-nowrap rounded-xl border border-border bg-card text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/70 transition-colors ${focusRing}`}
                   title="Reset to preset"
                 >
                   Reset
@@ -329,7 +386,7 @@ export function PromptDemo() {
           </div>
 
           {/* Telemetry Footnote */}
-          <div className="pt-3 border-t border-border/50 flex items-center justify-between text-[11px] font-mono text-muted-foreground">
+          <div className="pt-3 border-t border-border/50 flex items-center justify-between text-[11px] font-mono-zero text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               ~{tokens} tokens
@@ -345,28 +402,49 @@ export function PromptDemo() {
           <div className="space-y-3">
             {/* View Switcher Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/70">
-              <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/80" role="tablist" aria-label="Output View">
+              <div
+                ref={outputTablistRef}
+                className="relative inline-flex items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/80 overflow-x-auto"
+                role="tablist"
+                aria-label="Output View"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`tap-pill-glide pointer-events-none absolute top-1 bottom-1 left-0 rounded-md bg-card shadow-2xs ${
+                    outputPill ? "opacity-100" : "opacity-0"
+                  }`}
+                  style={{
+                    width: outputPill?.width ?? 0,
+                    transform: `translateX(${outputPill?.x ?? 0}px)`,
+                  }}
+                />
                 <button
+                  ref={(el) => {
+                    outputButtonRefs.current.enhanced = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={outputTab === "enhanced"}
                   onClick={() => setOutputTab("enhanced")}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${focusRing} ${
+                  className={`relative z-10 whitespace-nowrap px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${focusRing} ${
                     outputTab === "enhanced"
-                      ? "bg-card text-foreground shadow-2xs"
+                      ? `${outputPill ? "" : "bg-card shadow-2xs "}text-foreground`
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   Structured Prompt
                 </button>
                 <button
+                  ref={(el) => {
+                    outputButtonRefs.current.diff = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={outputTab === "diff"}
                   onClick={() => setOutputTab("diff")}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all flex items-center gap-1 ${focusRing} ${
+                  className={`relative z-10 whitespace-nowrap px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1 ${focusRing} ${
                     outputTab === "diff"
-                      ? "bg-card text-foreground shadow-2xs"
+                      ? `${outputPill ? "" : "bg-card shadow-2xs "}text-foreground`
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -374,13 +452,16 @@ export function PromptDemo() {
                   Structure Diff
                 </button>
                 <button
+                  ref={(el) => {
+                    outputButtonRefs.current.structure = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={outputTab === "structure"}
                   onClick={() => setOutputTab("structure")}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all flex items-center gap-1 ${focusRing} ${
+                  className={`relative z-10 whitespace-nowrap px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1 ${focusRing} ${
                     outputTab === "structure"
-                      ? "bg-card text-foreground shadow-2xs"
+                      ? `${outputPill ? "" : "bg-card shadow-2xs "}text-foreground`
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -396,7 +477,7 @@ export function PromptDemo() {
                   disabled={!activeEnhanced || isEnhancing}
                   onClick={handleCopy}
                   aria-label="Copy enhanced prompt"
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border text-[11px] font-semibold text-foreground hover:bg-accent hover:border-primary/40 transition-all active:scale-95 shadow-2xs disabled:opacity-50 ${focusRing}`}
+                  className={`whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border text-[11px] font-semibold text-foreground hover:bg-accent hover:border-primary/40 transition-all active:scale-95 shadow-2xs disabled:opacity-50 ${focusRing}`}
                 >
                   {copied ? (
                     <>
@@ -413,7 +494,7 @@ export function PromptDemo() {
 
                 <Link
                   href={studioHandoffUrl}
-                  className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/30 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-all active:scale-95 ${focusRing}`}
+                  className={`hidden sm:inline-flex whitespace-nowrap items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/30 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-all active:scale-95 ${focusRing}`}
                 >
                   <span>Open in Studio</span>
                   <ArrowRight className="h-3 w-3" />
@@ -441,8 +522,8 @@ export function PromptDemo() {
                   <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
                     Original Core Intent (Preserved)
                   </span>
-                  <p className="font-mono text-xs text-foreground/80 leading-relaxed">
-                    &quot;{activeRaw}&quot;
+                  <p className="font-mono text-xs text-foreground/80 leading-relaxed quote-hang">
+                    &ldquo;{activeRaw}&rdquo;
                   </p>
                 </div>
                 <div className="p-3 rounded-lg border border-primary/30 bg-primary/5 transition-colors">
@@ -494,7 +575,7 @@ export function PromptDemo() {
           <div className="sm:hidden">
             <Link
               href={studioHandoffUrl}
-              className={`w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-primary/10 border border-primary/30 text-xs font-semibold text-primary hover:bg-primary/20 transition-all active:scale-[0.98] ${focusRing}`}
+              className={`w-full h-9 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-primary/10 border border-primary/30 text-xs font-semibold text-primary hover:bg-primary/20 transition-all active:scale-[0.98] ${focusRing}`}
             >
               <span>Open in Studio</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -507,7 +588,7 @@ export function PromptDemo() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 inline-block" />
               {customEnhanced ? source : "Deterministic engine active"}
             </span>
-            <span className="font-mono text-[11px]">
+            <span className="font-mono-zero text-[11px]">
               ~{enhancedTokens} output tokens
             </span>
           </div>
