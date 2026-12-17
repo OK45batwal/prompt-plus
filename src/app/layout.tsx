@@ -8,7 +8,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700", "800"],
   style: ["normal", "italic"],
   display: "swap",
   variable: "--font-plus-jakarta",
@@ -41,6 +41,16 @@ export const metadata: Metadata = {
     "prompt engineering guide",
     "prompt cost calculator",
   ],
+  applicationName: "Prompt+ Architect AI",
+  category: "technology",
+  alternates: {
+    canonical: "/",
+  },
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
   authors: [{ name: "Prompt+ Team" }],
   creator: "Prompt+ Architect AI",
   publisher: "Prompt+",
@@ -65,19 +75,19 @@ export const metadata: Metadata = {
     siteName: "Prompt+ Architect AI",
     images: [
       {
-        url: "/prompt-plus-logo.png",
-        width: 512,
-        height: 512,
-        alt: "Prompt+ Architect AI Logo",
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Prompt+ — Free AI Prompt Architect & Extension",
       },
     ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Prompt+ — Free AI Prompt Architect & Extension",
     description:
       "Turn a rough request into a clearer prompt you can review and edit. Free to use, with on-device and built-in processing options.",
-    images: ["/prompt-plus-logo.png"],
+    images: ["/twitter-image"],
   },
   robots: {
     index: true,
@@ -132,7 +142,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body suppressHydrationWarning>
+      <body suppressHydrationWarning className="overflow-x-hidden">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <ToastProvider>
             {children}

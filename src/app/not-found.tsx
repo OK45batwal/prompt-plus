@@ -3,7 +3,7 @@ import { Logo } from "@/components/ui/logo";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4">
+    <div className="min-h-[100svh] flex flex-col items-center justify-center p-4">
       <div className="text-center max-w-sm">
         <Logo size={24} />
         <h1 className="text-6xl font-bold mt-6 tracking-tight">404</h1>

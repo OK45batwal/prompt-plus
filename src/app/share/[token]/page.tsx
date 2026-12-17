@@ -28,7 +28,7 @@ export default async function SharedPromptPage({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-[100svh] flex flex-col bg-background">
       {/* Header */}
       <header className="h-14 flex items-center justify-between px-6 border-b">
         <Link href="/">
