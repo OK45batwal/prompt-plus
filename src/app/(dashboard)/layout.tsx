@@ -27,7 +27,7 @@ export default async function DashboardLayoutWrapper({
   return (
     <SessionProvider session={session}>
       <DashboardLayout isAdmin={isAdmin}>
-        <div className="animate-fade-in">{children}</div>
+        <div className="animate-fade-in min-w-0">{children}</div>
       </DashboardLayout>
     </SessionProvider>
   );

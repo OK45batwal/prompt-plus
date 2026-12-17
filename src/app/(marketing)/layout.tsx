@@ -18,7 +18,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="min-h-[100dvh] relative overflow-x-hidden bg-background">
+    <div className="min-h-[100svh] relative overflow-x-hidden bg-background">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
@@ -32,7 +32,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         />
         <MarketingNav />
 
-        <main id="main-content" tabIndex={-1} className="outline-none">
+        <main id="main-content" tabIndex={-1} className="outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {children}
         </main>
 
@@ -53,13 +53,13 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
                 href="https://github.com/OK45batwal/prompt-plus"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3.5 py-1.5 rounded-full border border-border/60 bg-accent/40 hover:bg-accent hover:border-primary/40 transition-all text-muted-foreground hover:text-foreground font-medium"
+                className="whitespace-nowrap px-3.5 py-1.5 rounded-full border border-border/60 bg-accent/40 hover:bg-accent hover:border-primary/40 transition-all text-muted-foreground hover:text-foreground font-medium"
               >
                 GitHub Repository
               </a>
               <a
                 href="mailto:promptplus2@gmail.com"
-                className="px-3.5 py-1.5 rounded-full border border-border/60 bg-accent/40 hover:bg-accent hover:border-primary/40 transition-all text-muted-foreground hover:text-foreground font-medium"
+                className="whitespace-nowrap px-3.5 py-1.5 rounded-full border border-border/60 bg-accent/40 hover:bg-accent hover:border-primary/40 transition-all text-muted-foreground hover:text-foreground font-medium"
               >
                 Support Email
               </a>

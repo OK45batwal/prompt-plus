@@ -41,7 +41,7 @@ export default function FeaturesPage() {
       <div className="mt-16 text-center">
         <Link
           href="/signup"
-          className="inline-flex items-center justify-center font-semibold text-sm px-6 py-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="inline-flex items-center justify-center whitespace-nowrap font-semibold text-sm px-6 py-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Create a free account
         </Link>

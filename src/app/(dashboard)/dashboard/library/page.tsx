@@ -231,7 +231,7 @@ export default function LibraryPage() {
         actions={
           <Link
             href="/dashboard/new"
-            className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-foreground text-background text-sm font-medium hover:bg-foreground/90 transition-all shadow-sm active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-foreground text-background text-sm font-medium whitespace-nowrap hover:bg-foreground/90 transition-all shadow-sm active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Plus className="h-4 w-4" /> New Prompt
           </Link>
@@ -244,7 +244,7 @@ export default function LibraryPage() {
           <div className="flex items-center gap-2">
             <Book className="h-5 w-5 text-cyan-600 dark:text-cyan-400" />
             <h3 className="font-bold text-base tracking-tight">My Saved Prompts</h3>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-accent text-accent-foreground font-medium">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-accent text-accent-foreground font-medium tabular-nums">
               {prompts.length}
             </span>
           </div>
@@ -287,13 +287,22 @@ export default function LibraryPage() {
               <option value="title">Title A–Z</option>
               <option value="category">Category A–Z</option>
             </select>
-            <div className="flex items-center border rounded-lg overflow-hidden shrink-0">
+            <div className="relative inline-grid grid-cols-2 border rounded-lg p-0.5 bg-muted/40 shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0.5 left-0.5 rounded-md bg-accent shadow-2xs"
+                style={{
+                  width: "calc((100% - 0.25rem) / 2)",
+                  transform: `translateX(${viewMode === "grid" ? 0 : 100}%)`,
+                  transition: "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              />
               <button
                 type="button"
                 aria-label="Grid view"
                 aria-pressed={viewMode === "grid"}
                 onClick={() => setViewMode("grid")}
-                className={`p-1.5 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${viewMode === "grid" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`relative z-10 p-1.5 transition-colors rounded-md flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${viewMode === "grid" ? "text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <Grid className="h-3.5 w-3.5" />
               </button>
@@ -302,7 +311,7 @@ export default function LibraryPage() {
                 aria-label="List view"
                 aria-pressed={viewMode === "list"}
                 onClick={() => setViewMode("list")}
-                className={`p-1.5 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${viewMode === "list" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`relative z-10 p-1.5 transition-colors rounded-md flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${viewMode === "list" ? "text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <List className="h-3.5 w-3.5" />
               </button>
