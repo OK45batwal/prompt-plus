@@ -174,16 +174,21 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
           <button
             type="button"
             onClick={triggerCommandPalette}
-            className="group flex items-center justify-between gap-3 w-full max-w-sm h-9 px-3.5 rounded-full border border-border bg-muted/50 dark:bg-card/80 hover:bg-card hover:border-primary/40 text-xs text-muted-foreground transition-colors cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring whitespace-nowrap"
+            className="group flex items-center justify-between gap-3 w-full max-w-md h-9.5 px-3.5 rounded-full border border-border/90 bg-background/90 dark:bg-card/85 hover:bg-card hover:border-primary/50 text-xs text-muted-foreground transition-[border-color,background-color,transform,box-shadow] active:scale-[0.99] cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring whitespace-nowrap"
             aria-label="Search workspace"
           >
-            <span className="flex items-center gap-2 min-w-0">
+            <span className="flex items-center gap-2.5 min-w-0">
               <Search className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" aria-hidden="true" />
               <span className="truncate select-none font-normal text-foreground/75 group-hover:text-foreground">Search prompts, routes, tools…</span>
             </span>
-            <kbd className="inline-flex items-center rounded border border-border bg-background/80 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground font-mono-zero shrink-0">
-              ⌘K
-            </kbd>
+            <span className="inline-flex items-center gap-1 shrink-0" aria-hidden="true">
+              <kbd className="inline-flex items-center rounded-md border border-border bg-muted/80 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground font-mono-zero">
+                /
+              </kbd>
+              <kbd className="inline-flex items-center rounded-md border border-border bg-muted/80 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground font-mono-zero">
+                ⌘K
+              </kbd>
+            </span>
           </button>
         </div>
 

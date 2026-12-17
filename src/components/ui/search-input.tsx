@@ -40,12 +40,12 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     return (
       <div
         className={cn(
-          "group relative flex items-center w-full min-w-0 rounded-xl border border-border bg-card/80 dark:bg-card/60 transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/30",
+          "group relative flex items-center w-full min-w-0 rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:bg-card/80 dark:shadow-none transition-[border-color,box-shadow,background-color] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20",
           containerClassName
         )}
       >
         <Search
-          className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground transition-colors group-focus-within:text-primary shrink-0"
+          className="pointer-events-none absolute left-3.5 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-primary shrink-0"
           aria-hidden="true"
         />
         <input
@@ -55,8 +55,8 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           className={cn(
-            "h-9 w-full min-w-0 bg-transparent pl-9 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:ring-0",
-            value ? "pr-8" : shortcutHint ? "pr-14" : "pr-3",
+            "h-10 w-full min-w-0 bg-transparent pl-10 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:ring-0",
+            value ? "pr-9" : shortcutHint ? "pr-14" : "pr-3.5",
             className
           )}
           {...props}
@@ -66,7 +66,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             type="button"
             onClick={handleClear}
             aria-label="Clear search"
-            className="absolute right-2 inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute right-2.5 inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-3.5 w-3.5" />
           </button>

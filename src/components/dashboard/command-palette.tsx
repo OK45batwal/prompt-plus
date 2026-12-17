@@ -77,6 +77,17 @@ export function CommandPalette() {
           }
           return next;
         });
+      } else if (
+        e.key === "/" &&
+        !open &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !(e.target instanceof HTMLElement && (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable))
+      ) {
+        e.preventDefault();
+        setOpen(true);
+        setActiveIndex(0);
       } else if (e.key === "Escape" && open) {
         setOpen(false);
         setQuery("");
@@ -205,8 +216,8 @@ export function CommandPalette() {
           {/* Navigation Section */}
           {filteredNav.length > 0 && (
             <div>
-              <div className="px-3 py-1.5 text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                Pages & Navigation
+              <div className="px-3 py-1.5 text-[11px] font-semibold text-muted-foreground tracking-wide">
+                Pages &amp; Navigation
               </div>
               <div className="space-y-0.5">
                 {filteredNav.map((item, idx) => {
@@ -217,17 +228,17 @@ export function CommandPalette() {
                       type="button"
                       onClick={() => handleSelect(item.href)}
                       onMouseEnter={() => setActiveIndex(idx)}
-                      className={`w-full text-left px-3 py-2 rounded-xl flex items-center justify-between transition-colors group ${
+                      className={`w-full text-left px-3 py-2 rounded-xl flex items-center justify-between transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         isSelected
                           ? "bg-primary/10 text-primary"
                           : "hover:bg-primary/10 hover:text-primary"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <item.icon className={`h-4 w-4 ${isSelected ? "text-primary" : "text-muted-foreground group-hover:text-primary"}`} />
-                        <span className="text-xs font-medium">{item.label}</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <item.icon className={`h-4 w-4 shrink-0 ${isSelected ? "text-primary" : "text-muted-foreground group-hover:text-primary"}`} />
+                        <span className="text-xs font-medium truncate">{item.label}</span>
                       </div>
-                      <span className="text-[10px] text-muted-foreground font-mono">Go to →</span>
+                      <span className="text-[11px] text-muted-foreground font-mono-zero whitespace-nowrap shrink-0">Go to →</span>
                     </button>
                   );
                 })}
@@ -238,7 +249,7 @@ export function CommandPalette() {
           {/* Curated Prompt Blueprints Section */}
           {filteredCurated.length > 0 && (
             <div>
-              <div className="px-3 py-1.5 text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
+              <div className="px-3 py-1.5 text-[11px] font-semibold text-muted-foreground tracking-wide">
                 Curated Prompt Blueprints
               </div>
               <div className="space-y-1">
@@ -251,15 +262,15 @@ export function CommandPalette() {
                       type="button"
                       onClick={() => handleSelect(`/dashboard/library?search=${encodeURIComponent(item.title)}`)}
                       onMouseEnter={() => setActiveIndex(globalIdx)}
-                      className={`w-full text-left p-2.5 rounded-xl border transition-colors group ${
+                      className={`w-full text-left p-2.5 rounded-xl border transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         isSelected
                           ? "bg-primary/10 border-primary/40"
                           : "bg-muted/30 hover:bg-primary/10 hover:border-primary/40"
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={`text-xs font-bold ${isSelected ? "text-primary" : "group-hover:text-primary"}`}>{item.title}</span>
-                        <span className="text-[9px] px-2 py-0.5 rounded-full border bg-background font-semibold text-muted-foreground">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className={`text-xs font-bold truncate ${isSelected ? "text-primary" : "group-hover:text-primary"}`}>{item.title}</span>
+                        <span className="text-[11px] px-2 py-0.5 rounded-full border bg-background font-medium text-muted-foreground whitespace-nowrap shrink-0">
                           {item.category}
                         </span>
                       </div>
@@ -272,19 +283,35 @@ export function CommandPalette() {
           )}
 
           {filteredNav.length === 0 && filteredCurated.length === 0 && (
-            <div className="p-8 text-center text-xs text-muted-foreground">
-              No matching pages or prompt blueprints found for &quot;{query}&quot;.
+            <div className="p-8 text-center space-y-3">
+              <p className="text-xs text-muted-foreground">
+                No matching pages or prompt blueprints found for &quot;{query}&quot;.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setScope("all");
+                  setActiveIndex(0);
+                }}
+                className="inline-flex items-center justify-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Reset search
+              </button>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="p-3 border-t bg-muted/20 text-[11px] text-muted-foreground flex items-center justify-between">
-          <div className="flex items-center gap-1">
-            <Command className="h-3 w-3" />
+        <div className="p-3 border-t bg-muted/20 text-[11px] text-muted-foreground flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Command className="h-3.5 w-3.5 shrink-0" />
             <span>Prompt+ Global Command Palette</span>
           </div>
-          <span>Use <kbd className="px-1 py-0.5 rounded border bg-background text-[9px] font-mono">↑</kbd> <kbd className="px-1 py-0.5 rounded border bg-background text-[9px] font-mono">↓</kbd> to navigate</span>
+          <span className="whitespace-nowrap">
+            Use <kbd className="px-1.5 py-0.5 rounded border bg-background text-[11px] font-mono-zero">↑</kbd>{" "}
+            <kbd className="px-1.5 py-0.5 rounded border bg-background text-[11px] font-mono-zero">↓</kbd> to navigate
+          </span>
         </div>
       </div>
     </div>
