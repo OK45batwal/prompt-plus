@@ -338,7 +338,7 @@ export default function LandingPage() {
                     width={22}
                     height={22}
                     unoptimized
-                    className="h-5.5 w-5.5 object-contain"
+                    className={`h-5.5 w-5.5 object-contain ${name === "Grok" ? "dark:invert" : ""}`}
                   />
                 </div>
                 <span className="text-xs sm:text-sm font-semibold text-foreground/90 group-hover:text-foreground transition-colors">
