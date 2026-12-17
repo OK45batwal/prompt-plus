@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -21,7 +22,30 @@ export function MarketingNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const desktopNavRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
+  const pathname = usePathname();
+  const [navPill, setNavPill] = useState<{ left: number; width: number } | null>(null);
+
+  const measureNavPill = useCallback(() => {
+    const container = desktopNavRef.current;
+    if (!container) return;
+    const activeEl = container.querySelector<HTMLElement>('[data-active="true"]');
+    if (!activeEl) {
+      setNavPill(null);
+      return;
+    }
+    setNavPill({ left: activeEl.offsetLeft, width: activeEl.offsetWidth });
+  }, []);
+
+  useLayoutEffect(() => {
+    measureNavPill();
+  }, [pathname, measureNavPill]);
+
+  useEffect(() => {
+    window.addEventListener("resize", measureNavPill);
+    return () => window.removeEventListener("resize", measureNavPill);
+  }, [measureNavPill]);
 
   useEffect(() => {
     if (mobileOpen) {
@@ -76,28 +100,40 @@ export function MarketingNav() {
         </Link>
 
         {/* Desktop Navigation Links */}
-        <div className="hidden sm:flex items-center gap-0.5 md:gap-1">
+        <div ref={desktopNavRef} className="relative hidden sm:flex items-center gap-0.5 md:gap-1">
+          {navPill && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-accent/80 border border-border/70 tap-pill-glide"
+              style={{
+                width: `${navPill.width}px`,
+                transform: `translateX(${navPill.left}px)`,
+              }}
+            />
+          )}
           <Link
             href="/#pipeline"
-            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
+            className={`relative z-10 whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
           >
             Pipeline
           </Link>
           <Link
             href="/#compare"
-            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
+            className={`relative z-10 whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
           >
             Compare
           </Link>
           <Link
             href="/extension"
-            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 ${focusRing}`}
+            data-active={pathname === "/extension" ? "true" : undefined}
+            className={`relative z-10 whitespace-nowrap text-xs md:text-sm font-medium transition-colors px-2.5 py-1.5 rounded-full ${pathname === "/extension" ? "text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/60"} ${focusRing}`}
           >
             Extension
           </Link>
           <Link
             href="/prompt-engineering-guide"
-            className={`whitespace-nowrap text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-full hover:bg-accent/60 hidden lg:inline ${focusRing}`}
+            data-active={pathname === "/prompt-engineering-guide" ? "true" : undefined}
+            className={`relative z-10 whitespace-nowrap text-xs md:text-sm font-medium transition-colors px-2.5 py-1.5 rounded-full hidden lg:inline ${pathname === "/prompt-engineering-guide" ? "text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/60"} ${focusRing}`}
           >
             Guide
           </Link>

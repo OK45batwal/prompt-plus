@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
-import { Search, Copy, Check, FileText, Mail, Code, Share2, Book, ShoppingBag, BadgeCheck, Terminal, GitFork, Sparkles } from "lucide-react";
+import { Copy, Check, FileText, Mail, Code, Share2, Book, ShoppingBag, BadgeCheck, Terminal, GitFork, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { SearchInput } from "@/components/ui/search-input";
 
 const ExportCodeModal = dynamic(
   () => import("@/components/prompts/export-code-modal").then((mod) => mod.ExportCodeModal),
@@ -168,16 +169,13 @@ export default function TemplatesPage() {
       <div className="max-w-6xl">
         {/* Filters */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
-          <div className="relative w-full sm:flex-1 sm:max-w-sm">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <div className="w-full sm:flex-1 sm:max-w-sm">
             <label htmlFor="template-search" className="sr-only">Search templates by task</label>
-            <input
+            <SearchInput
               id="template-search"
-              type="text"
               placeholder="Search by task, e.g. blog post, cold email"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-9 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring"
+              onChange={setSearch}
             />
           </div>
 

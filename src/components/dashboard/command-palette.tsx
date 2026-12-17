@@ -18,28 +18,33 @@ const NAV_ITEMS = [
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<"all" | "routes" | "curated">("all");
   const [activeIndex, setActiveIndex] = useState(0);
   const router = useRouter();
 
   const filteredNav = useMemo(
     () =>
-      NAV_ITEMS.filter((item) =>
-        item.label.toLowerCase().includes(query.toLowerCase())
-      ),
-    [query]
+      scope === "curated"
+        ? []
+        : NAV_ITEMS.filter((item) =>
+            item.label.toLowerCase().includes(query.toLowerCase())
+          ),
+    [query, scope]
   );
 
   const filteredCurated = useMemo(
     () =>
-      curatedPrompts
-        .filter(
-          (item) =>
-            item.title.toLowerCase().includes(query.toLowerCase()) ||
-            item.category.toLowerCase().includes(query.toLowerCase()) ||
-            item.description.toLowerCase().includes(query.toLowerCase())
-        )
-        .slice(0, 5),
-    [query]
+      scope === "routes"
+        ? []
+        : curatedPrompts
+            .filter(
+              (item) =>
+                item.title.toLowerCase().includes(query.toLowerCase()) ||
+                item.category.toLowerCase().includes(query.toLowerCase()) ||
+                item.description.toLowerCase().includes(query.toLowerCase())
+            )
+            .slice(0, scope === "curated" ? 10 : 5),
+    [query, scope]
   );
 
   const allResults = useMemo(
@@ -125,35 +130,74 @@ export function CommandPalette() {
     >
       <div className="bg-card border rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-150">
         {/* Search Input Header */}
-        <div className="p-3 sm:p-4 border-b flex items-center gap-3">
-          <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-          <input
-            type="text"
-            autoFocus
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActiveIndex(0);
-            }}
-            placeholder="Type a command, search prompts, or jump to route… (⌘K)"
-            className="w-full bg-transparent text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md placeholder:text-muted-foreground"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                setQuery("");
+        <div className="p-3 sm:p-4 border-b space-y-2.5">
+          <div className="flex items-center gap-3">
+            <Search className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+            <input
+              type="text"
+              autoFocus
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
                 setActiveIndex(0);
               }}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded border bg-muted text-[10px] text-muted-foreground font-mono">
-            ESC
-          </kbd>
+              placeholder="Type a command, search prompts, or jump to route…"
+              className="w-full bg-transparent text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md placeholder:text-muted-foreground"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery("");
+                  setActiveIndex(0);
+                }}
+                className="text-muted-foreground hover:text-foreground rounded-md p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+            <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded border bg-muted text-[11px] text-muted-foreground font-mono-zero shrink-0">
+              Esc
+            </kbd>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div role="tablist" aria-label="Filter search results" className="relative inline-grid grid-cols-3 rounded-lg bg-muted/70 p-0.5 border border-border/70">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-0.25rem)/3)] rounded-md bg-card shadow-2xs tap-pill-glide"
+                style={{
+                  transform: `translateX(${(scope === "all" ? 0 : scope === "routes" ? 1 : 2) * 100}%)`,
+                }}
+              />
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "routes", label: "Routes" },
+                  { id: "curated", label: "Curated" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={scope === tab.id}
+                  onClick={() => {
+                    setScope(tab.id);
+                    setActiveIndex(0);
+                  }}
+                  className={`relative z-10 px-2.5 py-1 text-xs font-medium whitespace-nowrap rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    scope === tab.id ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {allResults.length} {allResults.length === 1 ? "result" : "results"}
+            </span>
+          </div>
         </div>
 
         {/* Results List */}

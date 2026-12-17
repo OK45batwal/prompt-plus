@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Clock, RotateCcw, ChevronDown, Check, Sparkles, Loader2, Trash2, AlertTriangle } from "lucide-react";
+import { Clock, RotateCcw, ChevronDown, Check, Sparkles, Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -13,6 +13,7 @@ import { formatWhen } from "@/lib/format";
 import { isScore } from "@/lib/score-summary";
 import { MODELS } from "@/lib/models";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { SearchInput } from "@/components/ui/search-input";
 
 interface HistoryItem {
   id: string;
@@ -221,15 +222,12 @@ export default function HistoryPage() {
 
       <div className="max-w-4xl">
         {/* Search */}
-        <div className="relative mb-4">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <input
-            type="text"
+        <div className="mb-4">
+          <SearchInput
             aria-label="Search history by prompt text"
-            placeholder="Search history by prompt text..."
+            placeholder="Search history by prompt text…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
+            onChange={setSearch}
           />
         </div>
 

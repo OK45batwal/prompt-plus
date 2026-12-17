@@ -32,7 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { NotificationBell } from "./notification-bell";
@@ -114,6 +114,36 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
     window.dispatchEvent(new CustomEvent("promptplus:open-command-palette"));
   };
 
+  const navRef = useRef<HTMLElement | null>(null);
+  const [navPill, setNavPill] = useState<{ left: number; width: number } | null>(null);
+
+  const measureActiveTab = useCallback(() => {
+    const navEl = navRef.current;
+    if (!navEl) return;
+    const activeEl = navEl.querySelector<HTMLElement>('[data-active="true"]');
+    if (!activeEl) {
+      setNavPill(null);
+      return;
+    }
+    setNavPill({ left: activeEl.offsetLeft, width: activeEl.offsetWidth });
+  }, []);
+
+  useLayoutEffect(() => {
+    measureActiveTab();
+  }, [pathname, isAdmin, measureActiveTab]);
+
+  useEffect(() => {
+    const navEl = navRef.current;
+    if (!navEl || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => measureActiveTab());
+    ro.observe(navEl);
+    window.addEventListener("resize", measureActiveTab);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measureActiveTab);
+    };
+  }, [measureActiveTab]);
+
   return (
     <header className="sticky top-0 z-40 w-full bg-card/90 dark:bg-[#090d16]/90 backdrop-blur-xl border-b border-border/70 transition-colors">
       {/* Row 1: Top Utility Bar */}
@@ -140,15 +170,20 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
         </div>
 
         {/* Center: Search Workspace ⌘K Input Pill */}
-        <div className="flex-1 max-w-sm mx-auto hidden md:flex items-center justify-center">
+        <div className="flex-1 max-w-md mx-auto hidden md:flex items-center justify-center">
           <button
             type="button"
             onClick={triggerCommandPalette}
-            className="group flex items-center justify-center w-full max-w-85 h-9 px-4 rounded-full border border-border/70 dark:border-neutral-800 bg-muted/40 dark:bg-neutral-900/60 hover:bg-muted/70 dark:hover:bg-neutral-900/90 hover:border-border text-xs text-muted-foreground dark:text-neutral-400 transition-all cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
+            className="group flex items-center justify-between gap-3 w-full max-w-sm h-9 px-3.5 rounded-full border border-border bg-muted/50 dark:bg-card/80 hover:bg-card hover:border-primary/40 text-xs text-muted-foreground transition-colors cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring whitespace-nowrap"
             aria-label="Search workspace"
           >
-            <Search className="h-3.5 w-3.5 text-muted-foreground dark:text-neutral-400 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors mr-2 shrink-0" />
-            <span className="truncate select-none font-normal">Search workspace... ⌘K</span>
+            <span className="flex items-center gap-2 min-w-0">
+              <Search className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" aria-hidden="true" />
+              <span className="truncate select-none font-normal text-foreground/75 group-hover:text-foreground">Search prompts, routes, tools…</span>
+            </span>
+            <kbd className="inline-flex items-center rounded border border-border bg-background/80 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground font-mono-zero shrink-0">
+              ⌘K
+            </kbd>
           </button>
         </div>
 
@@ -250,9 +285,20 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
       <div className="border-t border-border/50 bg-background/50 dark:bg-[#070a10]/50 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <nav
+            ref={navRef}
             aria-label="Dashboard Horizontal Navigation"
-            className="flex items-center gap-1 overflow-x-auto py-2 scrollbar-none"
+            className="relative flex items-center gap-1 overflow-x-auto py-2 scrollbar-none"
           >
+            {navPill && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-2 bottom-2 left-0 rounded-full border border-cyan-600/35 bg-cyan-500/10 dark:bg-cyan-950/45 dark:border-cyan-500/50 shadow-2xs tap-pill-glide"
+                style={{
+                  width: `${navPill.width}px`,
+                  transform: `translateX(${navPill.left}px)`,
+                }}
+              />
+            )}
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
@@ -260,10 +306,11 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-active={active ? "true" : undefined}
                   className={cn(
-                    "group relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all duration-150 shrink-0",
+                    "group relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active
-                      ? "border border-cyan-600/35 bg-cyan-500/10 text-cyan-700 font-medium dark:bg-cyan-950/40 dark:text-cyan-400 dark:border-cyan-500/50 shadow-2xs"
+                      ? "text-cyan-700 font-medium dark:text-cyan-400"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/40 font-normal"
                   )}
                 >
@@ -287,10 +334,11 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
             {isAdmin && (
               <Link
                 href="/dashboard/admin"
+                data-active={isActive("/dashboard/admin") ? "true" : undefined}
                 className={cn(
-                  "group relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all duration-150 shrink-0",
+                  "group relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive("/dashboard/admin")
-                    ? "border border-cyan-600/35 bg-cyan-500/10 text-cyan-700 font-medium dark:bg-cyan-950/40 dark:text-cyan-400 dark:border-cyan-500/50 shadow-2xs"
+                    ? "text-cyan-700 font-medium dark:text-cyan-400"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/40 font-normal"
                 )}
               >

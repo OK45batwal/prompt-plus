@@ -3,11 +3,12 @@
 import { useState, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Search, Plus, Grid, List, Book, Star, Sparkles, Copy, Check, Code, FileText, GraduationCap, Megaphone, ChartLine, Briefcase, Lightbulb, Terminal, Pencil, Tag, X } from "lucide-react";
+import { Plus, Grid, List, Book, Star, Sparkles, Copy, Check, Code, FileText, GraduationCap, Megaphone, ChartLine, Briefcase, Lightbulb, Terminal, Pencil, Tag, X } from "lucide-react";
 import { curatedPrompts } from "@/lib/curated-prompts";
 import { useToast } from "@/components/ui/toast";
 import { parseTags, normalizeTags } from "@/lib/prompts/tags";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { SearchInput } from "@/components/ui/search-input";
 
 const ExportCodeModal = dynamic(
   () => import("@/components/prompts/export-code-modal").then((mod) => mod.ExportCodeModal),
@@ -250,16 +251,14 @@ export default function LibraryPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 sm:w-56 min-w-40">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <div className="flex-1 sm:w-56 min-w-44">
               <label htmlFor="saved-search" className="sr-only">Search saved prompts</label>
-              <input
+              <SearchInput
                 id="saved-search"
-                type="text"
                 placeholder="Search title, text, tags, category"
                 value={savedSearch}
-                onChange={(e) => setSavedSearch(e.target.value)}
-                className="h-8 w-full rounded-lg border bg-background pl-8 pr-3 text-xs outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring"
+                onChange={setSavedSearch}
+                className="h-8 text-xs"
               />
             </div>
             <label htmlFor="saved-category" className="sr-only">Filter saved prompts by category</label>
@@ -556,16 +555,14 @@ export default function LibraryPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 sm:w-56 min-w-40">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <div className="flex-1 sm:w-56 min-w-44">
               <label htmlFor="curated-search" className="sr-only">Search curated prompts</label>
-              <input
+              <SearchInput
                 id="curated-search"
-                type="text"
                 placeholder="Search curated prompts"
                 value={curatedSearch}
-                onChange={(e) => setCuratedSearch(e.target.value)}
-                className="h-8 w-full rounded-lg border bg-background pl-8 pr-3 text-xs outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring"
+                onChange={setCuratedSearch}
+                className="h-8 text-xs"
               />
             </div>
             <label htmlFor="curated-category" className="sr-only">Filter curated prompts by category</label>
