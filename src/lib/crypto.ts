@@ -8,8 +8,9 @@ function deriveKey(secret: string): Buffer {
 }
 
 /**
- * The key used to write new ciphertext. Authentication and encryption secrets are
- * validated independently: rotating the auth secret must not silently orphan stored keys.
+ * The key used to write new ciphertext. Uses ENCRYPTION_KEY when configured so
+ * auth-secret rotation does not affect stored keys, and falls back to
+ * AUTH_SECRET/NEXTAUTH_SECRET if ENCRYPTION_KEY is unset.
  */
 function encryptionKey(): Buffer {
   const explicit = (process.env.ENCRYPTION_KEY || "").trim();
@@ -19,10 +20,17 @@ function encryptionKey(): Buffer {
     }
     return deriveKey(explicit);
   }
+  const fallbackSecret = (process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "").trim();
+  if (fallbackSecret) {
+    if (process.env.NODE_ENV === "production" && fallbackSecret.length < 32) {
+      throw new Error("FATAL: ENCRYPTION_KEY must be at least 32 characters long.");
+    }
+    return deriveKey(fallbackSecret);
+  }
   if (process.env.NODE_ENV === "production") {
     throw new Error("FATAL: ENCRYPTION_KEY must be set in production environment variables.");
   }
-  return deriveKey(process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || DEV_FALLBACK);
+  return deriveKey(DEV_FALLBACK);
 }
 
 /**

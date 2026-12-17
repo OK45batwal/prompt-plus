@@ -5,12 +5,13 @@ import { encrypt, decrypt } from "@/lib/crypto";
 import { withAuth } from "@/lib/api/with-auth";
 import { jsonResponse } from "@/lib/api/response-headers";
 import { createKeyHint, type KeyValidationStatus } from "@/lib/api-key-hint";
+import { logger } from "@/lib/logger";
 
 export type { KeyValidationStatus };
 
 const createApiKeySchema = z.object({
   provider: z.enum(["openai", "anthropic", "google", "openrouter", "nvidia"]),
-  apiKey: z.string().min(5, "API key must be at least 5 characters"),
+  apiKey: z.string().trim().min(5, "API key must be at least 5 characters"),
 });
 
 export const GET = withAuth(async (_req: NextRequest, { userId, requestId }) => {
@@ -74,8 +75,23 @@ export const POST = withAuth(
     }
 
     const { provider, apiKey } = parseResult.data;
-    const apiKeyEnc = encrypt(apiKey);
-    const keyHint = createKeyHint(apiKey.trim());
+    let apiKeyEnc: string;
+    try {
+      apiKeyEnc = encrypt(apiKey);
+    } catch (err: unknown) {
+      logger.error("API key encryption failed", {
+        requestId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return jsonResponse(
+        {
+          error: "API key encryption is not configured on the server.",
+          code: "encryption_unconfigured",
+        },
+        { status: 503, requestId }
+      );
+    }
+    const keyHint = createKeyHint(apiKey);
 
     // Replace atomically: the unique (user, provider) row means a re-save cannot
     // leave two credentials for one provider behind.

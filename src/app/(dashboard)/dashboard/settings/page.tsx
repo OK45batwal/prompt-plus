@@ -422,17 +422,17 @@ export default function SettingsPage() {
 
   const handleTestApiKey = async (provider: string) => {
     const rawKey = apiKeysInput[provider];
-    if (!rawKey?.trim()) return;
+    if (!rawKey?.trim() && !savedKeys[provider]) return;
 
     setIsTestingKey((prev) => ({ ...prev, [provider]: true }));
     setTestResults((prev) => ({ ...prev, [provider]: { ok: false, msg: "" } }));
     try {
       const res = await fetch("/api/v1/api-keys/test", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(rawKey?.trim() ? { provider, apiKey: rawKey } : { provider }),
+        headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+        body: JSON.stringify(rawKey?.trim() ? { provider, apiKey: rawKey.trim() } : { provider }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       setTestResults((prev) => ({
         ...prev,
         [provider]:
@@ -440,6 +440,15 @@ export default function SettingsPage() {
             ? { ok: true, msg: json.data?.message || "Key accepted by the provider." }
             : { ok: false, msg: json.error || "Could not verify this key." },
       }));
+      if (!rawKey?.trim()) {
+        if (res.ok && json.success) {
+          setKeyStatus((prev) => ({ ...prev, [provider]: { status: "accepted", at: new Date().toISOString() } }));
+        } else if (res.status === 502) {
+          setKeyStatus((prev) => ({ ...prev, [provider]: { ...prev[provider], status: "unreachable" } }));
+        } else if (res.status === 400 && json.code !== "missing_key") {
+          setKeyStatus((prev) => ({ ...prev, [provider]: { status: "rejected", at: new Date().toISOString() } }));
+        }
+      }
     } catch {
       setTestResults((prev) => ({
         ...prev,
@@ -458,11 +467,11 @@ export default function SettingsPage() {
     try {
       const res = await fetch("/api/v1/api-keys", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
         body: JSON.stringify({ provider, apiKey: rawKey.trim() }),
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (res.ok) {
         setSavedKeys((prev) => ({ ...prev, [provider]: true }));
         if (json.data?.keyHint) {
@@ -484,7 +493,10 @@ export default function SettingsPage() {
 
   const handleDeleteApiKey = async (provider: string) => {
     try {
-      const res = await fetch(`/api/v1/api-keys?provider=${provider}`, { method: "DELETE" });
+      const res = await fetch(`/api/v1/api-keys?provider=${encodeURIComponent(provider)}`, {
+        method: "DELETE",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
         toast(json.error || "The key could not be deleted. It is still saved.", "error");
