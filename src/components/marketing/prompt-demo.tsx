@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Sparkles, Zap, Copy, Check, Terminal, Cpu, Database, FileCode, ArrowRight, Layers, SlidersHorizontal } from "lucide-react";
 import { estimateTokenCount, calculateCostEstimates } from "@/lib/token-calculator";
@@ -131,17 +131,27 @@ Provide architecture diagram breakdown, sequence flow, and failure recovery prot
 
 export function PromptDemo() {
   const [activeSampleIndex, setActiveSampleIndex] = useState<number>(0);
-  const [customInput, setCustomInput] = useState<string>("");
+  const [customInput, setCustomInput] = useState<string | null>(null);
   const [customEnhanced, setCustomEnhanced] = useState<string>("");
   const [isEnhancing, setIsEnhancing] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [outputTab, setOutputTab] = useState<"enhanced" | "diff" | "structure">("enhanced");
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<string>("");
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const activePreset = samplePrompts[activeSampleIndex];
-  const activeRaw = customInput.trim() ? customInput : activePreset.raw;
-  const activeEnhanced = customEnhanced || activePreset.enhanced;
+  const isCustomMode = customInput !== null;
+  const activeRaw = isCustomMode ? customInput : activePreset.raw;
+  const activeEnhanced = customEnhanced || (isCustomMode ? "" : activePreset.enhanced);
 
   const tokens = estimateTokenCount(activeRaw);
   const enhancedTokens = estimateTokenCount(activeEnhanced);
@@ -184,7 +194,7 @@ export function PromptDemo() {
 
   const handleSelectPreset = (idx: number) => {
     setActiveSampleIndex(idx);
-    setCustomInput("");
+    setCustomInput(null);
     setCustomEnhanced("");
     setError(null);
   };
@@ -193,7 +203,13 @@ export function PromptDemo() {
     try {
       await navigator.clipboard.writeText(activeEnhanced);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+      copyTimeoutRef.current = setTimeout(() => {
+        setCopied(false);
+        copyTimeoutRef.current = null;
+      }, 2000);
     } catch {
       setError("Could not copy. Select the result and copy it manually.");
     }
@@ -204,7 +220,7 @@ export function PromptDemo() {
   return (
     <div className="terminal-window w-full overflow-hidden transition-all duration-300">
       {/* Top macOS-style Terminal Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-border/70 bg-muted/30 backdrop-blur-xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-border/80 bg-muted/50">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5" aria-hidden="true">
             <span className="h-3 w-3 rounded-full bg-[#ef4444]/80 inline-block" />
@@ -221,7 +237,7 @@ export function PromptDemo() {
         <div className="flex items-center gap-1 overflow-x-auto py-0.5" role="tablist" aria-label="Preset Prompts">
           {samplePrompts.map((s, idx) => {
             const Icon = s.icon;
-            const isSelected = activeSampleIndex === idx && !customInput;
+            const isSelected = activeSampleIndex === idx && !isCustomMode;
             return (
               <button
                 key={s.id}
@@ -247,24 +263,24 @@ export function PromptDemo() {
       {error && (
         <div role="alert" className="px-5 py-2.5 bg-destructive/10 border-b border-destructive/20 text-xs text-destructive flex items-center justify-between">
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="underline hover:opacity-80">
+          <button type="button" onClick={() => setError(null)} className={`underline hover:opacity-80 rounded px-1 ${focusRing}`}>
             Dismiss
           </button>
         </div>
       )}
 
       {/* Main Split Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-border/60">
+      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-border/70">
         {/* Left Side: Input Workspace (5 cols) */}
-        <div className="lg:col-span-5 p-4 sm:p-5 bg-muted/10 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-5 p-4 sm:p-5 bg-muted/20 flex flex-col justify-between gap-4">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label htmlFor="raw-prompt-input" className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <Zap className="h-3.5 w-3.5 text-amber-500" />
+                <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                 Input Prompt
               </label>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-accent text-muted-foreground border border-border/60">
-                {customInput ? "Custom Input" : "Preset Mode"}
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-accent text-muted-foreground border border-border/80">
+                {isCustomMode ? "Custom Input" : "Preset Mode"}
               </span>
             </div>
 
@@ -272,14 +288,14 @@ export function PromptDemo() {
               id="raw-prompt-input"
               aria-label="Input prompt to optimize"
               disabled={isEnhancing}
-              value={customInput ? customInput : activePreset.raw}
+              value={activeRaw}
               onChange={(e) => {
                 setCustomInput(e.target.value);
                 setCustomEnhanced("");
               }}
               rows={6}
               placeholder="Type any rough prompt here to test..."
-              className="w-full p-3.5 rounded-xl border border-border/80 bg-background font-mono text-xs text-foreground leading-relaxed focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all shadow-2xs"
+              className="w-full p-3.5 rounded-xl border border-input bg-card font-mono text-xs text-foreground leading-relaxed focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all shadow-2xs"
             />
 
             <div className="flex items-center gap-2">
@@ -295,14 +311,15 @@ export function PromptDemo() {
                 <span>{isEnhancing ? "Compiling Structure…" : "Enhance Prompt"}</span>
               </button>
 
-              {customInput && (
+              {isCustomMode && (
                 <button
                   type="button"
                   onClick={() => {
-                    setCustomInput("");
+                    setCustomInput(null);
                     setCustomEnhanced("");
+                    setError(null);
                   }}
-                  className={`h-9.5 px-3 rounded-xl border border-border/80 bg-background text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors ${focusRing}`}
+                  className={`h-9.5 px-3 rounded-xl border border-border bg-card text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/70 transition-colors ${focusRing}`}
                   title="Reset to preset"
                 >
                   Reset
@@ -324,11 +341,11 @@ export function PromptDemo() {
         </div>
 
         {/* Right Side: Enhanced Output & Inspection (7 cols) */}
-        <div className="lg:col-span-7 p-4 sm:p-5 bg-background flex flex-col justify-between gap-4">
+        <div className="lg:col-span-7 p-4 sm:p-5 bg-card flex flex-col justify-between gap-4">
           <div className="space-y-3">
             {/* View Switcher Tabs */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50">
-              <div className="flex flex-wrap items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border/60" role="tablist" aria-label="Output View">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/70">
+              <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/80" role="tablist" aria-label="Output View">
                 <button
                   type="button"
                   role="tab"
@@ -336,7 +353,7 @@ export function PromptDemo() {
                   onClick={() => setOutputTab("enhanced")}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${focusRing} ${
                     outputTab === "enhanced"
-                      ? "bg-background text-foreground shadow-2xs"
+                      ? "bg-card text-foreground shadow-2xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -349,7 +366,7 @@ export function PromptDemo() {
                   onClick={() => setOutputTab("diff")}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all flex items-center gap-1 ${focusRing} ${
                     outputTab === "diff"
-                      ? "bg-background text-foreground shadow-2xs"
+                      ? "bg-card text-foreground shadow-2xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -363,7 +380,7 @@ export function PromptDemo() {
                   onClick={() => setOutputTab("structure")}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all flex items-center gap-1 ${focusRing} ${
                     outputTab === "structure"
-                      ? "bg-background text-foreground shadow-2xs"
+                      ? "bg-card text-foreground shadow-2xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -379,12 +396,12 @@ export function PromptDemo() {
                   disabled={!activeEnhanced || isEnhancing}
                   onClick={handleCopy}
                   aria-label="Copy enhanced prompt"
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-background border border-border/80 text-[11px] font-semibold text-foreground hover:bg-accent hover:border-primary/40 transition-all active:scale-95 shadow-2xs ${focusRing}`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border text-[11px] font-semibold text-foreground hover:bg-accent hover:border-primary/40 transition-all active:scale-95 shadow-2xs disabled:opacity-50 ${focusRing}`}
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3 w-3 text-emerald-500" />
-                      <span className="text-emerald-500">Copied</span>
+                      <Check className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
+                      <span className="text-emerald-700 dark:text-emerald-400">Copied</span>
                     </>
                   ) : (
                     <>
@@ -485,9 +502,9 @@ export function PromptDemo() {
           </div>
 
           {/* Footer Telemetry */}
-          <div className="pt-3 border-t border-border/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 inline-block" />
+          <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 inline-block" />
               {customEnhanced ? source : "Deterministic engine active"}
             </span>
             <span className="font-mono text-[11px]">

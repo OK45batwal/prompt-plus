@@ -69,9 +69,9 @@ export function MarketingNav() {
     <header className="fixed top-0 left-0 right-0 z-50 px-4 pt-3 sm:pt-4 flex justify-center pointer-events-none">
       <nav
         aria-label="Main Navigation"
-        className="pointer-events-auto flex items-center justify-between gap-2 sm:gap-6 rounded-full border border-border/80 dark:border-white/10 bg-background/85 dark:bg-card/85 backdrop-blur-2xl px-3.5 sm:px-5 h-13 shadow-sm w-full max-w-5xl transition-all duration-300"
+        className="pointer-events-auto flex items-center justify-between gap-2 sm:gap-6 rounded-full border border-border dark:border-white/10 bg-card/92 dark:bg-card/88 backdrop-blur-md px-3.5 sm:px-5 h-13 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)] dark:shadow-sm w-full max-w-5xl transition-all duration-300"
       >
-        <Link href="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap hover:opacity-90 transition-opacity">
+        <Link href="/" className={`flex items-center gap-2 shrink-0 whitespace-nowrap hover:opacity-90 transition-opacity rounded-lg ${focusRing}`}>
           <Logo size={22} />
         </Link>
 
@@ -161,13 +161,13 @@ export function MarketingNav() {
           role="dialog"
           aria-modal="true"
           aria-label="Mobile Navigation Drawer"
-          className="pointer-events-auto fixed inset-x-4 top-20 z-50 rounded-2xl border border-border/80 dark:border-white/10 bg-background/95 dark:bg-card/95 backdrop-blur-2xl p-5 shadow-xl sm:hidden animate-scale-in"
+          className="pointer-events-auto fixed inset-x-4 top-20 z-50 rounded-2xl border border-border dark:border-white/10 bg-card/95 dark:bg-card/95 backdrop-blur-md p-5 shadow-[0_16px_40px_-8px_rgba(15,23,42,0.12)] dark:shadow-xl sm:hidden animate-scale-in"
         >
           <div className="flex flex-col gap-3">
             <Link
               href="/#pipeline"
               onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/60 transition-colors flex items-center justify-between"
+              className={`px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/70 transition-colors flex items-center justify-between ${focusRing}`}
             >
               <span>Architecture Pipeline</span>
               <span className="text-xs text-muted-foreground">4 Stages</span>
@@ -175,7 +175,7 @@ export function MarketingNav() {
             <Link
               href="/#compare"
               onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/60 transition-colors flex items-center justify-between"
+              className={`px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/70 transition-colors flex items-center justify-between ${focusRing}`}
             >
               <span>Side-by-Side Compare</span>
               <span className="text-xs text-muted-foreground">Diff Plan</span>
@@ -183,18 +183,18 @@ export function MarketingNav() {
             <Link
               href="/dashboard/new"
               onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/60 transition-colors flex items-center justify-between text-primary"
+              className={`px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/70 transition-colors flex items-center justify-between text-primary ${focusRing}`}
             >
               <span className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4" />
                 Prompt Studio
               </span>
-              <span className="text-xs text-primary/70">Interactive</span>
+              <span className="text-xs text-primary">Interactive</span>
             </Link>
             <Link
               href="/extension"
               onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/60 transition-colors flex items-center justify-between"
+              className={`px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/70 transition-colors flex items-center justify-between ${focusRing}`}
             >
               <span>Chrome Extension</span>
               <span className="text-xs text-muted-foreground">In-chat dock</span>
@@ -202,7 +202,7 @@ export function MarketingNav() {
             <Link
               href="/prompt-engineering-guide"
               onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/60 transition-colors flex items-center justify-between"
+              className={`px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/70 transition-colors flex items-center justify-between ${focusRing}`}
             >
               <span>Prompt Guide</span>
               <span className="text-xs text-muted-foreground">Frameworks</span>
@@ -210,7 +210,7 @@ export function MarketingNav() {
             <Link
               href="/prompt-templates"
               onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/60 transition-colors flex items-center justify-between"
+              className={`px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/70 transition-colors flex items-center justify-between ${focusRing}`}
             >
               <span>Templates</span>
               <span className="text-xs text-muted-foreground">Pre-built</span>
@@ -220,7 +220,7 @@ export function MarketingNav() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/60 transition-colors flex items-center justify-between"
+              className={`px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent/70 transition-colors flex items-center justify-between ${focusRing}`}
             >
               <span className="flex items-center gap-2">
                 <GithubIcon className="h-4 w-4" />
@@ -229,20 +229,20 @@ export function MarketingNav() {
               <span className="text-xs text-muted-foreground">GitHub Repo</span>
             </a>
 
-            <div className="pt-3 mt-1 border-t border-border/60 flex items-center justify-between gap-2">
+            <div className="pt-3 mt-1 border-t border-border/80 flex items-center justify-between gap-2">
               <ThemeToggle />
               <div className="flex items-center gap-2 flex-1">
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="flex-1 text-center py-2 text-xs font-semibold rounded-lg border border-border/70 hover:bg-accent/60 transition-colors"
+                  className={`flex-1 text-center py-2 text-xs font-semibold rounded-lg border border-border hover:bg-accent/70 transition-colors ${focusRing}`}
                 >
                   Log in
                 </Link>
                 <Link
                   href="/signup"
                   onClick={() => setMobileOpen(false)}
-                  className="flex-1 text-center py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                  className={`flex-1 text-center py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors ${focusRing}`}
                 >
                   Get Started
                 </Link>

@@ -29,25 +29,25 @@
 }
 
 :root {
-  --bg: #fafafa;
+  --bg: #f8fafc;
   --fg: #18181b;
   --card: #ffffff;
   --card-fg: #18181b;
   --popover: #ffffff;
   --popover-fg: #18181b;
-  --muted: #f4f4f5;
+  --muted: #f1f5f9;
   --muted-fg: #52525b;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
   --brand-rgb: 14, 116, 144;
-  /* One accent hue (189deg, cyan). #06b6d4 as text on #fafafa is only 2.4:1,
-     so the light theme darkens it: #0e7490 is 5.4:1 and `text-primary` passes. */
+  /* One accent hue (189deg, cyan). #06b6d4 as text on #f8fafc is only 2.3:1,
+     so the light theme darkens it: #0e7490 is 5.1:1+ and `text-primary` passes. */
   --ring: #0e7490;
-  --accent: #f4f4f5;
+  --accent: #eef2f6;
   --accent-fg: #18181b;
   --primary: #0e7490;
   --primary-fg: #ffffff;
-  --secondary: #f4f4f5;
+  --secondary: #f1f5f9;
   --secondary-fg: #18181b;
   --destructive: #dc2626;
   --destructive-fg: #ffffff;
@@ -205,11 +205,10 @@ html.theme-transition body {
 
 .hover-lift {
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform;
 }
 .hover-lift:hover {
   transform: translateY(-2.5px);
-  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.08), 0 4px 10px -3px rgba(var(--brand-rgb), 0.06);
+  box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.08), 0 4px 10px -3px rgba(var(--brand-rgb), 0.09);
 }
 .dark .hover-lift:hover {
   box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.5), 0 4px 12px -2px rgba(6, 182, 212, 0.12);
@@ -292,25 +291,35 @@ html.theme-transition body {
 
 .glass-card {
   background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06), 0 1px 3px 0 rgba(var(--brand-rgb), 0.04), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
 }
 .dark .glass-card {
   background: rgba(18, 18, 21, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.06);
 }
+@media (prefers-reduced-transparency: reduce) {
+  .glass-card {
+    background: var(--card);
+    backdrop-filter: none;
+  }
+}
 
 .faq-surface {
   background-color: var(--card);
   border: 1px solid var(--border);
+  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04);
+}
+.dark .faq-surface {
+  box-shadow: none;
 }
 
 .hero-mesh {
   background-image:
-    radial-gradient(ellipse 80% 60% at 25% 15%, rgba(14, 116, 144, 0.09), transparent 70%),
-    radial-gradient(ellipse 65% 55% at 78% 20%, rgba(14, 116, 144, 0.06), transparent 65%);
+    radial-gradient(ellipse 80% 60% at 25% 15%, rgba(var(--brand-rgb), 0.08), transparent 70%),
+    radial-gradient(ellipse 65% 55% at 78% 20%, rgba(var(--brand-rgb), 0.05), transparent 65%);
 }
 .dark .hero-mesh {
   background-image:
@@ -319,7 +328,7 @@ html.theme-transition body {
 }
 
 .subtle-grid {
-  background-image: radial-gradient(rgba(14, 116, 144, 0.08) 1.2px, transparent 1.2px);
+  background-image: radial-gradient(rgba(var(--brand-rgb), 0.09) 1.2px, transparent 1.2px);
   background-size: 30px 30px;
   mask-image: radial-gradient(ellipse 90% 100% at 50% 50%, black 65%, transparent 100%);
   -webkit-mask-image: radial-gradient(ellipse 90% 100% at 50% 50%, black 65%, transparent 100%);
@@ -335,10 +344,10 @@ html.theme-transition body {
 .smooth-page-bg {
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(6, 182, 212, 0.06), transparent 70%),
-    radial-gradient(ellipse 70% 35% at 88% 30%, rgba(99, 102, 241, 0.035), transparent 60%),
-    radial-gradient(ellipse 70% 35% at 12% 60%, rgba(6, 182, 212, 0.035), transparent 60%),
-    radial-gradient(ellipse 85% 45% at 50% 98%, rgba(6, 182, 212, 0.06), transparent 70%);
+    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(var(--brand-rgb), 0.055), transparent 70%),
+    radial-gradient(ellipse 70% 35% at 88% 30%, rgba(99, 102, 241, 0.03), transparent 60%),
+    radial-gradient(ellipse 70% 35% at 12% 60%, rgba(var(--brand-rgb), 0.035), transparent 60%),
+    radial-gradient(ellipse 85% 45% at 50% 98%, rgba(var(--brand-rgb), 0.05), transparent 70%);
   background-repeat: no-repeat;
 }
 
@@ -356,7 +365,7 @@ html.theme-transition body {
   border-radius: 1rem;
   background: var(--card);
   border: 1px solid var(--border);
-  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.09), 0 4px 12px -4px rgba(var(--brand-rgb), 0.07);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .dark .terminal-window {
@@ -367,8 +376,8 @@ html.theme-transition body {
 .double-bezel-outer {
   border-radius: 1.5rem;
   padding: 0.375rem;
-  background: rgba(0, 0, 0, 0.02);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(15, 23, 42, 0.025);
+  border: 1px solid rgba(15, 23, 42, 0.07);
 }
 .dark .double-bezel-outer {
   background: rgba(255, 255, 255, 0.03);
@@ -378,7 +387,8 @@ html.theme-transition body {
 .double-bezel-inner {
   border-radius: calc(1.5rem - 0.375rem);
   background: var(--card);
-  border: 1px solid rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
 }
 .dark .double-bezel-inner {
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -482,7 +492,6 @@ html.theme-transition body {
 }
 .animate-aurora {
   animation: aurora 40s ease-in-out infinite alternate;
-  will-change: background-position;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -490,7 +499,20 @@ html.theme-transition body {
     opacity: 1;
     transform: none;
   }
-  .animate-marquee, .animate-beam-pulse, .animate-glow-subtle, .animate-drift, .animate-drift-slow, .animate-drift-reverse, .animate-aurora {
+  .animate-marquee,
+  .animate-beam-pulse,
+  .animate-glow-subtle,
+  .animate-drift,
+  .animate-drift-slow,
+  .animate-drift-reverse,
+  .animate-aurora,
+  .animate-float,
+  .animate-float-slow,
+  .animate-float-delay,
+  .animate-spin-slow,
+  .animate-pulse-glow,
+  .animate-shimmer,
+  .animate-shimmer-sweep::after {
     animation: none !important;
   }
   *, *::before, *::after {
