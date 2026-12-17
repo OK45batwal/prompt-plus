@@ -1,10 +1,15 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Plus, X, Copy, Check, GitCompare, LayoutGrid, Loader2 } from "lucide-react";
-import { PromptDiff } from "@/components/dashboard/prompt-diff";
 import { PageHeader } from "@/components/dashboard/page-header";
+
+const PromptDiff = dynamic(
+  () => import("@/components/dashboard/prompt-diff").then((mod) => mod.PromptDiff),
+  { ssr: false }
+);
 
 interface ComparisonItem {
   id: string;
@@ -139,7 +144,7 @@ export default function ComparePage() {
                         className="p-1 rounded hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
                         {copiedId === item.id ? (
-                          <Check className="h-3.5 w-3.5 text-green-600" />
+                          <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         ) : (
                           <Copy className="h-3.5 w-3.5 text-muted-foreground" />
                         )}
@@ -150,7 +155,7 @@ export default function ComparePage() {
                         type="button"
                         onClick={() => removeItem(item.id)}
                         aria-label={`Remove prompt ${index + 1}`}
-                        className="p-1 rounded hover:bg-accent text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="p-1 rounded hover:bg-accent text-red-600 dark:text-red-400 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>

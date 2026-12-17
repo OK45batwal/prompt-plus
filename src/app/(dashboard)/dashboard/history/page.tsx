@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Clock, RotateCcw, ChevronDown, Check, Sparkles, Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
@@ -106,9 +106,14 @@ export default function HistoryPage() {
       .finally(() => setLoading(false));
   }, [reloadKey, sessionStatus, historyKey]);
 
-  const filteredHistory = history.filter((item) =>
-    item.originalText.toLowerCase().includes(search.toLowerCase()) ||
-    item.enhancedText.toLowerCase().includes(search.toLowerCase())
+  const filteredHistory = useMemo(
+    () =>
+      history.filter(
+        (item) =>
+          item.originalText.toLowerCase().includes(search.toLowerCase()) ||
+          item.enhancedText.toLowerCase().includes(search.toLowerCase())
+      ),
+    [history, search]
   );
 
   const router = useRouter();
@@ -205,7 +210,7 @@ export default function HistoryPage() {
             <button
               type="button"
               onClick={() => setShowClearConfirm(true)}
-              className="h-8 px-3 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 text-xs font-medium transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-8 px-3 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-medium transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Clear All History</span>
@@ -290,11 +295,11 @@ export default function HistoryPage() {
                       <div className="flex items-center gap-3 shrink-0">
                         <div className="text-center">
                           <p className="text-xs text-muted-foreground">Before</p>
-                          <p className="text-sm font-bold text-red-600">{item.originalScore ?? "—"}</p>
+                          <p className="text-sm font-bold text-red-600 dark:text-red-400">{item.originalScore ?? "—"}</p>
                         </div>
                         <div className="text-center">
                           <p className="text-xs text-muted-foreground">After</p>
-                          <p className="text-sm font-bold text-green-600">{item.enhancedScore ?? "—"}</p>
+                          <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{item.enhancedScore ?? "—"}</p>
                         </div>
                         <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
                       </div>
@@ -305,7 +310,7 @@ export default function HistoryPage() {
                         onClick={(e) => handleDeleteItem(item, e)}
                         disabled={isDeleting === item.id}
                         aria-label={`Delete "${item.originalText.slice(0, 40)}" from history`}
-                        className="h-8 w-8 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-red-500 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="h-8 w-8 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {isDeleting === item.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -327,8 +332,8 @@ export default function HistoryPage() {
                         <p className="text-xs font-medium text-muted-foreground mb-1">Enhanced Output</p>
                         <p className="text-sm p-2 rounded bg-muted/50 whitespace-pre-wrap">{item.enhancedText}</p>
                       </div>
-                      <div className="flex items-center justify-between pt-1">
-                        <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             onClick={() => reusePrompt(item)}
                             className="h-8 flex items-center justify-center rounded-lg bg-foreground text-background px-3 text-xs font-medium hover:bg-foreground/90 transition-colors"
@@ -345,7 +350,7 @@ export default function HistoryPage() {
                         <button
                           onClick={() => handleDeleteItem(item)}
                           disabled={isDeleting === item.id}
-                          className="h-8 px-3 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 text-xs font-medium transition-colors flex items-center gap-1"
+                          className="h-8 px-3 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-medium transition-colors flex items-center gap-1"
                         >
                           {isDeleting === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                           <span>Delete</span>
@@ -362,7 +367,12 @@ export default function HistoryPage() {
 
       {/* Clear All Confirmation Modal */}
       {showClearConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isClearingAll) setShowClearConfirm(false);
+          }}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
           <div
             role="dialog"
             aria-modal="true"
@@ -372,7 +382,7 @@ export default function HistoryPage() {
             }}
             className="bg-card border rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-xl animate-in fade-in zoom-in-95"
           >
-            <div className="flex items-center gap-3 text-red-500">
+            <div className="flex items-center gap-3 text-red-600 dark:text-red-400">
               <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20">
                 <AlertTriangle className="h-5 w-5" />
               </div>

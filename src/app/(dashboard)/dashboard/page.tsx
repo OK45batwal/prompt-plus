@@ -70,26 +70,59 @@ export default function DashboardPage() {
   const [hasDraft, setHasDraft] = useState(false);
 
   useEffect(() => {
-    Promise.all([
+    let active = true;
+    Promise.allSettled([
       fetch("/api/v1/usage").then((r) => r.json()),
       fetch("/api/v1/collections?pageSize=1").then((r) => r.json()),
-    ]).then(([usageJson, collJson]) => {
-      setUsage(usageJson.data);
-      setCollectionsCount(collJson.total || 0);
-    }).catch(() => {}).finally(() => setLoading(false));
+      fetch("/api/v1/prompts?pageSize=4").then((r) => (r.ok ? r.json() : Promise.reject(new Error("failed")))),
+    ])
+      .then(([usageRes, collRes, promptsRes]) => {
+        if (!active) return;
+        if (usageRes.status === "fulfilled") {
+          setUsage(usageRes.value.data);
+        }
+        if (collRes.status === "fulfilled") {
+          setCollectionsCount(collRes.value.total || 0);
+        }
+        if (promptsRes.status === "fulfilled") {
+          setRecent(
+            (promptsRes.value.data || []).map((p: { id: string; originalText: string; createdAt: string }) => ({
+              id: p.id,
+              originalText: p.originalText,
+              createdAt: p.createdAt,
+            }))
+          );
+        } else {
+          setRecentFailed(true);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
+    if (recentAttempt === 0) return;
+    let active = true;
     fetch("/api/v1/prompts?pageSize=4")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("failed"))))
       .then((json) => {
+        if (!active) return;
         setRecent((json.data || []).map((p: { id: string; originalText: string; createdAt: string }) => ({
           id: p.id,
           originalText: p.originalText,
           createdAt: p.createdAt,
         })));
       })
-      .catch(() => setRecentFailed(true));
+      .catch(() => {
+        if (active) setRecentFailed(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [recentAttempt]);
 
   const retryRecent = () => {

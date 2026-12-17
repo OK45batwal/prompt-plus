@@ -141,40 +141,62 @@ export default function LibraryPage() {
     }
   };
 
-  const filteredSavedPrompts = prompts.filter((p) => {
-    const q = savedSearch.trim().toLowerCase();
-    const promptTags = parseTags(p.tags);
-    const matchesSearch =
-      !q ||
-      p.title?.toLowerCase().includes(q) ||
-      p.originalText?.toLowerCase().includes(q) ||
-      p.category?.toLowerCase().includes(q) ||
-      p.model?.toLowerCase().includes(q) ||
-      promptTags.some((t) => t.toLowerCase().includes(q));
-    const matchesCategory = savedCategory === "all" || p.category === savedCategory;
-    const matchesTag = savedTag === "all" || promptTags.includes(savedTag);
-    return matchesSearch && matchesCategory && matchesTag;
-  });
+  const filteredSavedPrompts = useMemo(
+    () =>
+      prompts.filter((p) => {
+        const q = savedSearch.trim().toLowerCase();
+        const promptTags = parseTags(p.tags);
+        const matchesSearch =
+          !q ||
+          p.title?.toLowerCase().includes(q) ||
+          p.originalText?.toLowerCase().includes(q) ||
+          p.category?.toLowerCase().includes(q) ||
+          p.model?.toLowerCase().includes(q) ||
+          promptTags.some((t) => t.toLowerCase().includes(q));
+        const matchesCategory = savedCategory === "all" || p.category === savedCategory;
+        const matchesTag = savedTag === "all" || promptTags.includes(savedTag);
+        return matchesSearch && matchesCategory && matchesTag;
+      }),
+    [prompts, savedSearch, savedCategory, savedTag]
+  );
 
-  const sortedSavedPrompts = [...filteredSavedPrompts].sort((a, b) => {
-    if (savedSort === "oldest") return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-    if (savedSort === "title") return titleOf(a).localeCompare(titleOf(b));
-    if (savedSort === "category") {
-      return (a.category || "").localeCompare(b.category || "") || titleOf(a).localeCompare(titleOf(b));
+  const sortedSavedPrompts = useMemo(
+    () =>
+      [...filteredSavedPrompts].sort((a, b) => {
+        if (savedSort === "oldest") return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        if (savedSort === "title") return titleOf(a).localeCompare(titleOf(b));
+        if (savedSort === "category") {
+          return (a.category || "").localeCompare(b.category || "") || titleOf(a).localeCompare(titleOf(b));
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }),
+    [filteredSavedPrompts, savedSort]
+  );
+
+  const filteredCuratedPrompts = useMemo(
+    () =>
+      curatedPrompts.filter((p) => {
+        const matchesCategory = curatedCategory === "all" || p.category === curatedCategory;
+        const q = curatedSearch.trim().toLowerCase();
+        const matchesSearch =
+          !q ||
+          p.title.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          p.prompt.toLowerCase().includes(q);
+        return matchesCategory && matchesSearch;
+      }),
+    [curatedCategory, curatedSearch]
+  );
+
+  const tagCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of prompts) {
+      for (const t of parseTags(p.tags)) {
+        counts.set(t, (counts.get(t) ?? 0) + 1);
+      }
     }
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-  });
-
-  const filteredCuratedPrompts = curatedPrompts.filter((p) => {
-    const matchesCategory = curatedCategory === "all" || p.category === curatedCategory;
-    const q = curatedSearch.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      p.title.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      p.prompt.toLowerCase().includes(q);
-    return matchesCategory && matchesSearch;
-  });
+    return counts;
+  }, [prompts]);
 
   const handleCopyCurated = async (title: string, promptText: string) => {
     await navigator.clipboard.writeText(promptText);
@@ -220,7 +242,7 @@ export default function LibraryPage() {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
           <div className="flex items-center gap-2">
-            <Book className="h-5 w-5 text-cyan-500" />
+            <Book className="h-5 w-5 text-cyan-600 dark:text-cyan-400" />
             <h3 className="font-bold text-base tracking-tight">My Saved Prompts</h3>
             <span className="text-xs px-2 py-0.5 rounded-full bg-accent text-accent-foreground font-medium">
               {prompts.length}
@@ -306,7 +328,7 @@ export default function LibraryPage() {
               all ({prompts.length})
             </button>
             {availableTags.map((tag) => {
-              const count = prompts.filter((p) => parseTags(p.tags).includes(tag)).length;
+              const count = tagCounts.get(tag) ?? 0;
               const isSelected = savedTag === tag;
               return (
                 <button
@@ -431,7 +453,7 @@ export default function LibraryPage() {
                       onClick={() => toggleFavorite(prompt)}
                       className="p-1 rounded-md hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Star className={`h-3.5 w-3.5 ${prompt.isFavorite ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"}`} />
+                      <Star className={`h-3.5 w-3.5 ${prompt.isFavorite ? "fill-amber-400 text-amber-500 dark:text-amber-400" : "text-muted-foreground"}`} />
                     </button>
                   </div>
                 </div>
@@ -504,7 +526,7 @@ export default function LibraryPage() {
                     onClick={() => toggleFavorite(prompt)}
                     className="shrink-0 p-1 rounded-md hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Star className={`h-3.5 w-3.5 ${prompt.isFavorite ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"}`} />
+                    <Star className={`h-3.5 w-3.5 ${prompt.isFavorite ? "fill-amber-400 text-amber-500 dark:text-amber-400" : "text-muted-foreground"}`} />
                   </button>
                 </div>
               );
@@ -620,11 +642,22 @@ export default function LibraryPage() {
 
       {/* Manage Tags Modal */}
       {tagEditingPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-xs p-4 animate-fade-in">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Manage Prompt Tags"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSavingTags) setTagEditingPrompt(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !isSavingTags) setTagEditingPrompt(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-xs p-4 animate-fade-in"
+        >
           <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-xl space-y-4 animate-scale-in">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
-                <Tag className="h-4 w-4 text-cyan-500" />
+                <Tag className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
                 <h3 className="font-bold text-sm">Manage Prompt Tags</h3>
               </div>
               <button

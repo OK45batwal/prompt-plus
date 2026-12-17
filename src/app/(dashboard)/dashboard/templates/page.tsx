@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { Search, Copy, Check, FileText, Mail, Code, Share2, Book, ShoppingBag, BadgeCheck, Terminal, GitFork, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -52,7 +52,8 @@ export default function TemplatesPage() {
 
   useEffect(() => {
     let isMounted = true;
-    async function load() {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
       setLoading(true);
       setLoadError(null);
       try {
@@ -61,11 +62,14 @@ export default function TemplatesPage() {
         if (search.trim()) params.set("search", search.trim());
         if (onlyOfficial) params.set("isOfficial", "true");
 
-        const res = await fetch(`/api/v1/templates?${params.toString()}`);
+        const res = await fetch(`/api/v1/templates?${params.toString()}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error(`Request failed (${res.status})`);
         const json = await res.json();
         if (isMounted) setTemplates(Array.isArray(json.data) ? json.data : []);
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         if (isMounted) {
           setTemplates([]);
           setLoadError("Could not load templates. Check your connection and try again.");
@@ -73,9 +77,13 @@ export default function TemplatesPage() {
       } finally {
         if (isMounted) setLoading(false);
       }
-    }
-    load();
-    return () => { isMounted = false; };
+    }, search.trim() ? 250 : 0);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [filterCategory, search, onlyOfficial]);
 
   const copyTemplate = async (template: TemplateItem) => {
@@ -136,15 +144,19 @@ export default function TemplatesPage() {
   };
 
   // Filter templates locally if search or category is active
-  const filteredTemplates = templates.filter((t) => {
-    if (filterCategory !== "all" && t.category.toLowerCase() !== filterCategory.toLowerCase()) return false;
-    if (onlyOfficial && !t.isOfficial) return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q) || t.prompt.toLowerCase().includes(q);
-    }
-    return true;
-  });
+  const filteredTemplates = useMemo(
+    () =>
+      templates.filter((t) => {
+        if (filterCategory !== "all" && t.category.toLowerCase() !== filterCategory.toLowerCase()) return false;
+        if (onlyOfficial && !t.isOfficial) return false;
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          return t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q) || t.prompt.toLowerCase().includes(q);
+        }
+        return true;
+      }),
+    [templates, filterCategory, onlyOfficial, search]
+  );
 
   return (
     <div className="space-y-4">
@@ -191,7 +203,7 @@ export default function TemplatesPage() {
                 : "bg-background text-muted-foreground hover:text-foreground"
             }`}
           >
-            <BadgeCheck className="h-3.5 w-3.5 text-cyan-400" />
+            <BadgeCheck className={`h-3.5 w-3.5 ${onlyOfficial ? "text-cyan-400 dark:text-cyan-600" : "text-cyan-600 dark:text-cyan-400"}`} />
             Official only
           </button>
         </div>
@@ -260,7 +272,7 @@ export default function TemplatesPage() {
                       <div className="flex items-center gap-1.5">
                         <h3 className="font-medium text-sm truncate">{template.title}</h3>
                         {template.isOfficial && (
-                          <span className="shrink-0 text-cyan-500" title="Official template">
+                          <span className="shrink-0 text-cyan-600 dark:text-cyan-400" title="Official template">
                             <BadgeCheck className="h-4 w-4" aria-hidden="true" />
                             <span className="sr-only">Official template</span>
                           </span>
@@ -321,7 +333,7 @@ export default function TemplatesPage() {
                       aria-label={copiedId === template.id ? "Copied raw template text" : "Copy raw template text"}
                       className="h-8 px-2.5 rounded-lg border bg-background text-xs font-medium inline-flex items-center justify-center gap-1 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {copiedId === template.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedId === template.id ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                     </button>
                     <button
                       type="button"
@@ -350,7 +362,15 @@ export default function TemplatesPage() {
 
       {/* Interactive Variable Filler Modal */}
       {fillTemplate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setFillTemplate(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setFillTemplate(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+        >
           <div role="dialog" aria-modal="true" aria-labelledby="template-fill-title" className="bg-card border rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3">
               <div>

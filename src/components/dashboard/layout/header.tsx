@@ -147,7 +147,7 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
             className="group flex items-center justify-center w-full max-w-85 h-9 px-4 rounded-full border border-border/70 dark:border-neutral-800 bg-muted/40 dark:bg-neutral-900/60 hover:bg-muted/70 dark:hover:bg-neutral-900/90 hover:border-border text-xs text-muted-foreground dark:text-neutral-400 transition-all cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
             aria-label="Search workspace"
           >
-            <Search className="h-3.5 w-3.5 text-muted-foreground dark:text-neutral-400 group-hover:text-cyan-400 transition-colors mr-2 shrink-0" />
+            <Search className="h-3.5 w-3.5 text-muted-foreground dark:text-neutral-400 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors mr-2 shrink-0" />
             <span className="truncate select-none font-normal">Search workspace... ⌘K</span>
           </button>
         </div>
@@ -263,20 +263,20 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
                   className={cn(
                     "group relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all duration-150 shrink-0",
                     active
-                      ? "border border-cyan-500/50 bg-cyan-950/30 text-cyan-400 font-medium dark:bg-cyan-950/40 dark:text-cyan-400 dark:border-cyan-500/50 shadow-2xs"
+                      ? "border border-cyan-600/35 bg-cyan-500/10 text-cyan-700 font-medium dark:bg-cyan-950/40 dark:text-cyan-400 dark:border-cyan-500/50 shadow-2xs"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/40 font-normal"
                   )}
                 >
                   <Icon
                     className={cn(
                       "h-3.5 w-3.5 shrink-0 transition-colors",
-                      active ? "text-cyan-400" : "text-muted-foreground group-hover:text-foreground"
+                      active ? "text-cyan-700 dark:text-cyan-400" : "text-muted-foreground group-hover:text-foreground"
                     )}
                   />
                   <span>{item.label}</span>
                   {active && (
                     <span
-                      className="h-1.5 w-1.5 rounded-full bg-cyan-400 shrink-0 ml-1"
+                      className="h-1.5 w-1.5 rounded-full bg-cyan-600 dark:bg-cyan-400 shrink-0 ml-1"
                       aria-hidden="true"
                     />
                   )}
@@ -290,7 +290,7 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
                 className={cn(
                   "group relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all duration-150 shrink-0",
                   isActive("/dashboard/admin")
-                    ? "border border-cyan-500/50 bg-cyan-950/30 text-cyan-400 font-medium dark:bg-cyan-950/40 dark:text-cyan-400 dark:border-cyan-500/50 shadow-2xs"
+                    ? "border border-cyan-600/35 bg-cyan-500/10 text-cyan-700 font-medium dark:bg-cyan-950/40 dark:text-cyan-400 dark:border-cyan-500/50 shadow-2xs"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/40 font-normal"
                 )}
               >
@@ -298,14 +298,14 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
                   className={cn(
                     "h-3.5 w-3.5 shrink-0 transition-colors",
                     isActive("/dashboard/admin")
-                      ? "text-cyan-400"
+                      ? "text-cyan-700 dark:text-cyan-400"
                       : "text-muted-foreground group-hover:text-foreground"
                   )}
                 />
                 <span>Admin</span>
                 {isActive("/dashboard/admin") && (
                   <span
-                    className="h-1.5 w-1.5 rounded-full bg-cyan-400 shrink-0 ml-1"
+                    className="h-1.5 w-1.5 rounded-full bg-cyan-600 dark:bg-cyan-400 shrink-0 ml-1"
                     aria-hidden="true"
                   />
                 )}

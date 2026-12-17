@@ -126,7 +126,7 @@ function ChangePasswordForm() {
         className="h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
       />
       {message && (
-        <p className={`text-xs font-medium ${message.err ? "text-red-500" : "text-emerald-500"}`}>{message.text}</p>
+        <p className={`text-xs font-medium ${message.err ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{message.text}</p>
       )}
       <button
         type="submit"
@@ -177,7 +177,7 @@ function SignOutEverywhere() {
         {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Sign out everywhere"}
       </button>
       {message && (
-        <p className={`text-xs font-medium ${message.err ? "text-red-500" : "text-emerald-500"}`}>{message.text}</p>
+        <p className={`text-xs font-medium ${message.err ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{message.text}</p>
       )}
     </div>
   );
@@ -225,7 +225,7 @@ function DeleteAccountSection() {
         className="h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
       />
       {message && (
-        <p className={`text-xs ${message.err ? "text-red-500" : "text-emerald-500"}`}>{message.text}</p>
+        <p className={`text-xs ${message.err ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{message.text}</p>
       )}
       <button
         type="button"
@@ -870,7 +870,7 @@ export default function SettingsPage() {
                       disabled
                       className="h-9 w-full rounded-xl border bg-background px-3 text-sm outline-none opacity-60 cursor-not-allowed pr-24"
                     />
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 flex items-center gap-1">
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                       <CheckCircle2 className="h-2.5 w-2.5" /> Verified
                     </span>
                   </div>
@@ -1093,11 +1093,11 @@ export default function SettingsPage() {
                             {savedKeyHints[p.id] || "••••••••"}
                           </span>
                           {keyStatus[p.id]?.status === "accepted" ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 flex items-center gap-1">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                               <CheckCircle2 className="h-2.5 w-2.5" /> Provider accepted
                             </span>
                           ) : keyStatus[p.id]?.status === "rejected" ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-500">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-400">
                               Provider rejected
                             </span>
                           ) : keyStatus[p.id]?.status === "unreachable" ? (
@@ -1113,8 +1113,8 @@ export default function SettingsPage() {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex-1">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                      <div className="relative flex-1 min-w-[200px]">
                         <input
                           type={showKeys[p.id] ? "text" : "password"}
                           aria-label={`${p.name} API key`}
@@ -1141,7 +1141,7 @@ export default function SettingsPage() {
                         className="h-9 px-3 rounded-xl border bg-card text-xs font-semibold hover:bg-accent transition-colors disabled:opacity-50 flex items-center gap-1"
                         title={apiKeysInput[p.id]?.trim() ? "Test the key in the field" : "Test the saved key"}
                       >
-                        {isTestingKey[p.id] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3 w-3 text-amber-500" />}
+                        {isTestingKey[p.id] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
                         <span>Test</span>
                       </button>
 
@@ -1161,7 +1161,7 @@ export default function SettingsPage() {
                           type="button"
                           onClick={() => handleDeleteApiKey(p.id)}
                           aria-label={`Remove ${p.name} API key`}
-                          className="h-9 px-2.5 rounded-xl border hover:bg-accent text-red-500 transition-colors"
+                          className="h-9 px-2.5 rounded-xl border hover:bg-accent text-red-600 dark:text-red-400 transition-colors"
                           title="Remove key"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -1171,7 +1171,7 @@ export default function SettingsPage() {
 
                     {/* Test Result Message */}
                     {testResults[p.id] && (
-                      <p className={`text-[11px] font-medium ${testResults[p.id].ok ? "text-emerald-500" : "text-red-500"}`}>
+                      <p className={`text-[11px] font-medium ${testResults[p.id].ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
                         {testResults[p.id].msg}
                       </p>
                     )}

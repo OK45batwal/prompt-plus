@@ -99,7 +99,7 @@ export default function BatchPage() {
                 </span>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <button onClick={() => copy(r.output, idx)} className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1">
-                    {copiedIdx === idx ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
+                    {copiedIdx === idx ? <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3 w-3" />}
                     {copiedIdx === idx ? "Copied" : "Copy"}
                   </button>
                   <div className="hidden sm:flex items-center gap-2">
@@ -112,7 +112,7 @@ export default function BatchPage() {
                 </div>
               </div>
               <pre className="p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap max-h-48 overflow-y-auto">
-                {r.error ? <span className="text-red-600">{r.error}</span> : r.output}
+                {r.error ? <span className="text-red-600 dark:text-red-400">{r.error}</span> : r.output}
               </pre>
             </div>
           ))}
