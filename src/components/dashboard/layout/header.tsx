@@ -183,7 +183,7 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
           {/* User Profile Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="relative h-8 w-8 rounded-full ring-2 ring-cyan-500/80 ring-offset-2 ring-offset-background hover:ring-cyan-400 transition-all outline-none cursor-pointer flex items-center justify-center shrink-0 ml-0.5"
+              className="relative h-8 w-8 rounded-full ring-2 ring-cyan-500/80 ring-offset-2 ring-offset-background hover:ring-cyan-400 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer flex items-center justify-center shrink-0 ml-0.5"
               aria-label="User menu"
             >
               <Avatar className="h-7 w-7 rounded-full overflow-hidden">

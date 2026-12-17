@@ -260,13 +260,13 @@ export default function LandingPage() {
   const activeComparison = comparisonExamples[activeComparisonTab];
 
   return (
-    <div className="relative overflow-x-hidden bg-transparent selection:bg-primary/20 selection:text-primary min-h-[100dvh]">
+    <div className="relative overflow-x-hidden bg-transparent selection:bg-primary/20 selection:text-primary min-h-[100svh]">
       {/* 1. Hero Section with Live Playground */}
       <section id="playground" className="scroll-mt-24 relative hero-mesh pt-28 pb-14 sm:pb-22 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto w-full">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Hero Column */}
-            <div className="lg:col-span-5 text-left" data-reveal>
+            <div className="lg:col-span-5 min-w-0 text-left" data-reveal>
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.03em] leading-[1.08] text-balance">
                 Make your next prompt clearer.
               </h1>
@@ -280,7 +280,7 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Link
                   href="/dashboard/new"
-                  className={`group h-12 inline-flex items-center justify-between gap-3 rounded-full bg-primary text-primary-foreground pl-5 pr-2 text-sm font-semibold hover:bg-primary/90 transition-all duration-200 shadow-sm active:scale-[0.98] ${focusRing}`}
+                  className={`group h-12 inline-flex items-center justify-between gap-3 whitespace-nowrap rounded-full bg-primary text-primary-foreground pl-5 pr-2 text-sm font-semibold hover:bg-primary/90 transition-all duration-200 shadow-sm active:scale-[0.98] ${focusRing}`}
                 >
                   <span>Open Prompt Studio</span>
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-foreground/20 transition-transform group-hover:translate-x-0.5">
@@ -289,7 +289,7 @@ export default function LandingPage() {
                 </Link>
                 <Link
                   href="/extension"
-                  className={`group h-12 inline-flex items-center justify-between gap-3 rounded-full border border-border/80 bg-card/70 pl-5 pr-2 text-sm font-semibold hover:bg-accent transition-all active:scale-[0.98] shadow-2xs ${focusRing}`}
+                  className={`group h-12 inline-flex items-center justify-between gap-3 whitespace-nowrap rounded-full border border-border/80 bg-card/70 pl-5 pr-2 text-sm font-semibold hover:bg-accent transition-all active:scale-[0.98] shadow-2xs ${focusRing}`}
                 >
                   <span>Chrome Extension</span>
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground/5 dark:bg-foreground/10 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
@@ -299,7 +299,7 @@ export default function LandingPage() {
               </div>
 
               {/* Trust Indicators */}
-              <div className="mt-8 pt-6 border-t border-border/50 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-muted-foreground font-mono">
+              <div className="mt-8 pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-muted-foreground font-mono">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
                   <span>No API Key Required</span>
@@ -312,7 +312,7 @@ export default function LandingPage() {
             </div>
 
             {/* Right Hero Column: Interactive Playground */}
-            <div className="lg:col-span-7 w-full">
+            <div className="lg:col-span-7 w-full min-w-0">
               <PromptDemo />
             </div>
           </div>
@@ -320,7 +320,7 @@ export default function LandingPage() {
       </section>
 
       {/* 2. Model Compatibility Strip */}
-      <section className="py-10 sm:py-12 border-y border-border/60 bg-muted/20">
+      <section className="py-10 sm:py-12 bg-muted/20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <p className="text-center text-sm text-muted-foreground mb-6">
             In-chat dock for ChatGPT, Claude, Gemini &amp; DeepSeek · Plain-text copy for any model
@@ -362,7 +362,44 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="mt-10" data-reveal>
+          <div className="mt-10 space-y-6" data-reveal>
+            {/* Segmented Stage Selector with GPU-composited gliding pill */}
+            <div
+              role="tablist"
+              aria-label="Pipeline stage selector"
+              className="relative grid grid-cols-2 sm:grid-cols-4 p-1 rounded-xl bg-muted/50 border border-border/70 max-w-2xl"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none hidden sm:block absolute inset-y-1 left-1 rounded-lg bg-card border border-border/60 shadow-2xs"
+                style={{
+                  width: `calc((100% - 0.5rem) / ${pipelineStages.length})`,
+                  transform: `translateX(${activePipelineStep * 100}%)`,
+                  transition: "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              />
+              {pipelineStages.map((stage, idx) => {
+                const isActive = activePipelineStep === idx;
+                return (
+                  <button
+                    key={stage.step}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActivePipelineStep(idx)}
+                    className={`relative z-10 flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${focusRing} ${
+                      isActive
+                        ? "text-foreground bg-card sm:bg-transparent shadow-2xs sm:shadow-none"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <span className="font-mono tabular-nums text-primary">{stage.step}</span>
+                    <span>{stage.tag}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               {pipelineStages.map((stage, idx) => {
                 const Icon = stage.icon;
@@ -381,7 +418,7 @@ export default function LandingPage() {
                   >
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <span className="font-mono text-xs font-bold text-primary">{stage.step}</span>
+                        <span className="font-mono tabular-nums text-xs font-bold text-primary">{stage.step}</span>
                         <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-accent text-muted-foreground border border-border/60">
                           {stage.tag}
                         </span>
@@ -395,7 +432,7 @@ export default function LandingPage() {
                       </p>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
+                    <div className="mt-4 text-[11px] font-mono tabular-nums text-muted-foreground">
                       Step {idx + 1} of 4
                     </div>
                   </button>
@@ -408,9 +445,9 @@ export default function LandingPage() {
               const selected = pipelineStages[activePipelineStep];
               return (
                 <div className="mt-6 rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-4 border-b border-border/60">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-4">
                     <div>
-                      <p className="text-xs font-mono text-primary font-semibold">
+                      <p className="text-xs font-mono tabular-nums text-primary font-semibold">
                         Step {selected.step} · {selected.name}
                       </p>
                       <p className="mt-1 text-sm text-foreground/90 leading-relaxed">
@@ -441,7 +478,7 @@ export default function LandingPage() {
       </section>
 
       {/* 4. Side-by-Side Prompt Transformation */}
-      <section id="compare" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 border-t bg-muted/15">
+      <section id="compare" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-muted/15">
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6" data-reveal>
             <div className="max-w-2xl text-left">
@@ -454,7 +491,20 @@ export default function LandingPage() {
             </div>
 
             {/* Example Category Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-card border border-border/80 shadow-2xs" role="tablist" aria-label="Example Categories">
+            <div
+              className="relative inline-grid grid-flow-col auto-cols-fr p-1 rounded-xl bg-card border border-border/80 shadow-2xs shrink-0 max-w-full overflow-x-auto"
+              role="tablist"
+              aria-label="Example Categories"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-1 left-1 rounded-lg bg-primary shadow-xs"
+                style={{
+                  width: `calc((100% - 0.5rem) / ${comparisonExamples.length})`,
+                  transform: `translateX(${activeComparisonTab * 100}%)`,
+                  transition: "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              />
               {comparisonExamples.map((ex, idx) => (
                 <button
                   key={ex.id}
@@ -462,10 +512,10 @@ export default function LandingPage() {
                   role="tab"
                   aria-selected={activeComparisonTab === idx}
                   onClick={() => setActiveComparisonTab(idx)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${focusRing} ${
+                  className={`relative z-10 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${focusRing} ${
                     activeComparisonTab === idx
-                      ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                      : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
+                      ? "text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {ex.tabLabel}
@@ -479,10 +529,10 @@ export default function LandingPage() {
             {/* Left Card: Original Request + Preserved Intent + Compact What Changed */}
             <div
               key={`${activeComparison.id}-raw`}
-              className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 flex flex-col gap-5 animate-smooth-in"
+              className="min-w-0 rounded-2xl border border-border/80 bg-card p-5 sm:p-6 flex flex-col gap-5 animate-smooth-in"
               data-reveal
             >
-              <div className="flex items-baseline justify-between gap-3 pb-3 border-b border-border/50">
+              <div className="flex items-baseline justify-between gap-3">
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
                   Original Request
@@ -508,7 +558,7 @@ export default function LandingPage() {
                 </ul>
               </div>
 
-              <div className="space-y-2 pt-3 border-t border-border/50">
+              <div className="space-y-2 pt-1">
                 <h4 className="text-xs font-semibold text-foreground">
                   What changed
                 </h4>
@@ -522,7 +572,7 @@ export default function LandingPage() {
                 </ul>
               </div>
 
-              <div className="pt-3 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
+              <div className="pt-1 text-[11px] font-mono text-muted-foreground">
                 Raw input · Unstructured
               </div>
             </div>
@@ -530,11 +580,11 @@ export default function LandingPage() {
             {/* Right Card: Enhanced Structured Prompt */}
             <div
               key={`${activeComparison.id}-enhanced`}
-              className="rounded-2xl border border-primary/30 bg-card p-5 sm:p-6 flex flex-col gap-5 animate-smooth-in"
+              className="min-w-0 rounded-2xl border border-primary/30 bg-card p-5 sm:p-6 flex flex-col gap-5 animate-smooth-in"
               data-reveal
               style={{ transitionDelay: "70ms" }}
             >
-              <div className="flex items-baseline justify-between gap-3 pb-3 border-b border-primary/20">
+              <div className="flex items-baseline justify-between gap-3">
                 <h3 className="text-sm font-bold flex items-center gap-1.5 text-primary">
                   <Sparkles className="h-4 w-4 text-primary" />
                   Structured Prompt
@@ -546,11 +596,11 @@ export default function LandingPage() {
                 {activeComparison.enhanced}
               </pre>
 
-              <div className="pt-3 border-t border-primary/20 flex items-center justify-between text-[11px] font-mono text-primary">
+              <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-primary">
                 <span>Editable plain text</span>
                 <Link
                   href={`/dashboard/new?prompt=${encodeURIComponent(activeComparison.enhanced)}`}
-                  className="font-semibold underline hover:opacity-80"
+                  className={`whitespace-nowrap font-semibold underline hover:opacity-80 rounded ${focusRing}`}
                 >
                   Test in Studio →
                 </Link>
@@ -561,7 +611,7 @@ export default function LandingPage() {
       </section>
 
       {/* 5. In-Chat Extension Experience */}
-      <section id="extension" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 border-t bg-background">
+      <section id="extension" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-background">
         <div className="max-w-6xl mx-auto">
           <div className="max-w-2xl text-left" data-reveal>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.03em] text-balance">
@@ -614,7 +664,7 @@ export default function LandingPage() {
               href={EXTENSION_STORE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className={`group h-11 inline-flex items-center justify-between gap-3 rounded-full bg-primary text-primary-foreground pl-5 pr-2 text-sm font-semibold hover:bg-primary/90 transition-all active:scale-[0.98] shadow-xs ${focusRing}`}
+              className={`group h-11 inline-flex items-center justify-between gap-3 whitespace-nowrap rounded-full bg-primary text-primary-foreground pl-5 pr-2 text-sm font-semibold hover:bg-primary/90 transition-all active:scale-[0.98] shadow-xs ${focusRing}`}
             >
               <span className="flex items-center gap-2">
                 <Puzzle className="h-4 w-4" />
@@ -626,7 +676,7 @@ export default function LandingPage() {
             </a>
             <Link
               href="/extension"
-              className={`h-11 inline-flex items-center justify-center rounded-full border border-border/80 bg-background px-5 text-sm font-semibold hover:bg-accent transition-colors active:scale-[0.98] ${focusRing}`}
+              className={`h-11 inline-flex items-center justify-center whitespace-nowrap rounded-full border border-border/80 bg-background px-5 text-sm font-semibold hover:bg-accent transition-colors active:scale-[0.98] ${focusRing}`}
             >
               Extension Setup Guide
             </Link>
@@ -635,7 +685,7 @@ export default function LandingPage() {
       </section>
 
       {/* 6. Frequently Asked Questions */}
-      <section id="faq" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 border-t bg-muted/15">
+      <section id="faq" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-muted/15">
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-10" data-reveal>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.03em]">
@@ -696,7 +746,7 @@ export default function LandingPage() {
       </section>
 
       {/* 7. Bottom Call to Action */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 border-t">
+      <section className="py-16 sm:py-24 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto text-center" data-reveal>
           <div className="terminal-window p-8 sm:p-14 relative overflow-hidden">
             <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
@@ -711,7 +761,7 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
                 <Link
                   href="/dashboard/new"
-                  className={`group h-12 inline-flex items-center justify-between gap-3 rounded-full bg-primary text-primary-foreground pl-5 pr-2 text-sm font-semibold hover:bg-primary/90 transition-all duration-200 active:scale-[0.98] shadow-sm ${focusRing}`}
+                  className={`group h-12 inline-flex items-center justify-between gap-3 whitespace-nowrap rounded-full bg-primary text-primary-foreground pl-5 pr-2 text-sm font-semibold hover:bg-primary/90 transition-all duration-200 active:scale-[0.98] shadow-sm ${focusRing}`}
                 >
                   <span>Open Prompt Studio</span>
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-foreground/20 transition-transform group-hover:translate-x-0.5">
@@ -720,7 +770,7 @@ export default function LandingPage() {
                 </Link>
                 <Link
                   href="/extension"
-                  className={`group h-12 inline-flex items-center justify-center gap-2 rounded-full border border-border/80 bg-card/70 px-5 text-sm font-semibold hover:bg-accent transition-all active:scale-[0.98] shadow-2xs ${focusRing}`}
+                  className={`group h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-border/80 bg-card/70 px-5 text-sm font-semibold hover:bg-accent transition-all active:scale-[0.98] shadow-2xs ${focusRing}`}
                 >
                   <span>Chrome Extension</span>
                   <ArrowUpRight className="h-4 w-4 opacity-70" />

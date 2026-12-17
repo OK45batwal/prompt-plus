@@ -136,7 +136,7 @@ export function CommandPalette() {
               setActiveIndex(0);
             }}
             placeholder="Type a command, search prompts, or jump to route… (⌘K)"
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="w-full bg-transparent text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md placeholder:text-muted-foreground"
           />
           {query && (
             <button

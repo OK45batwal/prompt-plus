@@ -748,7 +748,7 @@ function PromptBuilderPage() {
       />
 
       {errorNotice && (
-        <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between">
+        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-2">
           <span role="alert">
             ⚠️ {errorNotice}
             {errorAction && !errorAction.href.startsWith("#") && (
@@ -756,7 +756,7 @@ function PromptBuilderPage() {
             )}
             {errorAction?.href.startsWith("#") && <span className="ml-2 font-medium">{errorAction.label}</span>}
           </span>
-          <button onClick={() => { setErrorNotice(null); setErrorAction(null); }} className="text-xs underline ml-2">Dismiss</button>
+          <button onClick={() => { setErrorNotice(null); setErrorAction(null); }} className="whitespace-nowrap text-xs underline ml-2">Dismiss</button>
         </div>
       )}
 
@@ -982,7 +982,7 @@ function PromptBuilderPage() {
                   id="studio-tone"
                   value={selectedTone}
                   onChange={(e) => setSelectedTone(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-xs font-medium outline-none focus:border-ring"
+                  className="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-xs font-medium outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">Any</option>
                   {tones.map((t) => (
@@ -998,7 +998,7 @@ function PromptBuilderPage() {
                   id="studio-length"
                   value={selectedLength}
                   onChange={(e) => setSelectedLength(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-xs font-medium outline-none focus:border-ring"
+                  className="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-xs font-medium outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">Any</option>
                   {lengths.map((l) => (
@@ -1014,7 +1014,7 @@ function PromptBuilderPage() {
                   id="studio-category"
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-xs font-medium outline-none focus:border-ring"
+                  className="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-xs font-medium outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">Auto</option>
                   {categories.map((c) => (
@@ -1031,17 +1031,26 @@ function PromptBuilderPage() {
                   {enhanceLevels.find((l) => l.id === enhanceLevel)?.hint}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="relative grid grid-cols-3 p-1 rounded-full border border-border bg-muted/40">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-primary shadow-xs"
+                  style={{
+                    width: `calc((100% - 0.5rem) / ${enhanceLevels.length})`,
+                    transform: `translateX(${Math.max(0, enhanceLevels.findIndex((l) => l.id === enhanceLevel)) * 100}%)`,
+                    transition: "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  }}
+                />
                 {enhanceLevels.map((l) => (
                   <button
                     key={l.id}
                     type="button"
                     aria-pressed={enhanceLevel === l.id}
                     onClick={() => setEnhanceLevel(l.id)}
-                    className={`h-8 rounded-full border text-xs font-medium transition-all active:scale-95 ${
+                    className={`relative z-10 h-7 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       enhanceLevel === l.id
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                        ? "text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {l.label}
@@ -1054,7 +1063,7 @@ function PromptBuilderPage() {
           <button
             onClick={handleEnhance}
             disabled={!prompt.trim() || isEnhancing}
-            className={`flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50 ${
+            className={`flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               isEnhancing ? "animate-shimmer-sweep cursor-wait opacity-90" : "hover:shadow-md"
             }`}
           >
@@ -1066,7 +1075,7 @@ function PromptBuilderPage() {
             <button
               type="button"
               onClick={jumpToResult}
-              className="h-10 w-full rounded-xl border border-border text-sm font-medium hover:bg-accent lg:hidden"
+              className="h-10 w-full whitespace-nowrap rounded-xl border border-border text-sm font-medium hover:bg-accent lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               View result
             </button>
@@ -1074,7 +1083,7 @@ function PromptBuilderPage() {
         </div>
 
         {/* Result region */}
-        <section ref={resultRef} tabIndex={-1} aria-label="Result" className="space-y-4 outline-none">
+        <section ref={resultRef} tabIndex={-1} aria-label="Result" className="space-y-4 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">
           {!result && !isEnhancing && (
             <div className="rounded-xl border border-dashed border-border p-6 text-center sm:p-8">
               <h3 className="text-sm font-medium">Your enhanced prompt will appear here</h3>
@@ -1112,8 +1121,17 @@ function PromptBuilderPage() {
                 role="tablist"
                 aria-label="Result view"
                 onKeyDown={handleTabKeyDown}
-                className="inline-flex rounded-lg border border-border p-0.5"
+                className="relative inline-grid grid-flow-col auto-cols-fr rounded-lg border border-border bg-muted/40 p-0.5"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0.5 left-0.5 rounded-md bg-primary shadow-2xs"
+                  style={{
+                    width: `calc((100% - 0.25rem) / ${resultTabs.length})`,
+                    transform: `translateX(${Math.max(0, resultTabs.findIndex((t) => t.id === resultView)) * 100}%)`,
+                    transition: "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  }}
+                />
                 {resultTabs.map((tab) => (
                   <button
                     key={tab.id}
@@ -1124,9 +1142,9 @@ function PromptBuilderPage() {
                     aria-controls={`result-panel-${tab.id}`}
                     tabIndex={resultView === tab.id ? 0 : -1}
                     onClick={() => setResultView(tab.id)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    className={`relative z-10 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       resultView === tab.id
-                        ? "bg-primary text-primary-foreground"
+                        ? "text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -1147,7 +1165,7 @@ function PromptBuilderPage() {
                     id="studio-output"
                     value={result.enhanced.text}
                     onChange={(e) => handleOutputChange(e.target.value)}
-                    className="h-80 w-full resize-y rounded-xl border border-border bg-background/90 p-4 font-mono text-xs leading-relaxed text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    className="h-80 w-full resize-y rounded-xl border border-border bg-background/90 p-4 font-mono text-xs leading-relaxed text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
               )}
@@ -1241,8 +1259,8 @@ function PromptBuilderPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] font-mono">
-                          <Shield className={`h-3.5 w-3.5 ${result.v2.security.isSafe ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`} />
-                          <span className={result.v2.security.isSafe ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-amber-600 dark:text-amber-400"}>
+                          <Shield className={`h-3.5 w-3.5 ${result.v2.security.isSafe ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`} />
+                          <span className={result.v2.security.isSafe ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-red-600 dark:text-red-400"}>
                             {result.v2.security.isSafe ? "Security scan passed" : "Security alert"}
                           </span>
                         </div>

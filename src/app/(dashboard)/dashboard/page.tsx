@@ -158,7 +158,7 @@ export default function DashboardPage() {
             <>
               <Link
                 href="/dashboard/new"
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-xs sm:text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 text-xs sm:text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>Enhance a prompt</span>
@@ -166,7 +166,7 @@ export default function DashboardPage() {
               {hasDraft && (
                 <Link
                   href="/dashboard/new"
-                  className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-5 text-xs sm:text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-border px-5 text-xs sm:text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Resume draft</span>
@@ -190,7 +190,7 @@ export default function DashboardPage() {
         </div>
 
         {recentFailed ? (
-          <div role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between gap-3">
+          <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-3">
             <span>Could not load your recent prompts.</span>
             <button
               type="button"

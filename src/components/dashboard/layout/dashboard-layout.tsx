@@ -17,7 +17,7 @@ export function DashboardLayout({ children, isAdmin }: { children: React.ReactNo
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex flex-col min-h-dvh bg-background relative overflow-x-hidden">
+    <div className="flex flex-col min-h-[100svh] bg-background relative overflow-x-hidden">
       {/* Subtle Ambient Live Background */}
       <LiveBackgroundLazy className="opacity-35 dark:opacity-45" />
 
@@ -35,7 +35,7 @@ export function DashboardLayout({ children, isAdmin }: { children: React.ReactNo
       <Header onMenuClick={() => setMobileOpen(true)} isAdmin={isAdmin} />
 
       {/* Full-width Main Content Canvas */}
-      <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8 w-full max-w-7xl mx-auto">
+      <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8 w-full max-w-7xl mx-auto">
         {children}
       </main>
 

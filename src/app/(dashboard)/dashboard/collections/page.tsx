@@ -156,7 +156,7 @@ export default function CollectionsPage() {
           ))}
         </div>
       ) : loadError ? (
-        <div role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between gap-3">
+        <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-3">
           <span>Could not load your collections.</span>
           <button
             type="button"
@@ -297,7 +297,7 @@ export default function CollectionsPage() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Collection name"
-                  className="h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
+                  className="h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
               <div>
@@ -308,7 +308,7 @@ export default function CollectionsPage() {
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
                   placeholder="Optional description"
-                  className="h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
+                  className="h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
             </div>

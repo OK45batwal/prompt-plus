@@ -839,7 +839,7 @@ export default function SettingsPage() {
                           value={avatar}
                           onChange={(e) => handleSelectAvatar(e.target.value)}
                           placeholder="Or paste external image URL (https://...)"
-                          className="h-8 w-full rounded-lg border bg-background px-3 text-xs outline-none focus:border-ring font-mono"
+                          className="h-8 w-full rounded-lg border bg-background px-3 text-xs outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring font-mono"
                         />
                       </div>
                     </div>
@@ -856,7 +856,7 @@ export default function SettingsPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
-                    className="h-9 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-ring"
+                    className="h-9 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
 
@@ -868,7 +868,7 @@ export default function SettingsPage() {
                       type="email"
                       value={email}
                       disabled
-                      className="h-9 w-full rounded-xl border bg-background px-3 text-sm outline-none opacity-60 cursor-not-allowed pr-24"
+                      className="h-9 w-full rounded-xl border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring opacity-60 cursor-not-allowed pr-24"
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                       <CheckCircle2 className="h-2.5 w-2.5" /> Verified
@@ -882,7 +882,7 @@ export default function SettingsPage() {
                     id="settings-developer-role"
                     value={developerRole}
                     onChange={(e) => setDeveloperRole(e.target.value)}
-                    className="h-9 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-ring font-medium"
+                    className="h-9 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring font-medium"
                   >
                     {developerRoles.map((r) => (
                       <option key={r} value={r}>{r}</option>
@@ -1013,7 +1013,7 @@ export default function SettingsPage() {
                       id="settings-default-strategy"
                       value={defaultStrategy}
                       onChange={(e) => setDefaultStrategy(e.target.value as "structured" | "concise" | "model_tuned" | "detailed")}
-                      className="h-9 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-ring font-medium"
+                      className="h-9 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring font-medium"
                     >
                       <option value="structured">Structured (Recommended)</option>
                       <option value="concise">Concise (High Token Efficiency)</option>
@@ -1028,7 +1028,7 @@ export default function SettingsPage() {
                       id="settings-default-format"
                       value={defaultFormat}
                       onChange={(e) => setDefaultFormat(e.target.value as "markdown" | "xml" | "json")}
-                      className="h-9 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-ring font-medium"
+                      className="h-9 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring font-medium"
                     >
                       <option value="markdown">Markdown Headings & Fences</option>
                       <option value="xml">Anthropic Semantic XML Tags</option>
@@ -1121,7 +1121,7 @@ export default function SettingsPage() {
                           value={apiKeysInput[p.id] || ""}
                           onChange={(e) => setApiKeysInput({ ...apiKeysInput, [p.id]: e.target.value })}
                           placeholder={savedKeys[p.id] ? `Enter new key to replace (${savedKeyHints[p.id] || "Encrypted & Active"})` : p.placeholder}
-                          className="h-9 w-full rounded-xl border bg-background px-3 pr-9 text-xs outline-none focus:border-ring font-mono"
+                          className="h-9 w-full rounded-xl border bg-background px-3 pr-9 text-xs outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring font-mono"
                         />
                         <button
                           type="button"
@@ -1212,7 +1212,7 @@ export default function SettingsPage() {
                       id="settings-default-model"
                       value={defaultModel}
                       onChange={(e) => setDefaultModel(e.target.value)}
-                      className="h-9 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-ring font-medium"
+                      className="h-9 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring font-medium"
                     >
                       {MODELS.map((m) => (
                         <option key={m.id} value={m.id}>{getModelDisplayLabel(m)}</option>
@@ -1226,7 +1226,7 @@ export default function SettingsPage() {
                       id="settings-default-tone"
                       value={defaultTone}
                       onChange={(e) => setDefaultTone(e.target.value)}
-                      className="h-9 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-ring font-medium"
+                      className="h-9 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring font-medium"
                     >
                       <option value="">Auto (Default)</option>
                       {["Professional", "Casual", "Friendly", "Formal", "Technical", "Creative"].map((t) => (

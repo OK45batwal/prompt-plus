@@ -31,7 +31,7 @@ export default function ExtensionPage() {
               href={EXTENSION_STORE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-12 inline-flex items-center justify-center rounded-xl bg-primary text-primary-foreground px-6 text-sm font-semibold hover:bg-primary/90 transition-all gap-2.5 group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="h-12 inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-primary text-primary-foreground px-6 text-sm font-semibold hover:bg-primary/90 transition-all gap-2.5 group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <Puzzle className="h-4 w-4" />
               Add to Chrome
@@ -39,7 +39,7 @@ export default function ExtensionPage() {
             </a>
             <Link
               href="/docs"
-              className="h-12 inline-flex items-center justify-center rounded-xl border bg-card px-5 text-sm font-semibold hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="h-12 inline-flex items-center justify-center whitespace-nowrap rounded-xl border bg-card px-5 text-sm font-semibold hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               Read the setup steps
             </Link>
@@ -100,14 +100,14 @@ export default function ExtensionPage() {
               href={EXTENSION_STORE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-11 inline-flex items-center justify-center rounded-xl bg-primary text-primary-foreground px-6 text-sm font-semibold hover:bg-primary/90 transition-all gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="h-11 inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-primary text-primary-foreground px-6 text-sm font-semibold hover:bg-primary/90 transition-all gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               Install from Chrome Web Store
               <ExternalLink className="h-4 w-4" />
             </a>
             <Link
               href="/dashboard/new"
-              className="h-11 inline-flex items-center justify-center rounded-xl border bg-card px-5 text-sm font-semibold hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="h-11 inline-flex items-center justify-center whitespace-nowrap rounded-xl border bg-card px-5 text-sm font-semibold hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               Open the web editor
             </Link>

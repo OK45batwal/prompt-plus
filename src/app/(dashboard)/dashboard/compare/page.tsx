@@ -83,13 +83,22 @@ export default function ComparePage() {
         title="Compare Prompts"
         description="Compare how prompts are worded, not how models answer. Grading runs on a connected model provider; without one, prompts stay unmeasured and only the text comparison is available. Verify real outputs in the Studio."
         actions={
-          <div role="group" aria-label="Comparison view" className="flex shrink-0 items-center whitespace-nowrap p-1 rounded-lg border bg-muted/50 text-xs font-medium">
+          <div role="group" aria-label="Comparison view" className="relative inline-grid grid-cols-2 shrink-0 items-center whitespace-nowrap p-1 rounded-lg border bg-muted/50 text-xs font-medium">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-1 left-1 rounded-md bg-background shadow-sm"
+              style={{
+                width: "calc((100% - 0.5rem) / 2)",
+                transform: `translateX(${mode === "side-by-side" ? 0 : 100}%)`,
+                transition: "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+            />
             <button
               type="button"
               aria-pressed={mode === "side-by-side"}
               onClick={() => setMode("side-by-side")}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-                mode === "side-by-side" ? "bg-background text-foreground shadow-sm font-semibold" : "text-muted-foreground hover:text-foreground"
+              className={`relative z-10 flex items-center justify-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-md transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                mode === "side-by-side" ? "text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -99,8 +108,8 @@ export default function ComparePage() {
               type="button"
               aria-pressed={mode === "diff"}
               onClick={() => setMode("diff")}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-                mode === "diff" ? "bg-background text-foreground shadow-sm font-semibold" : "text-muted-foreground hover:text-foreground"
+              className={`relative z-10 flex items-center justify-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-md transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                mode === "diff" ? "text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <GitCompare className="h-3.5 w-3.5" />
