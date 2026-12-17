@@ -179,16 +179,16 @@ export default function PromptCostCalculatorPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Control Deck (5 Cols) */}
             <div className="lg:col-span-5 p-6 rounded-3xl border border-border bg-card shadow-sm space-y-6">
-              <div className="flex items-center justify-between pb-3 border-b border-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/50">
                 <div className="flex items-center gap-2">
-                  <Flame className="h-4 w-4 text-primary" />
+                  <Flame className="h-4 w-4 shrink-0 text-primary" />
                   <h2 className="font-bold text-sm tracking-tight">Workload Parameters</h2>
                 </div>
-                <div className="inline-flex rounded-lg border border-border/60 p-0.5 bg-muted/30 text-[11px]">
+                <div className="inline-flex shrink-0 rounded-lg border border-border/60 p-0.5 bg-muted/30 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setDaysPerMonth(30)}
-                    className={`px-2.5 py-1 rounded-md font-medium transition-all ${
+                    className={`whitespace-nowrap px-2.5 py-1 rounded-md font-medium transition-all ${
                       daysPerMonth === 30 ? "bg-background text-foreground shadow-2xs font-semibold" : "text-muted-foreground"
                     }`}
                   >
@@ -197,7 +197,7 @@ export default function PromptCostCalculatorPage() {
                   <button
                     type="button"
                     onClick={() => setDaysPerMonth(22)}
-                    className={`px-2.5 py-1 rounded-md font-medium transition-all ${
+                    className={`whitespace-nowrap px-2.5 py-1 rounded-md font-medium transition-all ${
                       daysPerMonth === 22 ? "bg-background text-foreground shadow-2xs font-semibold" : "text-muted-foreground"
                     }`}
                   >

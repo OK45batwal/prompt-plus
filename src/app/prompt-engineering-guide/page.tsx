@@ -296,14 +296,14 @@ export default function PromptEngineeringGuidePage() {
                   {/* Engineered Prompt Card */}
                   <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/5 dark:bg-cyan-500/5 p-5 flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center justify-between mb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                         <span className="text-xs font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
-                          <Check className="h-3.5 w-3.5" /> Engineered Prompt
+                          <Check className="h-3.5 w-3.5 shrink-0" /> Engineered Prompt
                         </span>
                         <button
                           type="button"
                           onClick={() => copyToClipboard(sec.engineeredPrompt, sec.id)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 cursor-pointer transition-all active:scale-95"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 cursor-pointer transition-all active:scale-95"
                           title="Copy prompt"
                         >
                           {copiedId === sec.id ? (
