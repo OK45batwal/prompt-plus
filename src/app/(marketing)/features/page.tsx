@@ -25,7 +25,7 @@ export default function FeaturesPage() {
 
       <div className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {items.map((item) => (
-          <div key={item.title} className="p-6 rounded-xl border bg-card/50">
+          <div key={item.title} className="p-6 rounded-xl border border-border bg-card">
             <item.icon className="h-6 w-6 text-primary mb-3" />
             <h2 className="font-bold text-sm mb-1">{item.title}</h2>
             <p className="text-xs text-muted-foreground leading-relaxed">{item.description}</p>

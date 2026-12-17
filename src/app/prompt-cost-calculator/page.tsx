@@ -12,7 +12,6 @@ import {
   Flame,
 } from "lucide-react";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
-import { LiveBackground } from "@/components/ui/live-background";
 import { Logo } from "@/components/ui/logo";
 
 interface ModelPricing {
@@ -119,17 +118,14 @@ export default function PromptCostCalculatorPage() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-x-hidden bg-background text-foreground">
-      {/* Live Aceternity Aurora & Neural Waves */}
-      <LiveBackground className="opacity-90 dark:opacity-85" />
-
-      <div className="relative z-10 flex flex-col min-h-screen">
+    <div className="min-h-[100dvh] relative overflow-x-hidden bg-background text-foreground">
+      <div className="relative z-10 flex flex-col min-h-[100dvh]">
         <MarketingNav />
 
         <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 pt-28 pb-20 w-full space-y-12">
           {/* Header Hero Section */}
           <div className="text-center max-w-3xl mx-auto space-y-4 pt-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 text-xs font-mono font-medium tracking-wide">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 text-xs font-mono font-medium tracking-wide">
               <Calculator className="h-3.5 w-3.5" />
               <span>TOKENOMICS & INFERENCE FORECASTER</span>
             </div>
@@ -169,7 +165,7 @@ export default function PromptCostCalculatorPage() {
                   <p className="text-[11px] text-muted-foreground line-clamp-1 mb-2">
                     {preset.desc}
                   </p>
-                  <div className="flex items-center gap-2 text-[10px] font-mono text-cyan-600 dark:text-cyan-400">
+                  <div className="flex items-center gap-2 text-[10px] font-mono text-cyan-700 dark:text-cyan-400">
                     <span>{preset.prompts}/day</span>
                     <span>•</span>
                     <span>{preset.input + preset.output} tok/req</span>
@@ -182,10 +178,10 @@ export default function PromptCostCalculatorPage() {
           {/* Interactive Calculator Deck & KPI Dashboard */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Control Deck (5 Cols) */}
-            <div className="lg:col-span-5 p-6 rounded-3xl border border-border/80 dark:border-white/10 bg-card/85 backdrop-blur-2xl shadow-sm space-y-6">
+            <div className="lg:col-span-5 p-6 rounded-3xl border border-border bg-card shadow-sm space-y-6">
               <div className="flex items-center justify-between pb-3 border-b border-border/50">
                 <div className="flex items-center gap-2">
-                  <Flame className="h-4 w-4 text-cyan-500" />
+                  <Flame className="h-4 w-4 text-primary" />
                   <h2 className="font-bold text-sm tracking-tight">Workload Parameters</h2>
                 </div>
                 <div className="inline-flex rounded-lg border border-border/60 p-0.5 bg-muted/30 text-[11px]">
@@ -276,7 +272,7 @@ export default function PromptCostCalculatorPage() {
                       }}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-mono border transition-all ${
                         avgInputTokens === val
-                          ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 font-semibold"
+                          ? "border-cyan-500 bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 font-semibold"
                           : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/40"
                       }`}
                     >
@@ -321,7 +317,7 @@ export default function PromptCostCalculatorPage() {
                       }}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-mono border transition-all ${
                         avgOutputTokens === val
-                          ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 font-semibold"
+                          ? "border-cyan-500 bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 font-semibold"
                           : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/40"
                       }`}
                     >
@@ -353,7 +349,7 @@ export default function PromptCostCalculatorPage() {
                 {/* Card 1: Cheapest Option */}
                 <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">
                       Most Economical
                     </span>
                     <Zap className="h-3.5 w-3.5 text-emerald-500" />
@@ -361,7 +357,7 @@ export default function PromptCostCalculatorPage() {
                   <p className="text-base font-bold text-foreground truncate">
                     {cheapestModel.name}
                   </p>
-                  <p className="text-xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
+                  <p className="text-xl font-mono font-extrabold text-emerald-700 dark:text-emerald-400">
                     ${cheapestModel.monthlyTotal.toFixed(2)}
                     <span className="text-[11px] font-normal text-muted-foreground">/mo</span>
                   </p>
@@ -390,7 +386,7 @@ export default function PromptCostCalculatorPage() {
                     <span className="text-[11px] font-semibold text-primary uppercase tracking-wide">
                       Prompt+ Savings
                     </span>
-                    <TrendingDown className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <TrendingDown className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
                   </div>
                   <p className="text-base font-bold text-foreground">
                     ~28% Reduction
@@ -424,7 +420,7 @@ export default function PromptCostCalculatorPage() {
               </div>
 
               {/* Comprehensive Breakdown Table */}
-              <div className="rounded-2xl border border-border/80 dark:border-white/10 bg-card/85 backdrop-blur-xl overflow-hidden shadow-xs">
+              <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-muted/40 text-[11px] uppercase font-semibold text-muted-foreground border-b border-border/60">
@@ -450,7 +446,7 @@ export default function PromptCostCalculatorPage() {
                               <div className="flex items-center gap-2">
                                 <span className="font-semibold text-xs">{m.name}</span>
                                 {m.badge && (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 font-sans font-medium">
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 font-sans font-medium">
                                     {m.badge}
                                   </span>
                                 )}
@@ -488,9 +484,9 @@ export default function PromptCostCalculatorPage() {
           </div>
 
           {/* Prompt Engineering Cost Optimization Banner */}
-          <div className="p-6 sm:p-8 rounded-3xl border border-cyan-500/30 bg-linear-to-r from-cyan-500/10 via-card/90 to-indigo-500/10 backdrop-blur-xl flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="p-6 sm:p-8 rounded-3xl border border-primary/30 bg-card flex flex-col md:flex-row items-center justify-between gap-6 shadow-xs">
             <div className="space-y-2 max-w-xl text-center md:text-left">
-              <div className="flex items-center gap-2 justify-center md:justify-start text-xs font-semibold text-cyan-600 dark:text-cyan-400">
+              <div className="flex items-center gap-2 justify-center md:justify-start text-xs font-semibold text-cyan-700 dark:text-cyan-400">
                 <Sparkles className="h-4 w-4" />
                 <span>HOW PROMPT+ LOWERS TOKEN INVOICES</span>
               </div>
@@ -512,7 +508,7 @@ export default function PromptCostCalculatorPage() {
         </main>
 
         {/* Global Footer */}
-        <footer className="py-12 px-4 sm:px-6 border-t border-border/50 bg-background/80 backdrop-blur-xl mt-auto">
+        <footer className="py-12 px-4 sm:px-6 border-t border-border/50 bg-background mt-auto">
           <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
               <Link href="/" className="hover:opacity-90 transition-opacity">

@@ -260,7 +260,7 @@ export default function LandingPage() {
   const activeComparison = comparisonExamples[activeComparisonTab];
 
   return (
-    <div className="relative overflow-hidden bg-transparent selection:bg-primary/20 selection:text-primary min-h-screen">
+    <div className="relative overflow-x-hidden bg-transparent selection:bg-primary/20 selection:text-primary min-h-[100dvh]">
       {/* 1. Hero Section with Live Playground */}
       <section id="playground" className="scroll-mt-24 relative hero-mesh pt-28 pb-14 sm:pb-22 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto w-full">
@@ -515,7 +515,7 @@ export default function LandingPage() {
                 <ul className="space-y-2">
                   {activeComparison.added.map((item) => (
                     <li key={item} className="flex items-start gap-2 text-xs text-foreground/85">
-                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" strokeWidth={2.5} />
+                      <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" strokeWidth={2.5} />
                       <span className="leading-relaxed">{item}</span>
                     </li>
                   ))}

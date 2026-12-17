@@ -63,13 +63,13 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="h-14 flex items-center px-4 border-b">
+    <div className="min-h-[100dvh] flex flex-col">
+      <header className="h-16 flex items-center px-4 sm:px-6 border-b border-border bg-background/95 sticky top-0 z-50">
         <Link href="/"><Logo size={20} /></Link>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-sm">
           {step === "done" ? (
             <div className="text-center space-y-4">
               <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto">
@@ -103,6 +103,7 @@ export default function ForgotPasswordPage() {
                   <Input type={showPassword ? "text" : "password"} placeholder="New password" value={password}
                     onChange={(e) => setPassword(e.target.value)} required minLength={8} className="pl-9 pr-9" />
                   <button type="button" onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -137,7 +138,7 @@ export default function ForgotPasswordPage() {
                 </div>
                 <button type="submit" disabled={isLoading}
                   className="h-9 w-full inline-flex items-center justify-center rounded-lg bg-foreground text-background px-4 text-sm font-medium hover:bg-foreground/90 transition-colors disabled:opacity-50">
-                  {isLoading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Sending...</> : <><ArrowRight className="h-4 w-4 ml-2" /> Send code</>}
+                  {isLoading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Sending...</> : <>Send code <ArrowRight className="h-4 w-4 ml-2" /></>}
                 </button>
               </form>
 

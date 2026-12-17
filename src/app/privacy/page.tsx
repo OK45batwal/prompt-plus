@@ -11,7 +11,6 @@ import {
   EyeOff,
 } from "lucide-react";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
-import { LiveBackground } from "@/components/ui/live-background";
 import { Logo } from "@/components/ui/logo";
 
 const sections = [
@@ -119,17 +118,14 @@ const sections = [
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen relative overflow-x-hidden bg-background text-foreground">
-      {/* Dynamic Live Background */}
-      <LiveBackground className="opacity-90 dark:opacity-85" />
-
-      <div className="relative z-10 flex flex-col min-h-screen">
+    <div className="min-h-[100dvh] relative overflow-x-hidden bg-background text-foreground">
+      <div className="relative z-10 flex flex-col min-h-[100dvh]">
         <MarketingNav />
 
         <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 pt-28 pb-20 w-full space-y-12">
           {/* Header Hero Section */}
           <div className="text-center max-w-3xl mx-auto space-y-3 pt-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 text-xs font-mono font-medium tracking-wide">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 text-xs font-mono font-medium tracking-wide">
               <Shield className="h-3.5 w-3.5" />
               <span>PRIVACY-FIRST ENGINEERING SPECIFICATION</span>
             </div>
@@ -144,8 +140,8 @@ export default function PrivacyPage() {
 
           {/* Key Privacy Pillars */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="p-4 rounded-2xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl space-y-1.5">
-              <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-xs font-semibold">
+            <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <EyeOff className="h-4 w-4" />
                 <span>Zero Data Reselling</span>
               </div>
@@ -153,8 +149,8 @@ export default function PrivacyPage() {
                 We never sell, rent, or broker your personal information or prompt texts.
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl space-y-1.5">
-              <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-xs font-semibold">
+            <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <Cpu className="h-4 w-4" />
                 <span>Local-First Nano Mode</span>
               </div>
@@ -162,8 +158,8 @@ export default function PrivacyPage() {
                 Enhance prompts entirely on-device with zero cloud server communication.
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl space-y-1.5">
-              <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-xs font-semibold">
+            <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <Lock className="h-4 w-4" />
                 <span>AES-256-GCM Vault</span>
               </div>
@@ -171,8 +167,8 @@ export default function PrivacyPage() {
                 Bring-Your-Own API keys are encrypted at rest with authenticated tags.
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl space-y-1.5">
-              <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-xs font-semibold">
+            <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <Trash2 className="h-4 w-4" />
                 <span>Instant 1-Click Purge</span>
               </div>
@@ -183,9 +179,9 @@ export default function PrivacyPage() {
           </div>
 
           {/* Interactive Data Lifecycle Matrix */}
-          <div className="rounded-3xl border border-border/80 dark:border-white/10 bg-card/85 backdrop-blur-xl p-6 sm:p-7 space-y-4 shadow-xs">
+          <div className="rounded-3xl border border-border bg-card p-6 sm:p-7 space-y-4 shadow-xs">
             <div className="flex items-center gap-2 pb-2 border-b border-border/50">
-              <Database className="h-4 w-4 text-cyan-500" />
+              <Database className="h-4 w-4 text-primary" />
               <h2 className="font-bold text-sm tracking-tight">Data Handling Architecture At a Glance</h2>
             </div>
             <div className="overflow-x-auto">
@@ -203,29 +199,29 @@ export default function PrivacyPage() {
                   <tr>
                     <td className="py-3 px-3 font-sans font-medium text-foreground">Account Credentials</td>
                     <td className="py-3 px-3 text-muted-foreground">PostgreSQL Database</td>
-                    <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">Bcrypt Salted Hash</td>
-                    <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">Never (0%)</td>
+                    <td className="py-3 px-3 text-emerald-700 dark:text-emerald-400">Bcrypt Salted Hash</td>
+                    <td className="py-3 px-3 text-emerald-700 dark:text-emerald-400">Never (0%)</td>
                     <td className="py-3 px-3 text-right text-muted-foreground">Until account deletion</td>
                   </tr>
                   <tr>
                     <td className="py-3 px-3 font-sans font-medium text-foreground">On-Device Prompts (Nano)</td>
-                    <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">Browser Device Only</td>
+                    <td className="py-3 px-3 text-emerald-700 dark:text-emerald-400">Browser Device Only</td>
                     <td className="py-3 px-3 text-muted-foreground">Sandbox Isolated</td>
-                    <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">Never (0%)</td>
+                    <td className="py-3 px-3 text-emerald-700 dark:text-emerald-400">Never (0%)</td>
                     <td className="py-3 px-3 text-right text-muted-foreground">Local cache only</td>
                   </tr>
                   <tr>
                     <td className="py-3 px-3 font-sans font-medium text-foreground">Saved Cloud Library</td>
                     <td className="py-3 px-3 text-muted-foreground">Encrypted Database</td>
-                    <td className="py-3 px-3 text-cyan-600 dark:text-cyan-400">TLS 1.3 / In-Rest</td>
-                    <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">Never (0%)</td>
+                    <td className="py-3 px-3 text-cyan-700 dark:text-cyan-400">TLS 1.3 / In-Rest</td>
+                    <td className="py-3 px-3 text-emerald-700 dark:text-emerald-400">Never (0%)</td>
                     <td className="py-3 px-3 text-right text-muted-foreground">User-managed / Delete anytime</td>
                   </tr>
                   <tr>
                     <td className="py-3 px-3 font-sans font-medium text-foreground">Provider API Keys</td>
                     <td className="py-3 px-3 text-muted-foreground">Encrypted Key Vault</td>
-                    <td className="py-3 px-3 text-cyan-600 dark:text-cyan-400">AES-256-GCM</td>
-                    <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">Never (0%)</td>
+                    <td className="py-3 px-3 text-cyan-700 dark:text-cyan-400">AES-256-GCM</td>
+                    <td className="py-3 px-3 text-emerald-700 dark:text-emerald-400">Never (0%)</td>
                     <td className="py-3 px-3 text-right text-muted-foreground">Revoke anytime</td>
                   </tr>
                 </tbody>
@@ -236,9 +232,9 @@ export default function PrivacyPage() {
           {/* Two-Column Layout: Sticky Navigation + Main Privacy Sections */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Sticky Table of Contents (4 Cols) */}
-            <aside className="hidden lg:block lg:col-span-4 sticky top-24 p-5 rounded-3xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-2xl shadow-xs space-y-4">
+            <aside className="hidden lg:block lg:col-span-4 sticky top-24 p-5 rounded-3xl border border-border bg-card shadow-xs space-y-4">
               <div className="flex items-center gap-2 pb-3 border-b border-border/50">
-                <FileCheck className="h-4 w-4 text-cyan-500" />
+                <FileCheck className="h-4 w-4 text-primary" />
                 <h2 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
                   Policy Sections
                 </h2>
@@ -259,7 +255,7 @@ export default function PrivacyPage() {
                   href="mailto:promptplus2@gmail.com"
                   className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-border/80 bg-background/80 hover:bg-accent text-xs font-medium text-foreground transition-all"
                 >
-                  <HelpCircle className="h-3.5 w-3.5 text-cyan-500" />
+                  <HelpCircle className="h-3.5 w-3.5 text-primary" />
                   <span>Contact Privacy Team</span>
                 </a>
               </div>
@@ -271,10 +267,10 @@ export default function PrivacyPage() {
                 <section
                   key={s.id}
                   id={s.id}
-                  className="p-6 sm:p-7 rounded-3xl border border-border/80 dark:border-white/10 bg-card/80 backdrop-blur-xl shadow-xs space-y-3.5 scroll-mt-28"
+                  className="p-6 sm:p-7 rounded-3xl border border-border bg-card shadow-xs space-y-3.5 scroll-mt-28"
                 >
                   <h2 className="text-base sm:text-lg font-bold text-foreground tracking-tight flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 shrink-0" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
                     <span>{s.title}</span>
                   </h2>
                   <div className="space-y-2.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -308,7 +304,7 @@ export default function PrivacyPage() {
         </main>
 
         {/* Global Footer */}
-        <footer className="py-12 px-4 sm:px-6 border-t border-border/50 bg-background/80 backdrop-blur-xl mt-auto">
+        <footer className="py-12 px-4 sm:px-6 border-t border-border/50 bg-background mt-auto">
           <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
               <Link href="/" className="hover:opacity-90 transition-opacity">

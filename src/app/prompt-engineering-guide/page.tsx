@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
-import { LiveBackground } from "@/components/ui/live-background";
 import { Logo } from "@/components/ui/logo";
 import {
   Sparkles,
@@ -194,18 +193,15 @@ export default function PromptEngineeringGuidePage() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-x-hidden bg-background text-foreground">
-      {/* Dynamic Animated Live Background */}
-      <LiveBackground className="opacity-90 dark:opacity-85" />
-
+    <div className="min-h-[100dvh] relative overflow-x-hidden bg-background text-foreground">
       {/* Main Content Layer */}
-      <div className="relative z-10 flex flex-col min-h-screen">
+      <div className="relative z-10 flex flex-col min-h-[100dvh]">
         <MarketingNav />
 
         <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 sm:pt-36 pb-20 w-full">
           {/* Header Hero */}
           <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-20">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 text-xs font-semibold tracking-wide uppercase mb-6 shadow-2xs">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 text-xs font-semibold tracking-wide uppercase mb-6 shadow-2xs">
               <Sparkles className="h-3.5 w-3.5" />
               <span>Research-Backed AI Methodology · 2026 Edition</span>
             </div>
@@ -247,7 +243,7 @@ export default function PromptEngineeringGuidePage() {
               <section
                 key={sec.id}
                 id={sec.id}
-                className="p-6 sm:p-8 rounded-3xl border border-border/80 dark:border-white/10 bg-card/85 dark:bg-card/75 backdrop-blur-2xl shadow-sm hover:border-primary/40 transition-all duration-300"
+                className="p-6 sm:p-8 rounded-3xl border border-border bg-card shadow-sm hover:border-primary/40 transition-all duration-300"
               >
                 {/* Header Row */}
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -301,19 +297,19 @@ export default function PromptEngineeringGuidePage() {
                   <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/5 dark:bg-cyan-500/5 p-5 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
                           <Check className="h-3.5 w-3.5" /> Engineered Prompt
                         </span>
                         <button
                           type="button"
                           onClick={() => copyToClipboard(sec.engineeredPrompt, sec.id)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 cursor-pointer transition-all active:scale-95"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 cursor-pointer transition-all active:scale-95"
                           title="Copy prompt"
                         >
                           {copiedId === sec.id ? (
                             <>
-                              <Check className="h-3 w-3 text-emerald-500" />
-                              <span className="text-emerald-500 font-semibold">Copied!</span>
+                              <Check className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
+                              <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Copied!</span>
                             </>
                           ) : (
                             <>
@@ -340,7 +336,7 @@ export default function PromptEngineeringGuidePage() {
           {/* Model-Specific Optimization Matrix */}
           <section
             id="models"
-            className="mt-20 p-6 sm:p-10 rounded-3xl border border-border/80 dark:border-white/10 bg-card/85 dark:bg-card/75 backdrop-blur-2xl shadow-sm"
+            className="mt-20 p-6 sm:p-10 rounded-3xl border border-border bg-card shadow-sm"
           >
             <div className="text-center max-w-2xl mx-auto mb-10">
               <span className="text-xs font-mono font-bold tracking-wider text-primary uppercase">
@@ -358,7 +354,7 @@ export default function PromptEngineeringGuidePage() {
               {modelComparisons.map((item, idx) => (
                 <div
                   key={idx}
-                  className="p-6 rounded-2xl border border-border/70 dark:border-white/10 bg-background/60 dark:bg-background/40 hover:border-primary/40 transition-all flex flex-col justify-between"
+                  className="p-6 rounded-2xl border border-border bg-muted/40 hover:border-primary/40 transition-all flex flex-col justify-between"
                 >
                   <div>
                     <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-sm mb-4 border border-primary/20">
@@ -381,7 +377,7 @@ export default function PromptEngineeringGuidePage() {
           </section>
 
           {/* Call to Action Banner */}
-          <section className="mt-20 p-8 sm:p-12 rounded-3xl border border-primary/30 bg-gradient-to-b from-primary/10 via-card/80 to-card/90 backdrop-blur-2xl text-center shadow-lg">
+          <section className="mt-20 p-8 sm:p-12 rounded-3xl border border-primary/30 bg-card text-center shadow-lg">
             <div className="max-w-2xl mx-auto space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/15 border border-primary/30 text-primary text-xs font-semibold">
                 <Zap className="h-3.5 w-3.5" />
@@ -415,7 +411,7 @@ export default function PromptEngineeringGuidePage() {
         </main>
 
         {/* Global Footer */}
-        <footer className="py-12 sm:py-16 px-4 sm:px-6 border-t border-border/50 bg-background/80 backdrop-blur-xl">
+        <footer className="py-12 sm:py-16 px-4 sm:px-6 border-t border-border/50 bg-background">
           <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
               <Link href="/" className="hover:opacity-90 transition-opacity">
