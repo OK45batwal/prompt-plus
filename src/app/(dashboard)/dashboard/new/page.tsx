@@ -1241,8 +1241,8 @@ function PromptBuilderPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] font-mono">
-                          <Shield className={`h-3.5 w-3.5 ${result.v2.security.isSafe ? "text-emerald-500" : "text-amber-500"}`} />
-                          <span className={result.v2.security.isSafe ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-amber-600"}>
+                          <Shield className={`h-3.5 w-3.5 ${result.v2.security.isSafe ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`} />
+                          <span className={result.v2.security.isSafe ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-amber-600 dark:text-amber-400"}>
                             {result.v2.security.isSafe ? "Security scan passed" : "Security alert"}
                           </span>
                         </div>

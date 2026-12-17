@@ -189,7 +189,7 @@ export default function ModelLabPage() {
                           aria-label={`Copy ${r.provider} response`}
                           className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded"
                         >
-                          {copiedIdx === idx ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
+                          {copiedIdx === idx ? <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3 w-3" />}
                           {copiedIdx === idx ? "Copied" : "Copy"}
                         </button>
                         <button

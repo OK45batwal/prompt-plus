@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Copy, Check, Code, X, Play, Sliders } from "lucide-react";
 import { extractVariables, substituteVariables, generateCodeSnippet, ExportFormat } from "@/lib/prompt-variables";
 
@@ -15,7 +15,7 @@ export function ExportCodeModal({ isOpen, onClose, title, promptText }: ExportCo
   const [activeTab, setActiveTab] = useState<ExportFormat>("python");
   const [copied, setCopied] = useState(false);
 
-  const variables = extractVariables(promptText);
+  const variables = useMemo(() => extractVariables(promptText), [promptText]);
   const [varValues, setVarValues] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     variables.forEach((v) => {
@@ -24,10 +24,25 @@ export function ExportCodeModal({ isOpen, onClose, title, promptText }: ExportCo
     return initial;
   });
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
-  const filledPrompt = substituteVariables(promptText, varValues);
-  const codeSnippet = generateCodeSnippet(filledPrompt, activeTab);
+  const filledPrompt = useMemo(
+    () => substituteVariables(promptText, varValues),
+    [promptText, varValues]
+  );
+  const codeSnippet = useMemo(
+    () => generateCodeSnippet(filledPrompt, activeTab),
+    [filledPrompt, activeTab]
+  );
+
+  if (!isOpen) return null;
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -36,7 +51,15 @@ export function ExportCodeModal({ isOpen, onClose, title, promptText }: ExportCo
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Export Code & Variables — ${title}`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+    >
       <div className="bg-card border rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b pb-3">
@@ -45,6 +68,8 @@ export function ExportCodeModal({ isOpen, onClose, title, promptText }: ExportCo
             <h3 className="font-bold text-base">Export Code & Variables — {title}</h3>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
             className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >

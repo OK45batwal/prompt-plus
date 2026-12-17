@@ -85,6 +85,7 @@ export function Sidebar({ collapsed = false, onToggle, isMobile = false, isAdmin
           size="icon"
           onClick={onToggle}
           className="h-8 w-8"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? (
             <PanelLeft className="h-4 w-4" />

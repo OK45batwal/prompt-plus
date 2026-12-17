@@ -1,27 +1,106 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Sparkles, Folder, Settings, Puzzle, Plus, BookOpen, Layers, X, Command } from "lucide-react";
 import { curatedPrompts } from "@/lib/curated-prompts";
 
+const NAV_ITEMS = [
+  { label: "New Prompt Studio", href: "/dashboard/new", icon: Plus, category: "Navigation" },
+  { label: "Saved Prompt Library", href: "/dashboard/library", icon: BookOpen, category: "Navigation" },
+  { label: "Side-by-Side Model Lab", href: "/dashboard/model-lab", icon: Sparkles, category: "Navigation" },
+  { label: "Prompt Collections", href: "/dashboard/collections", icon: Folder, category: "Navigation" },
+  { label: "Prompt Templates", href: "/dashboard/templates", icon: Layers, category: "Navigation" },
+  { label: "Settings & API Vault", href: "/dashboard/settings", icon: Settings, category: "Navigation" },
+  { label: "Chrome Extension Guide", href: "/extension", icon: Puzzle, category: "Navigation" },
+];
+
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const router = useRouter();
 
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-      e.preventDefault();
-      setOpen((prev) => !prev);
-    } else if (e.key === "Escape") {
+  const filteredNav = useMemo(
+    () =>
+      NAV_ITEMS.filter((item) =>
+        item.label.toLowerCase().includes(query.toLowerCase())
+      ),
+    [query]
+  );
+
+  const filteredCurated = useMemo(
+    () =>
+      curatedPrompts
+        .filter(
+          (item) =>
+            item.title.toLowerCase().includes(query.toLowerCase()) ||
+            item.category.toLowerCase().includes(query.toLowerCase()) ||
+            item.description.toLowerCase().includes(query.toLowerCase())
+        )
+        .slice(0, 5),
+    [query]
+  );
+
+  const allResults = useMemo(
+    () => [
+      ...filteredNav.map((item) => item.href),
+      ...filteredCurated.map((item) => `/dashboard/library?search=${encodeURIComponent(item.title)}`),
+    ],
+    [filteredNav, filteredCurated]
+  );
+
+  const handleSelect = useCallback(
+    (href: string) => {
       setOpen(false);
-    }
-  }, []);
+      setQuery("");
+      setActiveIndex(0);
+      router.push(href);
+    },
+    [router]
+  );
+
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setOpen((prev) => {
+          const next = !prev;
+          if (!next) {
+            setQuery("");
+            setActiveIndex(0);
+          }
+          return next;
+        });
+      } else if (e.key === "Escape" && open) {
+        setOpen(false);
+        setQuery("");
+        setActiveIndex(0);
+      } else if (open && e.key === "ArrowDown") {
+        e.preventDefault();
+        if (allResults.length > 0) {
+          setActiveIndex((prev) => (prev + 1) % allResults.length);
+        }
+      } else if (open && e.key === "ArrowUp") {
+        e.preventDefault();
+        if (allResults.length > 0) {
+          setActiveIndex((prev) => (prev - 1 + allResults.length) % allResults.length);
+        }
+      } else if (open && e.key === "Enter" && allResults.length > 0) {
+        e.preventDefault();
+        const target = allResults[activeIndex] ?? allResults[0];
+        if (target) handleSelect(target);
+      }
+    },
+    [open, allResults, activeIndex, handleSelect]
+  );
 
   useEffect(() => {
     window.addEventListener("keydown", handleKeyDown);
-    const handleOpen = () => setOpen(true);
+    const handleOpen = () => {
+      setOpen(true);
+      setActiveIndex(0);
+    };
     window.addEventListener("promptplus:open-command-palette", handleOpen);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
@@ -29,37 +108,21 @@ export function CommandPalette() {
     };
   }, [handleKeyDown]);
 
-  const navItems = [
-    { label: "New Prompt Studio", href: "/dashboard/new", icon: Plus, category: "Navigation" },
-    { label: "Saved Prompt Library", href: "/dashboard/library", icon: BookOpen, category: "Navigation" },
-    { label: "Side-by-Side Model Lab", href: "/dashboard/model-lab", icon: Sparkles, category: "Navigation" },
-    { label: "Prompt Collections", href: "/dashboard/collections", icon: Folder, category: "Navigation" },
-    { label: "Prompt Templates", href: "/dashboard/templates", icon: Layers, category: "Navigation" },
-    { label: "Settings & API Vault", href: "/dashboard/settings", icon: Settings, category: "Navigation" },
-    { label: "Chrome Extension Guide", href: "/extension", icon: Puzzle, category: "Navigation" },
-  ];
-
-  const filteredNav = navItems.filter((item) =>
-    item.label.toLowerCase().includes(query.toLowerCase())
-  );
-
-  const filteredCurated = curatedPrompts.filter(
-    (item) =>
-      item.title.toLowerCase().includes(query.toLowerCase()) ||
-      item.category.toLowerCase().includes(query.toLowerCase()) ||
-      item.description.toLowerCase().includes(query.toLowerCase())
-  ).slice(0, 5);
-
-  const handleSelect = (href: string) => {
-    setOpen(false);
-    setQuery("");
-    router.push(href);
-  };
-
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center pt-16 sm:pt-24 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          setOpen(false);
+          setQuery("");
+        }
+      }}
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center pt-16 sm:pt-24 p-4"
+    >
       <div className="bg-card border rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-150">
         {/* Search Input Header */}
         <div className="p-3 sm:p-4 border-b flex items-center gap-3">
@@ -68,12 +131,23 @@ export function CommandPalette() {
             type="text"
             autoFocus
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
             placeholder="Type a command, search prompts, or jump to route… (⌘K)"
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
           {query && (
-            <button onClick={() => setQuery("")} className="text-muted-foreground hover:text-foreground">
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery("");
+                setActiveIndex(0);
+              }}
+              className="text-muted-foreground hover:text-foreground"
+            >
               <X className="h-4 w-4" />
             </button>
           )}
@@ -91,19 +165,28 @@ export function CommandPalette() {
                 Pages & Navigation
               </div>
               <div className="space-y-0.5">
-                {filteredNav.map((item) => (
-                  <button
-                    key={item.href}
-                    onClick={() => handleSelect(item.href)}
-                    className="w-full text-left px-3 py-2 rounded-xl flex items-center justify-between hover:bg-primary/10 hover:text-primary transition-colors group"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <item.icon className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
-                      <span className="text-xs font-medium">{item.label}</span>
-                    </div>
-                    <span className="text-[10px] text-muted-foreground font-mono">Go to →</span>
-                  </button>
-                ))}
+                {filteredNav.map((item, idx) => {
+                  const isSelected = activeIndex === idx;
+                  return (
+                    <button
+                      key={item.href}
+                      type="button"
+                      onClick={() => handleSelect(item.href)}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      className={`w-full text-left px-3 py-2 rounded-xl flex items-center justify-between transition-colors group ${
+                        isSelected
+                          ? "bg-primary/10 text-primary"
+                          : "hover:bg-primary/10 hover:text-primary"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <item.icon className={`h-4 w-4 ${isSelected ? "text-primary" : "text-muted-foreground group-hover:text-primary"}`} />
+                        <span className="text-xs font-medium">{item.label}</span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground font-mono">Go to →</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -115,21 +198,31 @@ export function CommandPalette() {
                 Curated Prompt Blueprints
               </div>
               <div className="space-y-1">
-                {filteredCurated.map((item) => (
-                  <button
-                    key={item.title}
-                    onClick={() => handleSelect(`/dashboard/library?search=${encodeURIComponent(item.title)}`)}
-                    className="w-full text-left p-2.5 rounded-xl border bg-muted/30 hover:bg-primary/10 hover:border-primary/40 transition-colors group"
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold group-hover:text-primary">{item.title}</span>
-                      <span className="text-[9px] px-2 py-0.5 rounded-full border bg-background font-semibold text-muted-foreground">
-                        {item.category}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground line-clamp-1">{item.description}</p>
-                  </button>
-                ))}
+                {filteredCurated.map((item, idx) => {
+                  const globalIdx = filteredNav.length + idx;
+                  const isSelected = activeIndex === globalIdx;
+                  return (
+                    <button
+                      key={item.title}
+                      type="button"
+                      onClick={() => handleSelect(`/dashboard/library?search=${encodeURIComponent(item.title)}`)}
+                      onMouseEnter={() => setActiveIndex(globalIdx)}
+                      className={`w-full text-left p-2.5 rounded-xl border transition-colors group ${
+                        isSelected
+                          ? "bg-primary/10 border-primary/40"
+                          : "bg-muted/30 hover:bg-primary/10 hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className={`text-xs font-bold ${isSelected ? "text-primary" : "group-hover:text-primary"}`}>{item.title}</span>
+                        <span className="text-[9px] px-2 py-0.5 rounded-full border bg-background font-semibold text-muted-foreground">
+                          {item.category}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground line-clamp-1">{item.description}</p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

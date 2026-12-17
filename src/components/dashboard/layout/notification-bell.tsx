@@ -60,17 +60,24 @@ export function NotificationBell() {
     };
   }, []);
 
-  // Handle outside click
+  // Handle outside click & Escape key
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setIsOpen(false);
+    }
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
     }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen]);
 
   const handleMarkAllRead = async () => {
@@ -133,11 +140,11 @@ export function NotificationBell() {
   const getCategoryIcon = (cat: InAppNotification["category"]) => {
     switch (cat) {
       case "optimization":
-        return <Zap className="h-3.5 w-3.5 text-amber-500" />;
+        return <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />;
       case "extension":
-        return <Layers className="h-3.5 w-3.5 text-cyan-500" />;
+        return <Layers className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />;
       case "security":
-        return <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />;
+        return <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />;
       default:
         return <Sparkles className="h-3.5 w-3.5 text-primary" />;
     }
@@ -158,6 +165,8 @@ export function NotificationBell() {
         onClick={() => setIsOpen(!isOpen)}
         className="h-8 w-8 relative text-foreground/80 hover:text-foreground"
         title="Notifications"
+        aria-label="Notifications"
+        aria-expanded={isOpen}
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
@@ -206,7 +215,7 @@ export function NotificationBell() {
                 <button
                   type="button"
                   onClick={handleClearAll}
-                  className="text-[10px] text-muted-foreground hover:text-red-500 font-medium flex items-center gap-1 hover:underline"
+                  className="text-[10px] text-muted-foreground hover:text-red-600 dark:hover:text-red-400 font-medium flex items-center gap-1 hover:underline"
                   title="Clear all notifications"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -263,7 +272,7 @@ export function NotificationBell() {
                         type="button"
                         onClick={(e) => handleDismissNotification(n.id, e)}
                         title="Dismiss notification"
-                        className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-red-500 p-0.5 rounded"
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-red-600 dark:hover:text-red-400 p-0.5 rounded"
                       >
                         <X className="h-3 w-3" />
                       </button>

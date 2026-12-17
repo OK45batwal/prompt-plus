@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Plus, Folder, Edit, Trash2, X } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -26,6 +26,10 @@ export default function CollectionsPage() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const cancelRenameRef = useRef(false);
+  const maxPromptCount = useMemo(
+    () => (collections.length > 0 ? Math.max(1, ...collections.map((c) => c.promptCount)) : 1),
+    [collections]
+  );
 
   const fetchCollections = async () => {
     setLoading(true);
@@ -231,7 +235,7 @@ export default function CollectionsPage() {
                     type="button"
                     aria-label={`Delete ${collection.name}`}
                     onClick={() => deleteCollection(collection.id)}
-                    className="p-1 hover:bg-accent rounded text-red-600"
+                    className="p-1 hover:bg-accent rounded text-red-600 dark:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -247,7 +251,7 @@ export default function CollectionsPage() {
                     className="h-full rounded-full"
                     style={{
                       backgroundColor: collection.color,
-                      width: `${Math.min(100, collections.length > 0 ? (collection.promptCount / Math.max(...collections.map((c) => c.promptCount))) * 100 : 0)}%`,
+                      width: `${Math.min(100, (collection.promptCount / maxPromptCount) * 100)}%`,
                     }}
                   />
                 </div>
@@ -258,7 +262,12 @@ export default function CollectionsPage() {
       )}
 
       {showNewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowNewModal(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
           <div
             role="dialog"
             aria-modal="true"
