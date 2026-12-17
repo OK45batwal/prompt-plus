@@ -17,16 +17,6 @@ const PromptDemo = dynamic(
   }
 );
 import {
-  ChatGptLogo,
-  ClaudeLogo,
-  GeminiLogo,
-  DeepSeekLogo,
-  GrokLogo,
-  PerplexityLogo,
-  CopilotLogo,
-  MetaLogo,
-} from "@/components/marketing/model-logos";
-import {
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -44,14 +34,14 @@ const focusRing =
 
 // Plain-text output: compatibility list with major chat interfaces
 const compatibility = [
-  { name: "ChatGPT", logoSrc: "/logos/chatgpt.svg", Logo: ChatGptLogo },
-  { name: "Claude", logoSrc: "/logos/claude.svg", Logo: ClaudeLogo },
-  { name: "Gemini", logoSrc: "/logos/gemini.svg", Logo: GeminiLogo },
-  { name: "DeepSeek", logoSrc: "/logos/deepseek.svg", Logo: DeepSeekLogo },
-  { name: "Grok", logoSrc: "/logos/grok.svg", Logo: GrokLogo },
-  { name: "Perplexity", logoSrc: "/logos/perplexity.svg", Logo: PerplexityLogo },
-  { name: "Copilot", logoSrc: "/logos/copilot.svg", Logo: CopilotLogo },
-  { name: "Llama", logoSrc: "/logos/llama.svg", Logo: MetaLogo },
+  { name: "ChatGPT", logoSrc: "/logos/chatgpt.svg" },
+  { name: "Claude", logoSrc: "/logos/claude.svg" },
+  { name: "Gemini", logoSrc: "/logos/gemini.svg" },
+  { name: "DeepSeek", logoSrc: "/logos/deepseek.svg" },
+  { name: "Grok", logoSrc: "/logos/grok.svg" },
+  { name: "Perplexity", logoSrc: "/logos/perplexity.svg" },
+  { name: "Copilot", logoSrc: "/logos/copilot.svg" },
+  { name: "Llama", logoSrc: "/logos/llama.svg" },
 ];
 
 const pipelineStages = [
@@ -367,15 +357,14 @@ export default function LandingPage() {
             <div
               role="tablist"
               aria-label="Pipeline stage selector"
-              className="relative grid grid-cols-2 sm:grid-cols-4 p-1 rounded-xl bg-muted/50 border border-border/70 max-w-2xl"
+              className="relative grid grid-cols-4 p-1 rounded-xl bg-muted/50 border border-border/70 max-w-2xl"
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none hidden sm:block absolute inset-y-1 left-1 rounded-lg bg-card border border-border/60 shadow-2xs"
+                className="pointer-events-none absolute inset-y-1 left-1 rounded-lg bg-card border border-border/60 shadow-2xs tap-pill-glide"
                 style={{
                   width: `calc((100% - 0.5rem) / ${pipelineStages.length})`,
                   transform: `translateX(${activePipelineStep * 100}%)`,
-                  transition: "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
                 }}
               />
               {pipelineStages.map((stage, idx) => {
@@ -387,13 +376,13 @@ export default function LandingPage() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActivePipelineStep(idx)}
-                    className={`relative z-10 flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${focusRing} ${
+                    className={`relative z-10 flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 sm:px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${focusRing} ${
                       isActive
-                        ? "text-foreground bg-card sm:bg-transparent shadow-2xs sm:shadow-none"
+                        ? "text-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <span className="font-mono tabular-nums text-primary">{stage.step}</span>
+                    <span className="hidden sm:inline font-mono-zero text-primary">{stage.step}</span>
                     <span>{stage.tag}</span>
                   </button>
                 );
