@@ -132,13 +132,14 @@ code, kbd, samp, pre {
   box-shadow: 0 4px 14px -3px rgba(var(--brand-rgb), 0.35), 0 1px 3px 0 rgba(var(--brand-rgb), 0.2);
 }
 
-/* Smooth transition when toggling dark/light theme (applied to html & body, not all descendant nodes) */
-html.theme-transition,
-html.theme-transition html, body {
+html,
+body {
   overflow-x: hidden;
 }
 
-body {
+/* Smooth transition when toggling dark/light theme (applied to html & body, not all descendant nodes) */
+html.theme-transition,
+html.theme-transition body {
   transition: background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
               color 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
