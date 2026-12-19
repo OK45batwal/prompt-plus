@@ -95,7 +95,8 @@
       }
 
       .pp-unified-dock.pp-dock-tight .pp-dock-ghost-btn .pp-dock-label,
-      .pp-unified-dock.pp-dock-tight .pp-runway-tokens {
+      .pp-unified-dock.pp-dock-tight .pp-runway-tokens,
+      .pp-unified-dock.pp-dock-tight .pp-dock-sep {
         display: none !important;
       }
 
@@ -966,16 +967,18 @@
   function getPersistedDockConfig() {
     return new Promise((resolve) => {
       try {
-        chrome.storage.local.get(["pp_popup_draft", "pp_panel_draft", "pp_settings"], (data) => {
+        chrome.storage.local.get(["pp_workspace_state", "pp_popup_draft", "pp_panel_draft", "pp_settings"], (data) => {
+          const workspaceState = data?.pp_workspace_state || null;
           const popupDraft = data?.pp_popup_draft || null;
           const panelDraft = data?.pp_panel_draft || null;
           const settings = data?.pp_settings || {};
-          const latestDraft =
-            (panelDraft?.updatedAt || 0) > (popupDraft?.updatedAt || 0)
+          const latestDraft = workspaceState
+            ? workspaceState
+            : (panelDraft?.updatedAt || 0) > (popupDraft?.updatedAt || 0)
               ? panelDraft
               : (popupDraft || panelDraft || {});
           const rawMode = latestDraft?.mode || settings?.mode || "algo";
-          const mode = rawMode === "api" ? "api" : "algo";
+          const mode = rawMode === "api" ? "api" : rawMode === "device" ? "device" : "algo";
           const activeContext = Array.isArray(latestDraft?.context)
             ? latestDraft.context
             : Array.isArray(latestDraft?.activeContext)
@@ -995,11 +998,20 @@
   function formatEnhanceSource(data) {
     if (!data) return "Cloud model";
     if (data.fallback) {
+      if (data.errorCode === "model_retired") {
+        return "Local template (fallback: This model was retired. Retry with Auto or use Instant.)";
+      }
       const reason = data.fallbackReason ? `: ${data.fallbackReason}` : "";
       return `Local template (fallback${reason})`;
     }
-    if (data.source === "engine") return "Deterministic engine";
+    if (data.source === "engine") {
+      if (data.modelLabel && data.modelLabel !== "promptplus-engine" && data.modelLabel !== "Instant") {
+        return `Deterministic engine · ${data.modelLabel}`;
+      }
+      return "Deterministic engine";
+    }
     if (data.source === "local-template") return "Local template (offline)";
+    if (data.modelLabel) return `Cloud · ${data.modelLabel}`;
     return "Cloud model";
   }
 
@@ -1025,6 +1037,16 @@
     const activeContext = config.activeContext || [];
     const effectiveTone = tone ?? config.tone ?? undefined;
 
+    if (mode === "device") {
+      return {
+        ok: true,
+        text: synthesizeLocalPrompt(text, effectiveTone, activeContext),
+        source: "Local Engine (offline)",
+        mode: "device",
+        activeContext,
+      };
+    }
+
     if (mode !== "api") {
       const response = await sendEnhancePromptMessage(
         { action: "enhancePrompt", mode: "algo", text, tone: effectiveTone, activeContext },
@@ -1035,6 +1057,7 @@
           ok: true,
           text: response.data.enhanced,
           source: "Prompt+ Engine",
+          modelLabel: response.data.modelLabel || response.modelLabel,
           mode: "algo",
           activeContext,
         };
@@ -1054,17 +1077,33 @@
         55000
       );
       if (response?.success && response.data?.enhanced) {
+        const mergedData = {
+          ...response.data,
+          modelLabel: response.data.modelLabel || response.modelLabel,
+          errorCode: response.data.errorCode || response.errorCode,
+          fallback: response.data.fallback ?? response.fallback,
+          fallbackReason: response.data.fallbackReason || response.fallbackReason,
+        };
         return {
           ok: true,
           text: response.data.enhanced,
-          source: formatEnhanceSource(response.data),
+          source: formatEnhanceSource(mergedData),
+          modelLabel: mergedData.modelLabel,
+          errorCode: mergedData.errorCode,
+          fallbackReason: mergedData.fallbackReason,
           mode: "api",
           activeContext,
         };
       }
+      const rawErr = response?.error || "";
+      const isRetired = response?.errorCode === "model_retired" || /retired|no longer available|not found|deprecated|404/i.test(rawErr);
       return {
         ok: false,
-        error: response?.error || "Cloud enhancement failed. Check your connection or API key.",
+        error: isRetired
+          ? "This model was retired. Retry with Auto or use Instant."
+          : (rawErr || "Cloud enhancement failed. Check your connection or API key."),
+        errorCode: response?.errorCode || (isRetired ? "model_retired" : undefined),
+        modelLabel: response?.modelLabel,
         mode: "api",
         activeContext,
       };
@@ -1095,8 +1134,9 @@
     enhancedLabel: "Enhanced",
   };
 
-  function showEnhancementPreview(input, original, enhanced, source, labels) {
+  function showEnhancementPreview(input, original, enhanced, source, labels, meta) {
     const copy = { ...REVIEW_LABELS, ...(labels || {}) };
+    const reviewMeta = meta || {};
     closeEnhancementPreview?.();
     // Escape/dismiss returns focus to whatever held it before the panel opened.
     const previouslyFocused = document.activeElement;
@@ -1127,14 +1167,21 @@
            <span style="background:rgba(16,185,129,0.2);color:#86efac;border:1px solid rgba(16,185,129,0.3);border-radius:4px;padding:1px 5px">Added</span>
          </p>`
       : "";
+    const retiredBanner = reviewMeta.errorCode === "model_retired"
+      ? `<p id="pp-preview-retired-notice" style="margin:0 0 10px;padding:7px 10px;border-radius:8px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:11.5px;">This model was retired. Retry with Auto or use Instant.</p>`
+      : "";
+    const badgeLabel = reviewMeta.modelLabel && !String(source || "").includes(reviewMeta.modelLabel)
+      ? `${source} · ${reviewMeta.modelLabel}`
+      : source;
     panel.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
         <div style="display:flex;align-items:center;gap:7px;">
           <span style="width:18px;height:18px;border-radius:6px;background:linear-gradient(135deg,#06b6d4,#0e7490);display:inline-flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 8px rgba(6,182,212,0.35);">${ICONS.sparkle}</span>
           <strong style="font-size:15px;letter-spacing:-0.01em;color:#fff;">${copy.title}</strong>
         </div>
-        <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:9999px;background:rgba(6,182,212,0.14);border:1px solid rgba(6,182,212,0.3);color:#67e8f9;">${escapeHtml(source)}</span>
+        <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:9999px;background:rgba(6,182,212,0.14);border:1px solid rgba(6,182,212,0.3);color:#67e8f9;">${escapeHtml(badgeLabel)}</span>
       </div>
+      ${retiredBanner}
       <p id="pp-preview-tokens" style="margin:4px 0 10px;font-size:11.5px;color:#94a3b8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">Estimated tokens: <span style="color:#e2e8f0;font-weight:600;">${beforeTokens}</span> → <span style="color:#22d3ee;font-weight:700;">${afterTokens}</span> (<span style="color:${delta <= 0 ? "#34d399" : "#fbbf24"};font-weight:600;">${delta > 0 ? "+" : ""}${delta}</span>)</p>
       ${legend}
       <div style="max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:2px;">
@@ -1181,14 +1228,36 @@
       showToast(copy.appliedTitle);
     };
     const undo = () => {
-      close();
       if (!input.isConnected || getText(input) !== applied) {
         showToast("Your input changed. Undo skipped to protect your edits.");
+        showUndoGuarded();
         return;
       }
+      close();
       setText(input, original);
       showToast(copy.undoneTitle);
     };
+    function showUndoGuarded() {
+      panel.setAttribute("aria-label", "Newer edits preserved");
+      panel.innerHTML = `
+        <strong style="font-size:15px;color:#fde68a;">Newer edits preserved</strong>
+        <p id="pp-preview-undo-guarded" style="color:#cbd5e1;margin:6px 0 0;font-size:12px;">Your input changed after insertion. Undo was skipped so your newer edits are not overwritten.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px">
+          <button type="button" id="pp-preview-copy-original" style="padding:8px 14px;border-radius:8px;background:#06b6d4;color:#04141c;font-weight:700;border:none;cursor:pointer;">Copy original</button>
+          <button type="button" id="pp-preview-done" style="padding:8px 14px;border-radius:8px;background:#334155;color:#fff;cursor:pointer;">Done · Esc</button>
+        </div>`;
+      panel.querySelector("#pp-preview-copy-original")?.addEventListener("click", () => {
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(original)
+            .then(() => showToast("Original prompt copied"))
+            .catch(() => showToast("Clipboard unavailable"));
+        } else {
+          showToast("Clipboard unavailable");
+        }
+      });
+      panel.querySelector("#pp-preview-done")?.addEventListener("click", close);
+      panel.querySelector("#pp-preview-copy-original")?.focus();
+    }
     function showApplied() {
       panel.setAttribute("aria-label", copy.appliedTitle);
       panel.innerHTML = `
@@ -1221,13 +1290,18 @@
     panel.focus();
   }
 
-  function showEnhancementError(input, raw, tone, errorMsg, activeContext) {
+  function showEnhancementError(input, raw, tone, errorMsg, activeContext, errorMeta) {
     closeEnhancementPreview?.();
+    const isRetired = errorMeta?.errorCode === "model_retired";
+    const displayMsg = isRetired
+      ? "This model was retired. Retry with Auto or use Instant."
+      : (errorMsg || "Could not reach the cloud model.");
+    const badgeLabel = errorMeta?.modelLabel || "Cloud model";
     const previouslyFocused = document.activeElement;
     const panel = document.createElement("section");
     panel.id = "pp-enhancement-preview";
     panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", "Cloud enhancement failed");
+    panel.setAttribute("aria-label", isRetired ? "Model retired" : "Cloud enhancement failed");
     panel.setAttribute("aria-keyshortcuts", "Escape");
     panel.tabIndex = -1;
     Object.assign(panel.style, {
@@ -1242,12 +1316,12 @@
     });
     panel.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <strong style="font-size:14px;color:#fca5a5;">Cloud enhancement unavailable</strong>
-        <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:9999px;background:rgba(248,113,113,0.14);border:1px solid rgba(248,113,113,0.3);color:#fca5a5;">Cloud model</span>
+        <strong style="font-size:14px;color:#fca5a5;">${isRetired ? "Model retired" : "Cloud enhancement unavailable"}</strong>
+        <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:9999px;background:rgba(248,113,113,0.14);border:1px solid rgba(248,113,113,0.3);color:#fca5a5;">${escapeHtml(badgeLabel)}</span>
       </div>
-      <p style="margin:0 0 12px;font-size:12px;color:#cbd5e1;">${escapeHtml(errorMsg || "Could not reach the cloud model.")}</p>
+      <p style="margin:0 0 12px;font-size:12px;color:#cbd5e1;">${escapeHtml(displayMsg)}</p>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-        <button type="button" id="pp-preview-retry" style="padding:7px 14px;border-radius:9999px;background:linear-gradient(135deg,#06b6d4 0%,#0891b2 100%);color:#04141c;font-weight:700;font-size:12px;border:1px solid rgba(255,255,255,0.3);cursor:pointer;">Retry</button>
+        <button type="button" id="pp-preview-retry" style="padding:7px 14px;border-radius:9999px;background:linear-gradient(135deg,#06b6d4 0%,#0891b2 100%);color:#04141c;font-weight:700;font-size:12px;border:1px solid rgba(255,255,255,0.3);cursor:pointer;">${isRetired ? "Retry with Auto" : "Retry"}</button>
         <button type="button" id="pp-preview-instant" style="padding:7px 14px;border-radius:9999px;background:rgba(255,255,255,0.08);color:#f1f5f9;font-weight:600;font-size:12px;border:1px solid rgba(255,255,255,0.14);cursor:pointer;">Use Instant</button>
         <button type="button" id="pp-preview-keep" style="padding:7px 12px;border-radius:9999px;background:transparent;color:#94a3b8;font-weight:600;font-size:12px;border:1px solid rgba(255,255,255,0.08);cursor:pointer;">Close · Esc</button>
       </div>`;
@@ -1268,6 +1342,14 @@
     const stopPanelKeys = (event) => { event.stopPropagation(); };
     panel.querySelector("#pp-preview-retry")?.addEventListener("click", () => {
       close();
+      if (isRetired && typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+        try {
+          chrome.runtime.sendMessage({ action: "saveSettings", model: "auto" }, () => {
+            void enhanceInPlace(input, raw, tone);
+          });
+          return;
+        } catch { /* fallback to direct retry */ }
+      }
       void enhanceInPlace(input, raw, tone);
     });
     panel.querySelector("#pp-preview-instant")?.addEventListener("click", () => {
@@ -1295,10 +1377,10 @@
         return;
       }
       if (!result.ok) {
-        showEnhancementError(input, initialText, tone, result.error, result.activeContext);
+        showEnhancementError(input, initialText, tone, result.error, result.activeContext, result);
         return;
       }
-      showEnhancementPreview(input, initialText, result.text, result.source);
+      showEnhancementPreview(input, initialText, result.text, result.source, undefined, result);
     } finally { enhancementPending = false; }
   }
 
@@ -1667,8 +1749,8 @@
 
       <div class="pp-dock-sep"></div>
 
-      <button type="button" class="pp-dock-studio-btn" id="pp-dock-studio-btn" title="Open Studio" aria-label="Open Studio">
-        <span>Studio</span>
+      <button type="button" class="pp-dock-studio-btn" id="pp-dock-studio-btn" title="Open workspace" aria-label="Open workspace">
+        <span>Workspace</span>
         ${ICONS.chevron}
       </button>
 
@@ -1677,7 +1759,7 @@
 
     const syncDockEnhanceLabel = async () => {
       const cfg = await getPersistedDockConfig();
-      const modeLabel = cfg.mode === "api" ? "Cloud" : "Instant";
+      const modeLabel = cfg.mode === "api" ? "Cloud" : cfg.mode === "device" ? "Device" : "Instant";
       const btn = dock.querySelector("#pp-dock-enhance");
       if (btn) {
         btn.title = `Enhance prompt (${modeLabel}) (${kbdShortcut})`;
@@ -1693,7 +1775,7 @@
     void syncDockEnhanceLabel();
     try {
       chrome.storage.onChanged?.addListener((changes, area) => {
-        if (area === "local" && (changes.pp_popup_draft || changes.pp_panel_draft || changes.pp_settings)) {
+        if (area === "local" && (changes.pp_workspace_state || changes.pp_popup_draft || changes.pp_panel_draft || changes.pp_settings)) {
           void syncDockEnhanceLabel();
         }
       });
@@ -2201,13 +2283,15 @@
       // 1. Inject Enhanced Prompt from Popup "Use in Active Tab"
       if (request.action === "injectEnhanced") {
         const input = getInput();
+        const injectSource = request.source || (request.modelLabel ? `Cloud · ${request.modelLabel}` : "Prompt+ enhancement");
+        const injectMeta = { modelLabel: request.modelLabel, errorCode: request.errorCode };
         if (input && request.enhanced) {
-          showEnhancementPreview(input, getText(input), request.enhanced, "Prompt+ enhancement");
+          showEnhancementPreview(input, getText(input), request.enhanced, injectSource, undefined, injectMeta);
           sendResponse({ success: true, pendingReview: true });
         } else if (request.enhanced) {
           const active = document.activeElement;
           if (active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT" || active.isContentEditable)) {
-            showEnhancementPreview(active, getText(active), request.enhanced, "Prompt+ enhancement");
+            showEnhancementPreview(active, getText(active), request.enhanced, injectSource, undefined, injectMeta);
             sendResponse({ success: true, pendingReview: true });
           } else {
             showToast("⚠️ Could not detect chat input box");
@@ -2223,10 +2307,17 @@
       if (request.action === "enhanceSelection") {
         const raw = request.text || "";
         if (raw.trim()) {
-          void enhanceText(raw, selectedTone).then(({ text: enhanced, source }) => {
+          void enhanceText(raw, selectedTone).then((result) => {
           const input = getInput();
+          if (!result?.ok) {
+            if (input) showEnhancementError(input, raw, selectedTone, result?.error, result?.activeContext, result);
+            else showToast(result?.error || "Enhancement failed");
+            sendResponse({ success: false, error: result?.error || "Enhancement failed", errorCode: result?.errorCode });
+            return;
+          }
+          const { text: enhanced, source } = result;
           if (input) {
-            showEnhancementPreview(input, getText(input), enhanced, source);
+            showEnhancementPreview(input, getText(input), enhanced, source, undefined, result);
           } else {
             navigator.clipboard?.writeText(enhanced);
             showToast("✓ Selection enhanced & copied to clipboard!");
