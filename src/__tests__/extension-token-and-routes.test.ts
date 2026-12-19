@@ -66,6 +66,7 @@ import {
 import { GET as extensionSyncGet, OPTIONS as extensionSyncOptions } from "@/app/api/v1/auth/extension-sync/route";
 import { POST as savePromptPost, OPTIONS as savePromptOptions } from "@/app/api/v1/extension/save-prompt/route";
 import { POST as enhancePost, OPTIONS as enhanceOptions } from "@/app/api/v1/extension/enhance/route";
+import { GET as modelsGet, OPTIONS as modelsOptions } from "@/app/api/v1/extension/models/route";
 import { GET as templatesGet, OPTIONS as templatesOptions } from "@/app/api/v1/extension/templates/route";
 import { POST as optimizePost, OPTIONS as optimizeOptions } from "@/app/api/v2/extension/optimize/route";
 import { enhancementCache } from "@/lib/llm/cache";
@@ -317,6 +318,70 @@ describe("Extension Token, Auth, Validation, Context Rules, Truthfulness & CORS"
       expect(json.provider).toBe("engine");
       expect(json.fallback).toBe(true);
       expect(json.fallbackReason).toContain("Upstream 503");
+      expect(json.errorCode).toBeUndefined();
+    });
+
+    it("translates retired-model and provider 404 errors into actionable copy with errorCode: model_retired", async () => {
+      const retiredErrors = [
+        "models/gemini-2.0-flash is no longer available to new users",
+        "404 model not found",
+        "The selected model is deprecated",
+        "Provider returned HTTP 404",
+      ];
+
+      for (const message of retiredErrors) {
+        mocks.callLLM.mockRejectedValueOnce(new Error(message));
+        const res = await enhancePost(
+          new NextRequest("http://localhost:3000/api/v1/extension/enhance", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: "Refactor this function",
+              apiKey: "sk-test-key",
+              provider: "google",
+              model: "gemini-3.8-flash",
+            }),
+          })
+        );
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.provider).toBe("engine");
+        expect(json.modelLabel).toBe("Instant");
+        expect(json.fallback).toBe(true);
+        expect(json.errorCode).toBe("model_retired");
+        expect(json.fallbackReason).toBe(
+          "This model was retired. Retry with Auto or use Instant."
+        );
+      }
+    });
+
+    it("includes human-friendly modelLabel on cloud success", async () => {
+      mocks.callLLM.mockResolvedValue({
+        content: "Enhanced output",
+        provider: "openai",
+        model: "gpt-4o-mini",
+        tokensIn: 12,
+        tokensOut: 24,
+      });
+
+      const res = await enhancePost(
+        new NextRequest("http://localhost:3000/api/v1/extension/enhance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: "Write release notes",
+            apiKey: "sk-test-key",
+            provider: "openai",
+            model: "gpt-4o-mini",
+          }),
+        })
+      );
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.model).toBe("gpt-4o-mini");
+      expect(json.modelLabel).toBe("GPT-4o Mini");
+      expect(json.data.model).toBe("gpt-4o-mini");
+      expect(json.data.modelLabel).toBe("GPT-4o Mini");
     });
 
     it("accepts activeContext in /api/v2/extension/optimize", async () => {
@@ -361,6 +426,7 @@ describe("Extension Token, Auth, Validation, Context Rules, Truthfulness & CORS"
         extensionSyncOptions,
         savePromptOptions,
         enhanceOptions,
+        modelsOptions,
         templatesOptions,
         optimizeOptions,
       ]) {
@@ -381,6 +447,34 @@ describe("Extension Token, Auth, Validation, Context Rules, Truthfulness & CORS"
       );
       expect(tplRes.headers.get("Access-Control-Allow-Origin")).toBeNull();
       expect(tplRes.headers.get("Vary")).toBe("Origin");
+    });
+  });
+
+  describe("GET /api/v1/extension/models", () => {
+    it("returns active models grouped by provider with { id, name, provider } and restricted CORS", async () => {
+      const origin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+      const res = await modelsGet(
+        new NextRequest("http://localhost:3000/api/v1/extension/models", {
+          headers: { Origin: origin },
+        })
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+      expect(res.headers.get("Vary")).toBe("Origin");
+
+      const json = await res.json();
+      expect(json.success).toBe(true);
+      for (const provider of ["openai", "anthropic", "google", "openrouter", "nvidia"]) {
+        const list = json.data[provider];
+        expect(Array.isArray(list)).toBe(true);
+        expect(list.length).toBeGreaterThan(0);
+        for (const item of list) {
+          expect(typeof item.id).toBe("string");
+          expect(typeof item.name).toBe("string");
+          expect(item.provider).toBe(provider);
+        }
+        expect(json.providers[provider]).toEqual(list);
+      }
     });
   });
 });

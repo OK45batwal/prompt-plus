@@ -40,6 +40,19 @@ if (!isolatedOutput) cleanOldZips(path.join(rootDir, "public"));
 console.log(`📦 Packaging Prompt+ Extension v${manifest.version}...`);
 
 try {
+  // Block release if the model catalog has drifted from published provider metadata.
+  console.log("🔍 Checking model catalog for drift...");
+  try {
+    execFileSync("node", [path.join(rootDir, "scripts/refresh-model-catalog.mjs"), "--check"], {
+      cwd: rootDir,
+      stdio: "inherit",
+    });
+  } catch (driftErr) {
+    throw new Error(
+      `Model catalog check failed (exit ${driftErr.status ?? 1}). Resolve catalog drift before packaging.`
+    );
+  }
+
   // Zip extension files using zip command
   const referenced = [
     ...manifest.content_scripts.flatMap((entry) => entry.js || []),
@@ -48,6 +61,9 @@ try {
     manifest.side_panel.default_path,
     "sidepanel.js",
   ];
+  if (fs.existsSync(path.join(extDir, "lib/workspace-state.js"))) {
+    referenced.push("lib/workspace-state.js");
+  }
   for (const file of referenced) {
     if (!fs.existsSync(path.join(extDir, file))) throw new Error(`Missing manifest asset: ${file}`);
   }

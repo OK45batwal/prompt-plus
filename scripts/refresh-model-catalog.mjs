@@ -3,6 +3,7 @@
  * Re-checks the catalog against official provider metadata.
  *
  *   node scripts/refresh-model-catalog.mjs          # report drift, exit 1 if found
+ *   node scripts/refresh-model-catalog.mjs --check  # explicit check-only mode (exit 1 on drift)
  *   node scripts/refresh-model-catalog.mjs --write  # apply OpenRouter prices/context
  *
  * A failed fetch exits 2 and never modifies the catalog, so the app keeps the last
@@ -15,7 +16,8 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalogPath = path.join(root, "src/lib/models.json");
-const write = process.argv.includes("--write");
+const checkOnly = process.argv.includes("--check");
+const write = !checkOnly && process.argv.includes("--write");
 const today = new Date().toISOString().slice(0, 10);
 
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));

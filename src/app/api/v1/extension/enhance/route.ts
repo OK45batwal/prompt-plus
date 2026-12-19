@@ -24,6 +24,20 @@ import { verifySessionAccount, sessionCheckMessage } from "@/lib/auth/account";
 import { authenticateExtensionBearer } from "@/lib/auth/extension-token";
 import { getExtensionCorsHeaders } from "@/lib/api/extension-cors";
 
+const RETIRED_MODEL_MESSAGE =
+  "This model was retired. Retry with Auto or use Instant.";
+
+function isRetiredModelError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err || "");
+  return /is no longer available|not found|deprecated|\b404\b|model_not_found/i.test(message);
+}
+
+function getModelLabel(modelId: string | undefined | null): string {
+  if (!modelId || modelId === "promptplus-engine") return "Instant";
+  const resolved = resolveModelReference(modelId);
+  return resolved?.name || modelId;
+}
+
 const contextFieldSchema = z
   .union([z.string().max(5000), z.array(z.string().max(1000)).max(50)])
   .optional();
@@ -127,8 +141,14 @@ export async function POST(request: NextRequest) {
     );
   }
   if (catalogModel && catalogModel.availability !== "active") {
+    const isDeprecated = catalogModel.availability === "deprecated";
     return NextResponse.json(
-      { error: `Selected model is unavailable: ${model}` },
+      {
+        error: isDeprecated
+          ? RETIRED_MODEL_MESSAGE
+          : `Selected model is unavailable: ${model}`,
+        ...(isDeprecated ? { errorCode: "model_retired" } : {}),
+      },
       { status: 400, headers: corsHeaders }
     );
   }
@@ -198,6 +218,7 @@ export async function POST(request: NextRequest) {
         data: {
           enhanced: cleanCachedText,
           model: cached.model,
+          modelLabel: getModelLabel(cached.model),
           tokensIn: cached.tokensIn || 0,
           tokensOut: cached.tokensOut || 0,
           provider: "cache",
@@ -222,6 +243,7 @@ export async function POST(request: NextRequest) {
 
   let fallback = false;
   let fallbackReason: string | undefined;
+  let errorCode: string | undefined;
 
   for (const candidate of modelCandidates) {
     try {
@@ -273,17 +295,30 @@ export async function POST(request: NextRequest) {
         })();
       }
 
+      const modelLabel = getModelLabel(response.model);
       return NextResponse.json(
         {
           enhanced: cleanedOutput,
           model: response.model,
+          modelLabel,
           provider: response.provider,
+          data: {
+            enhanced: cleanedOutput,
+            model: response.model,
+            modelLabel,
+            provider: response.provider,
+          },
         },
         { headers: corsHeaders }
       );
     } catch (err) {
       fallback = true;
-      fallbackReason = err instanceof Error ? err.message : "Cloud provider request failed";
+      if (isRetiredModelError(err)) {
+        fallbackReason = RETIRED_MODEL_MESSAGE;
+        errorCode = "model_retired";
+      } else {
+        fallbackReason = err instanceof Error ? err.message : "Cloud provider request failed";
+      }
       console.warn(`[Extension Backend] Candidate ${candidate.model} failed; using deterministic engine.`);
     }
   }
@@ -304,9 +339,16 @@ export async function POST(request: NextRequest) {
     {
       enhanced: result.finalPrompt,
       model: "promptplus-engine",
+      modelLabel: "Instant",
       provider: "engine",
       source: "engine",
-      ...(fallback ? { fallback: true, fallbackReason } : {}),
+      ...(fallback
+        ? {
+            fallback: true,
+            fallbackReason,
+            ...(errorCode ? { errorCode } : {}),
+          }
+        : {}),
     },
     { headers: corsHeaders }
   );
