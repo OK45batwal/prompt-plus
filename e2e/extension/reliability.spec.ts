@@ -431,3 +431,306 @@ test("renders real recentPrompts in Library History without default savedBlocks 
   await popup.locator("#lib-tab-history").click();
   await expect(popup.locator("#cloud-prompts-list")).toContainText("Real Cloud Prompt");
 });
+
+test("model selector sends Auto vs raw model id, displays modelLabel in Cloud source, and handles retired-model 404", async () => {
+  const seenPayloads: Record<string, unknown>[] = [];
+  let callCount = 0;
+  await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    seenPayloads.push(body);
+    callCount++;
+    if (callCount === 1) {
+      await route.fulfill({
+        json: {
+          enhanced: "Auto-routed cloud prompt.",
+          provider: "openai",
+          model: "gpt-4o-mini",
+          modelLabel: "GPT-4o mini",
+          source: "cloud",
+        },
+      });
+      return;
+    }
+    if (callCount === 2) {
+      await route.fulfill({
+        status: 404,
+        json: {
+          errorCode: "model_retired",
+          error: "Model is no longer available",
+        },
+      });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        enhanced: "Retried with Auto prompt.",
+        provider: "openai",
+        model: "gpt-4o",
+        modelLabel: "GPT-4o",
+        source: "cloud",
+      },
+    });
+  });
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+
+  // 1. Default Auto omits `model` and formats `Cloud · <modelLabel>`
+  await popup.locator("#mode-api").click();
+  await popup.locator("#input").fill("Draft a release checklist");
+  await popup.locator("#enhance-btn").click();
+  await expect(popup.locator("#result-source-line")).toContainText("Cloud · GPT-4o mini");
+  expect(seenPayloads[0].model).toBeUndefined();
+
+  // 2. Selecting a raw model id sends it and retired-model 404 shows exact copy + Retry with Auto
+  await popup.locator("#back-to-edit-btn").click();
+  await popup.locator("#tab-btn-settings").click();
+  await popup.locator("#custom-api-key-input").fill("sk-proj-testkey9999");
+  await popup.locator("#save-key-btn").click();
+  const modelSelect = popup.locator("#model-select");
+  const specificValue = await modelSelect.evaluate((sel) => {
+    const select = sel as HTMLSelectElement;
+    const opt = Array.from(select.options).find((o) => o.value && o.value !== "auto");
+    return opt ? opt.value : "";
+  });
+  expect(specificValue).not.toBe("");
+  await modelSelect.selectOption(specificValue);
+
+  await popup.locator("#tab-btn-enhance").click();
+  await popup.locator("#enhance-btn").click();
+  await expect(popup.locator("#cloud-error-banner")).toBeVisible();
+  expect(seenPayloads[1].model).toBe(specificValue);
+  await expect(popup.locator("#cloud-error-text")).toHaveText("This model was retired. Retry with Auto or use Instant.");
+  await expect(popup.locator("#cloud-retry-btn")).toHaveText("Retry with Auto");
+
+  // 3. Clicking Retry with Auto resets model to auto and omits `model` on retry
+  await popup.locator("#cloud-retry-btn").click();
+  await expect(popup.locator("#result-source-line")).toContainText("Cloud · GPT-4o");
+  expect(seenPayloads[2].model).toBeUndefined();
+});
+
+test("hands off popup draft to sidepanel unchanged and rejects late results after edit", async () => {
+  let releaseDelayedResponse!: () => void;
+  const delayedGate = new Promise<void>((resolve) => {
+    releaseDelayedResponse = resolve;
+  });
+
+  await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", async (route) => {
+    await delayedGate;
+    await route.fulfill({
+      json: {
+        enhanced: "Stale late server result that must be rejected.",
+        provider: "openai",
+        model: "gpt-4o",
+        modelLabel: "GPT-4o",
+        source: "cloud",
+      },
+    });
+  });
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.locator("#mode-api").click();
+  await popup.locator("#input").fill("Shared draft for panel handoff");
+  await expect.poll(() =>
+    worker.evaluate("chrome.storage.local.get('pp_workspace_state').then(r => r.pp_workspace_state?.input || '')")
+  ).toBe("Shared draft for panel handoff");
+
+  // Open sidepanel and verify the popup draft arrives unchanged
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.locator("#input")).toHaveValue("Shared draft for panel handoff");
+
+  // Start an in-flight cloud request in popup, then edit input before response returns
+  await popup.locator("#enhance-btn").click();
+  await expect.poll(() =>
+    worker.evaluate("chrome.storage.local.get('pp_workspace_state').then(r => Boolean(r.pp_workspace_state?.pendingRequestId))")
+  ).toBe(true);
+
+  await popup.locator("#input").fill("Newer user edit while request is in flight");
+  await expect.poll(() =>
+    worker.evaluate("chrome.storage.local.get('pp_workspace_state').then(r => r.pp_workspace_state?.input || '')")
+  ).toBe("Newer user edit while request is in flight");
+
+  releaseDelayedResponse();
+  await popup.waitForTimeout(250);
+  // Edited draft must stay intact and late result must not appear
+  await expect(popup.locator("#input")).toHaveValue("Newer user edit while request is in flight");
+  await expect(popup.locator("#panel-result")).toBeHidden();
+  await panel.close();
+  await popup.close();
+});
+
+for (const editor of ["textarea", "contenteditable"]) {
+  test(`guarded Undo in ${editor} preserves newer user typing with copy-original fallback`, async () => {
+    await context.route("https://chatgpt.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<html><body><main><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'">${
+          editor === "textarea"
+            ? '<textarea id="prompt-textarea"></textarea>'
+            : '<div id="prompt-textarea" contenteditable="true" role="textbox" style="min-height:40px"></div>'
+        }<button type="submit">Send</button></form></main></body></html>`,
+      })
+    );
+    await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", (route) =>
+      route.fulfill({
+        json: { enhanced: "Enhanced prompt text", provider: "engine", model: "promptplus-engine", source: "engine" },
+      })
+    );
+    await worker.evaluate("chrome.storage.local.set({ pp_popup_draft: { mode: 'api' } })");
+
+    const page = await context.newPage();
+    await page.goto("https://chatgpt.com/c/guarded-undo");
+    const input = page.locator("#prompt-textarea");
+    const read = () => (editor === "textarea" ? input.inputValue() : input.innerText());
+
+    await input.fill("Original user prompt");
+    await page.locator("#pp-dock-enhance").click();
+    const dialog = page.getByRole("dialog", { name: "Review enhancement" });
+    await expect(dialog).toBeVisible();
+    await dialog.locator("#pp-preview-accept").click();
+    expect(await read()).toBe("Enhanced prompt text");
+
+    // User types newer text after accepting
+    await input.fill("Enhanced prompt text + newer user typing");
+    await page.locator("#pp-enhancement-preview #pp-preview-undo").click();
+
+    // Newer typing must NEVER be overwritten; copy-original fallback is offered
+    expect(await read()).toBe("Enhanced prompt text + newer user typing");
+    await expect(page.locator("#pp-enhancement-preview")).toContainText("Newer edits preserved");
+    await expect(page.locator("#pp-preview-copy-original")).toBeVisible();
+    await page.close();
+  });
+}
+
+test("supports keyboard/focus, 320px narrow width, 200% zoom, and prefers-reduced-motion", async () => {
+  await context.route("https://chatgpt.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<html><body style="margin:0"><main style="height:100px"></main><form style="width:280px;margin:8px"><textarea id="prompt-textarea" style="width:100%"></textarea></form></body></html>`,
+    })
+  );
+
+  // 1. Narrow 320px viewport on chatgpt.com triggers .pp-dock-tight without horizontal overflow
+  const chatPage = await context.newPage();
+  await chatPage.setViewportSize({ width: 320, height: 640 });
+  await chatPage.goto("https://chatgpt.com/c/narrow");
+  const dock = chatPage.locator(".pp-unified-dock");
+  await expect(dock).toBeVisible();
+  await expect(dock).toHaveClass(/pp-dock-tight/);
+  const dockBox = (await dock.boundingBox())!;
+  expect(dockBox.width).toBeLessThanOrEqual(320);
+
+  // 2. Sidepanel at 320px width & 200% zoom (CSS zoom: 2 on 640px viewport) + prefers-reduced-motion
+  const panel = await context.newPage();
+  await panel.emulateMedia({ reducedMotion: "reduce" });
+  await panel.setViewportSize({ width: 320, height: 640 });
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.locator("#input")).toBeVisible();
+  await expect(panel.locator("#enhance-btn")).toBeVisible();
+  const hasHorizontalOverflow = await panel.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  expect(hasHorizontalOverflow).toBe(false);
+
+  // Verify reduced-motion CSS applies
+  const animDuration = await panel.locator("#enhance-btn").evaluate((el) => getComputedStyle(el).transitionDuration);
+  expect(parseFloat(animDuration)).toBeLessThanOrEqual(0.02);
+
+  // Verify 200% zoom keeps #enhance-btn reachable and clickable
+  await panel.setViewportSize({ width: 640, height: 800 });
+  await panel.evaluate(() => { (document.documentElement.style as CSSStyleDeclaration & { zoom: string }).zoom = "2"; });
+  await expect(panel.locator("#enhance-btn")).toBeVisible();
+
+  // 3. Keyboard/focus navigation in popup.html
+  const popup = await context.newPage();
+  await popup.emulateMedia({ reducedMotion: "reduce" });
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.locator("#input").focus();
+  await expect(popup.locator("#input")).toBeFocused();
+  await popup.keyboard.press("Tab");
+  const activeTag = await popup.evaluate(() => document.activeElement?.tagName || "");
+  expect(["BUTTON", "TEXTAREA", "SELECT", "A"]).toContain(activeTag);
+
+  await popup.close();
+  await panel.close();
+  await chatPage.close();
+});
+
+const ADAPTER_FIXTURES = [
+  {
+    name: "chatgpt",
+    url: "https://chatgpt.com/c/adapter-check",
+    html: `<html><body><main><div data-message-author-role="user">Hi</div><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'"><textarea id="prompt-textarea"></textarea></form></main></body></html>`,
+    inputSelector: "#prompt-textarea",
+    isTextarea: true,
+  },
+  {
+    name: "claude",
+    url: "https://claude.ai/new",
+    html: `<html><body><main><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'"><div class="ProseMirror" contenteditable="true" role="textbox" style="min-height:40px"></div></form></main></body></html>`,
+    inputSelector: "div[contenteditable='true'].ProseMirror",
+    isTextarea: false,
+  },
+  {
+    name: "gemini",
+    url: "https://gemini.google.com/app",
+    html: `<html><body><main><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'"><rich-textarea><div class="ql-editor" contenteditable="true" style="min-height:40px"></div></rich-textarea></form></main></body></html>`,
+    inputSelector: "rich-textarea .ql-editor",
+    isTextarea: false,
+  },
+  {
+    name: "deepseek",
+    url: "https://chat.deepseek.com/",
+    html: `<html><body><main><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'"><textarea id="chat-input"></textarea></form></main></body></html>`,
+    inputSelector: "textarea#chat-input",
+    isTextarea: true,
+  },
+  {
+    name: "grok",
+    url: "https://grok.com/",
+    html: `<html><body><main><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'"><textarea placeholder="Ask Grok anything"></textarea></form></main></body></html>`,
+    inputSelector: "textarea[placeholder*='Ask Grok']",
+    isTextarea: true,
+  },
+  {
+    name: "perplexity",
+    url: "https://www.perplexity.ai/",
+    html: `<html><body><main><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'"><textarea placeholder="Ask anything..."></textarea></form></main></body></html>`,
+    inputSelector: "textarea[placeholder*='Ask anything']",
+    isTextarea: true,
+  },
+];
+
+for (const fixture of ADAPTER_FIXTURES) {
+  test(`mounts dock and inserts into ${fixture.name} without submitting`, async () => {
+    const originPattern = new URL(fixture.url).origin + "/**";
+    await context.route(originPattern, (route) =>
+      route.fulfill({ contentType: "text/html", body: fixture.html })
+    );
+    const page = await context.newPage();
+    await page.goto(fixture.url);
+    await expect(page.locator(".pp-unified-dock")).toBeVisible();
+    await expect(page.locator("#pp-dock-runway")).toBeVisible();
+
+    const tabId = await worker.evaluate(
+      `chrome.tabs.query({}).then(tabs => tabs.find(t => t.url.startsWith('${new URL(fixture.url).origin}')).id)`
+    );
+    const res = (await worker.evaluate(
+      `chrome.tabs.sendMessage(${tabId}, {action:'injectEnhanced', enhanced:'Verified ${fixture.name} prompt'})`
+    )) as { success: boolean };
+    expect(res.success).toBe(true);
+
+    const dialog = page.getByRole("dialog", { name: "Review enhancement" });
+    await expect(dialog).toBeVisible();
+    await dialog.locator("#pp-preview-accept").click();
+
+    const input = page.locator(fixture.inputSelector);
+    if (fixture.isTextarea) {
+      await expect(input).toHaveValue(`Verified ${fixture.name} prompt`);
+    } else {
+      await expect(input).toHaveText(`Verified ${fixture.name} prompt`);
+    }
+    await expect(page.locator("body")).not.toHaveAttribute("data-submitted", "yes");
+    await page.close();
+  });
+}

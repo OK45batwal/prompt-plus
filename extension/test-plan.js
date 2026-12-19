@@ -319,6 +319,178 @@ assert(backgroundJs.includes("url.hash = params.toString()"), "openInWebStudio p
 assert(!backgroundJs.includes("url.search = params.toString()"), "openInWebStudio does not put prompt text in the query string");
 
 // -------------------------------------------------------------------
+// TEST SUITE 8: P4 Release Hardening (Models, Workspace State, Guarded Undo, A11y, Adapters)
+// -------------------------------------------------------------------
+console.log("\nTEST SUITE 8: P4 Release Hardening Contracts");
+
+// 1. Model selector, modelLabel formatting, and retired-model 404 copy
+assert(popupHtml.includes('id="model-select"'), "popup.html renders #model-select");
+assert(popupJs.includes('action: "getCatalogModels"') && popupJs.includes("Auto (Recommended)"), "popup.js populates #model-select from catalog with Auto (Recommended)");
+assert(popupJs.includes('selectedModel && selectedModel !== "auto"'), "popup.js omits model when Auto is selected and sends raw model id otherwise");
+assert(backgroundJs.includes('requestedModel.toLowerCase() !== "auto"'), "background.js omits model when Auto is selected");
+assert(popupJs.includes("Cloud · ${modelDisplay}") || popupJs.includes("`Cloud · ${"), "popup.js formats cloud source with modelLabel");
+assert(sidepanelJs.includes("`Cloud · ${"), "sidepanel.js formats cloud source with modelLabel");
+assert(contentCode.includes("`Cloud · ${"), "content.js formats cloud source with modelLabel");
+const retiredCopy = "This model was retired. Retry with Auto or use Instant.";
+assert(popupJs.includes(retiredCopy), "popup.js displays exact retired-model 404 copy");
+assert(sidepanelJs.includes(retiredCopy), "sidepanel.js displays exact retired-model 404 copy");
+assert(contentCode.includes(retiredCopy), "content.js displays exact retired-model 404 copy");
+
+// 2. Shared workspace-state.js runtime & wiring checks
+const wsPath = path.join(__dirname, "lib", "workspace-state.js");
+assert(fs.existsSync(wsPath), "extension/lib/workspace-state.js exists");
+const wsCode = fs.readFileSync(wsPath, "utf8");
+const wsGlobal = {};
+const wsModule = { exports: {} };
+new Function("global", "module", "exports", wsCode)(wsGlobal, wsModule, wsModule.exports);
+const ws = wsModule.exports || wsGlobal.PromptPlusWorkspaceState;
+assert(typeof ws.createEmptyState === "function" && typeof ws.bumpRevision === "function", "workspace-state.js exports createEmptyState and bumpRevision");
+assert(typeof ws.canApplyUpdate === "function" && typeof ws.canAcceptResult === "function", "workspace-state.js exports canApplyUpdate and canAcceptResult");
+assert(typeof ws.migrateLegacyDrafts === "function", "workspace-state.js exports migrateLegacyDrafts");
+
+const baseWs = ws.createEmptyState({ input: "Draft v1", tone: "code", mode: "api", model: "auto" });
+const rev1 = ws.bumpRevision(baseWs, { pendingRequestId: "req_1" });
+assert(rev1.revision === 1, "bumpRevision increments revision monotonically");
+assert(ws.canApplyUpdate(rev1, { baseRevision: 1 }) === true, "canApplyUpdate accepts matching baseRevision");
+assert(ws.canApplyUpdate(rev1, { baseRevision: 0 }) === false, "canApplyUpdate rejects stale baseRevision");
+assert(ws.canAcceptResult(rev1, 1, "req_1") === true, "canAcceptResult accepts matching revision and pendingRequestId");
+const rev2 = ws.bumpRevision(rev1, { input: "Draft v2 edited" });
+assert(ws.canAcceptResult(rev2, 1, "req_1") === false, "canAcceptResult rejects late result after draft revision advanced");
+const cancelled = ws.bumpRevision(rev1, { pendingRequestId: null });
+assert(ws.canAcceptResult(cancelled, 1, "req_1") === false, "canAcceptResult rejects late result after pendingRequestId was cleared");
+const migrated = ws.migrateLegacyDrafts(
+  { input: "Popup draft", updatedAt: 100 },
+  { input: "Panel draft", updatedAt: 200 }
+);
+assert(migrated.state.input === "Panel draft" && migrated.conflict === false, "migrateLegacyDrafts picks newer draft when timestamps exist");
+const conflictMigrated = ws.migrateLegacyDrafts({ input: "Popup draft" }, { input: "Panel draft" });
+assert(conflictMigrated.conflict === true && conflictMigrated.recoverable.length === 2, "migrateLegacyDrafts preserves both drafts on timestamp tie/missing");
+
+assert(popupHtml.includes("lib/workspace-state.js"), "popup.html loads lib/workspace-state.js");
+assert(sidepanelHtml.includes("lib/workspace-state.js"), "sidepanel.html loads lib/workspace-state.js");
+assert(backgroundJs.includes('request.action === "getWorkspaceState"') && backgroundJs.includes('request.action === "updateWorkspaceState"') && backgroundJs.includes('request.action === "handoffToPanel"'), "background.js handles getWorkspaceState, updateWorkspaceState, and handoffToPanel");
+
+// 3. Guarded Undo in content.js
+assert(contentCode.includes("Newer edits preserved"), "content.js renders 'Newer edits preserved' when Undo is blocked by newer typing");
+assert(contentCode.includes("pp-preview-copy-original"), "content.js offers #pp-preview-copy-original fallback when Undo is guarded");
+assert(contentCode.includes("getText(input) !== applied"), "content.js checks getText(input) !== applied before overwriting on Undo");
+
+// 4. Narrow width (320px) & prefers-reduced-motion checks
+assert(contentCode.includes("pp-dock-tight") && contentCode.includes("availableWidth <= 320"), "content.js toggles .pp-dock-tight at <= 320px");
+assert(popupHtml.includes("@media (prefers-reduced-motion: reduce)"), "popup.html respects prefers-reduced-motion");
+assert(sidepanelHtml.includes("@media (prefers-reduced-motion: reduce)"), "sidepanel.html respects prefers-reduced-motion");
+assert(contentCode.includes("@media (prefers-reduced-motion: reduce)"), "content.js respects prefers-reduced-motion");
+
+// 5. All 6 in-page adapters host detect() + mock DOM extraction + web-bridge/background contracts
+const adapterContracts = [
+  {
+    file: "chatgpt.js",
+    host: "chatgpt.com",
+    wrongHost: "example.com",
+    inputSelector: "#prompt-textarea",
+    inputText: "Explain React Server Components",
+    turnEls: [
+      { attr: { "data-message-author-role": "user" }, text: "Hello GPT" },
+      { attr: { "data-message-author-role": "assistant" }, text: "Hi there" },
+    ],
+  },
+  {
+    file: "claude.js",
+    host: "claude.ai",
+    wrongHost: "chatgpt.com",
+    inputSelector: "div[contenteditable='true'].ProseMirror",
+    inputText: "Review this TypeScript type",
+    turnEls: [
+      { attr: {}, className: "UserMessage", text: "Hello Claude" },
+      { attr: {}, className: "font-claude-message", text: "Happy to help" },
+    ],
+  },
+  {
+    file: "gemini.js",
+    host: "gemini.google.com",
+    wrongHost: "claude.ai",
+    inputSelector: "rich-textarea .ql-editor",
+    inputText: "Summarize this PDF",
+    turnEls: [
+      { tagName: "USER-QUERY", className: "user-query-container", text: "Hello Gemini" },
+      { tagName: "MODEL-RESPONSE", className: "model-response-container", text: "Here is the summary" },
+    ],
+  },
+  {
+    file: "deepseek.js",
+    host: "chat.deepseek.com",
+    wrongHost: "gemini.google.com",
+    inputSelector: "textarea#chat-input",
+    inputText: "Optimize SQL query",
+    turnEls: [
+      { className: "chat-message user", text: "Hello DeepSeek" },
+      { className: "chat-message assistant", text: "Query plan looks good" },
+    ],
+  },
+  {
+    file: "grok.js",
+    host: "grok.com",
+    wrongHost: "chat.deepseek.com",
+    inputSelector: "textarea[placeholder*='Ask Grok']",
+    inputText: "Analyze market trend",
+    turnEls: [
+      { className: "message-row user", text: "Hello Grok" },
+      { className: "message-row", text: "Here is the analysis" },
+    ],
+  },
+  {
+    file: "perplexity.js",
+    host: "www.perplexity.ai",
+    wrongHost: "grok.com",
+    inputSelector: "textarea[placeholder*='Ask anything']",
+    inputText: "Cite recent papers",
+    turnEls: [
+      { className: "border-borderMain query", text: "Hello Perplexity" },
+      { className: "answer-wrapper", text: "According to recent sources" },
+    ],
+  },
+];
+
+for (const c of adapterContracts) {
+  const code = fs.readFileSync(path.join(__dirname, "adapters", c.file), "utf8");
+  const mod = { exports: {} };
+  global.window = { location: { hostname: c.host, pathname: "/", search: "" } };
+  global.document = {
+    querySelector: (sel) => {
+      if (sel.includes(c.inputSelector.split(",")[0].trim()) || sel.includes("textarea") || sel.includes("contenteditable")) {
+        return { value: c.inputText, innerText: c.inputText };
+      }
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      if (sel.includes("message") || sel.includes("user-query") || sel.includes("border-borderMain") || sel.includes("chat-message") || sel.includes("response")) {
+        return c.turnEls.map((t) => ({
+          tagName: t.tagName || "DIV",
+          className: t.className || "",
+          innerText: t.text,
+          textContent: t.text,
+          getAttribute: (k) => (t.attr && t.attr[k]) || null,
+          querySelector: () => null,
+          closest: () => null,
+        }));
+      }
+      return [];
+    },
+  };
+  new Function("global", "module", "exports", code)(global.window, mod, mod.exports);
+  const adapter = mod.exports;
+  assert(adapter.detect() === true, `Adapter ${c.file} detect() returns true for ${c.host}`);
+  global.window.location.hostname = c.wrongHost;
+  assert(adapter.detect() === false, `Adapter ${c.file} detect() returns false for ${c.wrongHost}`);
+  assert(adapter.getPromptInput() === c.inputText, `Adapter ${c.file} getPromptInput() reads mock DOM input`);
+  const extractedTurns = adapter.getConversationTurns();
+  assert(extractedTurns.length === 2 && extractedTurns[0].role === "user" && extractedTurns[1].role === "assistant", `Adapter ${c.file} getConversationTurns() extracts user + assistant turns`);
+}
+
+assert(webBridgeJs.includes("promptplus:extension_ready") && webBridgeJs.includes("promptplus:request_sync") && webBridgeJs.includes("if (!data?.authenticated) return;"), "web-bridge.js announces extension_ready, listens for request_sync, and guards unauthenticated responses");
+assert(backgroundJs.includes('request.action === "getCatalogModels"') && backgroundJs.includes('request.action === "saveSessionFromWeb"') && backgroundJs.includes("isTrustedWebSender(sender)"), "background.js handles catalog and trusted web-bridge session actions");
+
+// -------------------------------------------------------------------
 // SUMMARY
 // -------------------------------------------------------------------
 console.log("\n==================================================");

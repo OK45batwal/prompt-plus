@@ -381,6 +381,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const clearPendingSession = async (resultPayload) => {
           if (!requestId) return;
           await sessionStorageSet({ [PENDING_ENHANCE_SESSION_KEY]: null });
+          if (!resultPayload?.enhanced) return;
           await queueWorkspaceState(async () => {
             const ws = getWorkspaceStateUtils();
             const stored = await localStorageGet(WORKSPACE_STATE_KEY);
@@ -388,20 +389,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             if (!rawCurrent || typeof rawCurrent !== "object") return;
             const current = ws.normalizeState(rawCurrent);
             const targetRev = draftRevision !== null ? draftRevision : current.revision;
-            if (resultPayload && ws.canAcceptResult(current, targetRev, requestId)) {
+            if (ws.canAcceptResult(current, targetRev, requestId)) {
               const nextState = ws.bumpRevision(current, {
                 result: resultPayload.enhanced,
                 resultRevision: current.revision,
-                resultSource: resultPayload.source,
+                resultSource: resultPayload.source || "",
                 fallbackReason: resultPayload.fallbackReason || "",
                 pendingRequestId: null,
-              });
-              await localStorageSet({ [WORKSPACE_STATE_KEY]: nextState });
-              chrome.runtime.sendMessage({ action: "workspaceStateChanged", state: nextState }).catch(() => {});
-            } else if (current.pendingRequestId === requestId) {
-              const nextState = ws.bumpRevision(current, {
-                pendingRequestId: null,
-                ...(resultPayload?.error ? { fallbackReason: resultPayload.error } : {}),
               });
               await localStorageSet({ [WORKSPACE_STATE_KEY]: nextState });
               chrome.runtime.sendMessage({ action: "workspaceStateChanged", state: nextState }).catch(() => {});
@@ -512,9 +506,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             const local = !engine && (providerUsed === "local" || /algorithmic|promptplus-v2/.test(modelUsed) || url.includes("/v2/extension/"));
             const sourceUsed = engine ? "engine" : local ? "local-template" : "llm";
 
+            const formattedSource = engine
+              ? "Deterministic engine"
+              : local
+                ? "Local template (offline)"
+                : modelLabel
+                  ? `Cloud · ${modelLabel}`
+                  : `Cloud model${providerUsed ? ` (${providerUsed})` : ""}`;
+
             await clearPendingSession({
               enhanced: enhancedText,
-              source: sourceUsed,
+              source: formattedSource,
               fallbackReason,
             });
 

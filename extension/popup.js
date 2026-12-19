@@ -362,6 +362,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function persistWorkspacePatch(patch) {
+    if (draftSaveTimer) {
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+    }
     workspaceWriteQueue = workspaceWriteQueue.then(() => new Promise((resolve) => {
       try {
         chrome.runtime?.sendMessage(
