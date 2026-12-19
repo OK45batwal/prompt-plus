@@ -106,6 +106,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const disconnectBtn = document.getElementById("disconnect-btn");
   const detectedProviderBadge = document.getElementById("detected-provider-badge");
   const providerSelect = document.getElementById("provider-select");
+  const modelSelect = document.getElementById("model-select");
   const storedKeyRow = document.getElementById("stored-key-row");
   const storedKeyMasked = document.getElementById("stored-key-masked");
   const replaceKeyBtn = document.getElementById("replace-key-btn");
@@ -118,8 +119,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const bridgeSendAll = document.getElementById("bridge-send-all");
   const contextPickerBtn = document.getElementById("context-picker-btn");
   const contextPickerCount = document.getElementById("context-picker-count");
-  const quickRecentBtn = document.getElementById("quick-recent-btn");
-  const quickStudioBtn = document.getElementById("quick-studio-btn");
   const openPanelBtn = document.getElementById("open-panel-btn");
 
   let currentMode = "algo";
@@ -135,6 +134,35 @@ document.addEventListener("DOMContentLoaded", () => {
   let compileStartTime = 0;
   let liveTokenData = null;
   let cloudPrompts = [];
+  let catalogModelsByProvider = null;
+  let selectedModel = "auto";
+  let savedProvider = "";
+  let retryWithAutoPending = false;
+  let activeRequestId = null;
+  let draftSaveTimer = null;
+  let workspaceWriteQueue = Promise.resolve();
+
+  const wsUtils = window.PromptPlusWorkspaceState || null;
+  const normalizeWs = (s) => (wsUtils ? wsUtils.normalizeState(s) : (s || {}));
+  let workspaceState = wsUtils
+    ? wsUtils.createEmptyState({ tone: "human" })
+    : {
+        version: 1,
+        revision: 0,
+        updatedAt: null,
+        input: "",
+        tone: "human",
+        context: [],
+        mode: "algo",
+        provider: null,
+        model: "auto",
+        result: "",
+        resultRevision: null,
+        resultSource: "",
+        fallbackReason: "",
+        pendingRequestId: null,
+        handoffSource: null,
+      };
 
   let contextRules = [
     { id: "react_tailwind", name: "Next.js 16 + Tailwind CSS v4", desc: "Production React 19 rules, responsive styling, anti-slop guidelines", active: true },
@@ -312,25 +340,84 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   } catch {}
 
-  // ---------- 2. Draft persistence (mode, tone, context, input, result) ----------
-  const DRAFT_KEY = "pp_popup_draft";
+  // ---------- 2. Shared workspace state (mode, tone, context, input, model, result, pendingRequestId) ----------
+  function getActiveContextIds() {
+    return contextRules.filter((r) => r.active).map((r) => r.id);
+  }
 
-  function saveDraft() {
+  function buildWorkspacePatch(extra = {}) {
     const resultVisible = !!(panelResult && panelResult.style.display !== "none");
-    try {
-      chrome.storage.local.set({
-        [DRAFT_KEY]: {
-          input: input ? input.value : "",
-          mode: currentMode,
-          tone: currentTone,
-          context: contextRules.map((r) => ({ id: r.id, active: r.active })),
-          result: resultVisible ? (enhancedResult || "") : "",
-          raw: rawPromptMemory || "",
-          source: resultVisible ? (lastResultSource || "") : "",
-          fallbackReason: resultVisible ? (lastFallbackReason || "") : "",
-        },
-      });
-    } catch {}
+    return {
+      input: input ? input.value : "",
+      mode: currentMode,
+      tone: currentTone,
+      context: getActiveContextIds(),
+      model: selectedModel || "auto",
+      result: resultVisible ? (enhancedResult || "") : (extra.result !== undefined ? extra.result : ""),
+      resultRevision: resultVisible ? (workspaceState?.resultRevision ?? workspaceState?.revision ?? null) : (extra.resultRevision !== undefined ? extra.resultRevision : null),
+      resultSource: resultVisible ? (lastResultSource || "") : (extra.resultSource !== undefined ? extra.resultSource : ""),
+      fallbackReason: resultVisible ? (lastFallbackReason || "") : (extra.fallbackReason !== undefined ? extra.fallbackReason : ""),
+      ...extra,
+    };
+  }
+
+  function persistWorkspacePatch(patch) {
+    workspaceWriteQueue = workspaceWriteQueue.then(() => new Promise((resolve) => {
+      try {
+        chrome.runtime?.sendMessage(
+          {
+            action: "updateWorkspaceState",
+            baseRevision: workspaceState?.revision ?? 0,
+            patch,
+          },
+          (res) => {
+            if (chrome.runtime?.lastError) {
+              resolve({ success: false });
+              return;
+            }
+            if (res?.state) {
+              workspaceState = normalizeWs(res.state);
+            }
+            if (res?.stale && res.state) {
+              // Retry once against the latest revision so local user edits are not dropped
+              chrome.runtime?.sendMessage(
+                {
+                  action: "updateWorkspaceState",
+                  baseRevision: workspaceState.revision,
+                  patch,
+                },
+                (retryRes) => {
+                  if (!chrome.runtime?.lastError && retryRes?.state) {
+                    workspaceState = normalizeWs(retryRes.state);
+                  }
+                  resolve(retryRes || { success: false });
+                }
+              );
+              return;
+            }
+            resolve(res || { success: false });
+          }
+        );
+      } catch {
+        resolve({ success: false });
+      }
+    }));
+    return workspaceWriteQueue;
+  }
+
+  function saveDraft({ immediate = false, extra = {} } = {}) {
+    if (draftSaveTimer) {
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+    }
+    if (immediate) {
+      return persistWorkspacePatch(buildWorkspacePatch(extra));
+    }
+    draftSaveTimer = setTimeout(() => {
+      draftSaveTimer = null;
+      void persistWorkspacePatch(buildWorkspacePatch(extra));
+    }, 150);
+    return Promise.resolve({ success: true });
   }
 
   function autoFillFromActiveTab() {
@@ -350,42 +437,84 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch {}
   }
 
+  function setButtonLoadingState(isLoading) {
+    if (!enhanceBtn) return;
+    if (isLoading) {
+      enhanceBtn.disabled = true;
+      enhanceBtn.classList.remove("is-success");
+      enhanceBtn.classList.add("is-loading");
+      if (btnText) btnText.textContent = "Enhancing…";
+    } else {
+      enhanceBtn.disabled = false;
+      enhanceBtn.classList.remove("is-loading");
+      if (btnTimer) btnTimer.style.display = "none";
+      updateEnhanceButtonLabel();
+    }
+  }
+
+  function applyWorkspaceState(rawState, { isRemoteUpdate = false } = {}) {
+    if (!rawState || typeof rawState !== "object") return;
+    const prevRevision = workspaceState?.resultRevision;
+    const prevPending = activeRequestId;
+    const state = normalizeWs(rawState);
+    workspaceState = state;
+
+    if (state.mode && MODE_NAMES[state.mode]) {
+      setMode(state.mode, { persist: false });
+    }
+    if (state.updatedAt !== null || state.revision > 0) {
+      const activeIds = Array.isArray(state.context) ? state.context : [];
+      contextRules.forEach((rule) => {
+        rule.active = activeIds.includes(rule.id);
+      });
+      updateContextPicker();
+    }
+    if (state.tone && TONE_LABELS[state.tone]) {
+      currentTone = state.tone;
+      document.querySelectorAll(".tone-pill-btn, .tone-chip").forEach((c) => {
+        c.classList.toggle("active", c.getAttribute("data-tone") === state.tone);
+      });
+    }
+    if (state.model) {
+      selectedModel = state.model;
+      populateModelSelect();
+    }
+    if (input && (!isRemoteUpdate || input.value !== state.input)) {
+      input.value = state.input || "";
+      updateTokenMetrics();
+    }
+    if (state.input) {
+      rawPromptMemory = state.input;
+    }
+
+    if (state.pendingRequestId) {
+      activeRequestId = state.pendingRequestId;
+      setButtonLoadingState(true);
+    } else if (prevPending && !state.pendingRequestId) {
+      activeRequestId = null;
+      if (compileTimerInterval) clearInterval(compileTimerInterval);
+      setButtonLoadingState(false);
+    }
+
+    if (state.result && (!isRemoteUpdate || state.result !== enhancedResult || state.resultRevision !== prevRevision)) {
+      lastResultSource = state.resultSource || "";
+      lastFallbackReason = state.fallbackReason || "";
+      showResultView(state.result, "", lastResultSource, lastFallbackReason, { persist: false });
+    } else if (!isRemoteUpdate && !state.result && !state.input?.trim()) {
+      autoFillFromActiveTab();
+    } else if (isRemoteUpdate && !state.pendingRequestId && !state.result && state.fallbackReason) {
+      showCloudError(state.fallbackReason);
+    }
+  }
+
   function restoreDraft() {
     try {
-      chrome.storage.local.get(DRAFT_KEY, (data) => {
-        const draft = data?.[DRAFT_KEY];
-        if (!draft) {
+      chrome.runtime?.sendMessage({ action: "getWorkspaceState" }, (res) => {
+        if (chrome.runtime?.lastError || !res?.success || !res.state) {
           autoFillFromActiveTab();
           return;
         }
-        if (draft.mode && MODE_NAMES[draft.mode]) {
-          setMode(draft.mode, { persist: false });
-        }
-        if (Array.isArray(draft.context)) {
-          draft.context.forEach((saved) => {
-            const rule = contextRules.find((r) => r.id === saved.id);
-            if (rule) rule.active = !!saved.active;
-          });
-          updateContextPicker();
-        }
-        if (draft.tone && TONE_LABELS[draft.tone]) {
-          currentTone = draft.tone;
-          document.querySelectorAll(".tone-pill-btn, .tone-chip").forEach((c) => {
-            c.classList.toggle("active", c.getAttribute("data-tone") === draft.tone);
-          });
-        }
-        if (draft.input && input && !input.value.trim()) {
-          input.value = draft.input;
-          input.dispatchEvent(new Event("input"));
-        }
-        if (draft.raw) rawPromptMemory = draft.raw;
-        if (draft.result) {
-          lastResultSource = draft.source || "";
-          lastFallbackReason = draft.fallbackReason || "";
-          showResultView(draft.result, "", lastResultSource, lastFallbackReason);
-        } else {
-          autoFillFromActiveTab();
-        }
+        applyWorkspaceState(res.state, { isRemoteUpdate: false });
       });
     } catch {
       autoFillFromActiveTab();
@@ -396,6 +525,10 @@ document.addEventListener("DOMContentLoaded", () => {
     chrome.runtime?.onMessage.addListener((msg) => {
       if ((msg.action === "tokenStateUpdate" || msg.action === "tokenUpdate") && (msg.data || msg.platform)) {
         applyLiveTokenState(msg.data || msg);
+      } else if (msg.action === "workspaceStateChanged" && msg.state) {
+        if ((msg.state.revision ?? 0) > (workspaceState?.revision ?? -1)) {
+          applyWorkspaceState(msg.state, { isRemoteUpdate: true });
+        }
       }
     });
   } catch {}
@@ -533,15 +666,20 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   contextPickerBtn?.addEventListener("click", () => switchTab(tabBtnContext, panelContext));
-  quickRecentBtn?.addEventListener("click", () => {
-    setLibraryTab("history");
-    switchTab(tabBtnLibrary, panelLibrary);
-  });
 
   if (openPanelBtn && chrome.sidePanel?.open) {
     openPanelBtn.hidden = false;
     openPanelBtn.addEventListener("click", () => {
-      saveDraft();
+      if (draftSaveTimer) {
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = null;
+      }
+      chrome.runtime.sendMessage({
+        action: "handoffToPanel",
+        baseRevision: workspaceState?.revision ?? 0,
+        source: "popup",
+        patch: buildWorkspacePatch(),
+      });
       chrome.sidePanel
         .open({ windowId: chrome.windows.WINDOW_ID_CURRENT })
         .catch(() => showToast("This page cannot show the side panel.", true));
@@ -807,13 +945,91 @@ document.addEventListener("DOMContentLoaded", () => {
   syncWithWebPlatform();
 
   // ---------- 9. Settings & Key Card ----------
+  function isCatalogModelActive(m) {
+    return Boolean(m && typeof m.id === "string" && m.id.trim() && m.active !== false && !m.retired && m.status !== "retired");
+  }
+
+  function getEffectiveProviderForModels() {
+    if (providerSelect?.value && providerSelect.value !== "auto") {
+      return providerSelect.value;
+    }
+    const typedProvider = customApiKeyInput?.value ? detectProvider(customApiKeyInput.value) : "";
+    if (typedProvider) return typedProvider;
+    return savedProvider || "";
+  }
+
+  function populateModelSelect() {
+    if (!modelSelect) return;
+    const provider = getEffectiveProviderForModels();
+    const targetValue = selectedModel || "auto";
+
+    modelSelect.innerHTML = "";
+    const autoOpt = document.createElement("option");
+    autoOpt.value = "auto";
+    autoOpt.textContent = "Auto (Recommended)";
+    modelSelect.appendChild(autoOpt);
+
+    const addedIds = new Set(["auto"]);
+    if (catalogModelsByProvider && typeof catalogModelsByProvider === "object") {
+      if (provider && Array.isArray(catalogModelsByProvider[provider])) {
+        catalogModelsByProvider[provider].filter(isCatalogModelActive).forEach((m) => {
+          if (addedIds.has(m.id)) return;
+          addedIds.add(m.id);
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = m.name || m.label || m.id;
+          modelSelect.appendChild(opt);
+        });
+      } else {
+        Object.entries(catalogModelsByProvider).forEach(([prov, list]) => {
+          if (!Array.isArray(list)) return;
+          list.filter(isCatalogModelActive).forEach((m) => {
+            if (addedIds.has(m.id)) return;
+            addedIds.add(m.id);
+            const opt = document.createElement("option");
+            opt.value = m.id;
+            opt.textContent = `${PROVIDER_LABELS[prov] || prov} · ${m.name || m.label || m.id}`;
+            modelSelect.appendChild(opt);
+          });
+        });
+      }
+    }
+
+    if (targetValue && !addedIds.has(targetValue)) {
+      const customOpt = document.createElement("option");
+      customOpt.value = targetValue;
+      customOpt.textContent = targetValue;
+      modelSelect.appendChild(customOpt);
+    }
+
+    modelSelect.value = targetValue;
+  }
+
+  function loadCatalogModels() {
+    try {
+      chrome.runtime.sendMessage({ action: "getCatalogModels" }, (res) => {
+        if (chrome.runtime?.lastError) return;
+        if (res?.modelsByProvider && typeof res.modelsByProvider === "object") {
+          catalogModelsByProvider = res.modelsByProvider;
+          populateModelSelect();
+        }
+      });
+    } catch {}
+  }
+
   function renderKeyCardMeta(meta) {
     const hasKey = !!(meta?.hasKey || meta?.maskedKey);
     const provider = meta?.provider || "";
+    savedProvider = provider || "";
+    if (meta?.model) {
+      selectedModel = meta.model;
+    }
 
     if (providerSelect && provider && PROVIDER_LABELS[provider]) {
       providerSelect.value = provider;
     }
+
+    populateModelSelect();
 
     if (detectedProviderBadge) {
       detectedProviderBadge.textContent = provider
@@ -835,8 +1051,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  loadCatalogModels();
+  try {
+    chrome.runtime.sendMessage({ action: "getApiKeyMeta" }, (meta) => {
+      if (!chrome.runtime?.lastError && meta) {
+        renderKeyCardMeta(meta);
+      }
+    });
+  } catch {}
+
   function renderSettings() {
     updateHealthDisplay();
+    loadCatalogModels();
     chrome.storage.local.get("pp_web_session", (data) => {
       const authData = data?.pp_web_session;
       applyAccountHeader(authData);
@@ -896,17 +1122,25 @@ document.addEventListener("DOMContentLoaded", () => {
           : "No key";
     }
     if (detected && providerSelect && providerSelect.value === "auto") {
-      // Keep auto-detect visual feedback without forcing override
+      populateModelSelect();
     }
   });
 
   providerSelect?.addEventListener("change", () => {
     const chosen = providerSelect.value;
+    savedProvider = chosen && chosen !== "auto" ? chosen : "";
+    populateModelSelect();
     if (chosen && chosen !== "auto") {
-      chrome.runtime.sendMessage({ action: "saveApiKey", provider: chosen, keepExistingKey: true }, () => {
+      chrome.runtime.sendMessage({ action: "saveApiKey", provider: chosen, model: selectedModel || "auto", keepExistingKey: true }, () => {
         if (detectedProviderBadge) detectedProviderBadge.textContent = PROVIDER_LABELS[chosen] || chosen;
       });
     }
+  });
+
+  modelSelect?.addEventListener("change", () => {
+    selectedModel = modelSelect.value || "auto";
+    chrome.runtime.sendMessage({ action: "saveSettings", model: selectedModel });
+    saveDraft({ immediate: true, extra: { model: selectedModel } });
   });
 
   replaceKeyBtn?.addEventListener("click", () => {
@@ -959,7 +1193,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const chosenProvider = providerSelect?.value && providerSelect.value !== "auto"
       ? providerSelect.value
       : detectProvider(rawKey);
-    chrome.runtime.sendMessage({ action: "saveApiKey", apiKey: rawKey, provider: chosenProvider }, (r) => {
+    const chosenModel = modelSelect?.value || selectedModel || "auto";
+    chrome.runtime.sendMessage({ action: "saveApiKey", apiKey: rawKey, provider: chosenProvider, model: chosenModel }, (r) => {
       if (r?.success) {
         if (customApiKeyInput) customApiKeyInput.value = "";
         renderSettings();
@@ -1237,17 +1472,34 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function showCloudError(message) {
-    if (cloudErrorText) cloudErrorText.textContent = message || "Cloud enhancement failed.";
+  function showCloudError(message, { retired = false } = {}) {
+    retryWithAutoPending = Boolean(retired);
+    if (cloudRetryBtn) {
+      cloudRetryBtn.textContent = retryWithAutoPending ? "Retry with Auto" : "Retry";
+    }
+    if (cloudErrorText) {
+      cloudErrorText.textContent = retired
+        ? "This model was retired. Retry with Auto or use Instant."
+        : (message || "Cloud enhancement failed.");
+    }
     if (cloudErrorBanner) cloudErrorBanner.classList.add("is-visible");
   }
 
   function hideCloudError() {
+    retryWithAutoPending = false;
+    if (cloudRetryBtn) cloudRetryBtn.textContent = "Retry";
     if (cloudErrorBanner) cloudErrorBanner.classList.remove("is-visible");
   }
 
-  cloudRetryBtn?.addEventListener("click", () => {
+  cloudRetryBtn?.addEventListener("click", async () => {
+    const shouldResetAuto = retryWithAutoPending;
     hideCloudError();
+    if (shouldResetAuto) {
+      selectedModel = "auto";
+      if (modelSelect) modelSelect.value = "auto";
+      chrome.runtime.sendMessage({ action: "saveSettings", model: "auto" });
+      await saveDraft({ immediate: true, extra: { model: "auto" } });
+    }
     triggerCompilation();
   });
 
@@ -1330,8 +1582,31 @@ document.addEventListener("DOMContentLoaded", () => {
     let resultSource = "Local Engine (offline)";
     let fallbackReason = "";
 
+    const canAccept = (draftRevision, requestId) => {
+      if (wsUtils && typeof wsUtils.canAcceptResult === "function") {
+        return wsUtils.canAcceptResult(workspaceState, draftRevision, requestId);
+      }
+      return workspaceState?.revision === draftRevision && (!workspaceState?.pendingRequestId || workspaceState.pendingRequestId === requestId);
+    };
+
     // Mode 1: Instant — full backend deterministic engine with seamless offline fallback
     if (currentMode === "algo") {
+      const requestId = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      activeRequestId = requestId;
+      await persistWorkspacePatch(
+        buildWorkspacePatch({
+          input: rawText,
+          mode: "algo",
+          tone: currentTone,
+          context: getActiveContextIds(),
+          model: selectedModel || "auto",
+          result: "",
+          resultRevision: null,
+          pendingRequestId: requestId,
+        })
+      );
+      const draftRevision = workspaceState?.revision ?? 0;
+
       const res = await sendEnhanceMessage(
         {
           action: "enhancePrompt",
@@ -1339,9 +1614,16 @@ document.addEventListener("DOMContentLoaded", () => {
           text: rawText,
           tone: currentTone,
           activeContext: getActiveContextList(),
+          requestId,
+          draftRevision,
         },
         15000
       );
+      if (!canAccept(draftRevision, requestId)) {
+        finishButton(false);
+        return;
+      }
+      activeRequestId = null;
       if (res?.success && res.data?.enhanced) {
         finalResult = res.data.enhanced;
         resultSource = "Prompt+ Engine";
@@ -1393,31 +1675,70 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Mode 3: Cloud — sends activeContext, shows inline error with Retry / Use Instant on failure
     else if (currentMode === "api") {
-      const res = await sendEnhanceMessage(
-        {
-          action: "enhancePrompt",
-          text: rawText,
+      const requestId = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      activeRequestId = requestId;
+      await persistWorkspacePatch(
+        buildWorkspacePatch({
+          input: rawText,
           mode: "api",
           tone: currentTone,
-          activeContext: getActiveContextList(),
-        },
-        30000
+          context: getActiveContextIds(),
+          model: selectedModel || "auto",
+          result: "",
+          resultRevision: null,
+          pendingRequestId: requestId,
+        })
       );
+      const draftRevision = workspaceState?.revision ?? 0;
+
+      const enhancePayload = {
+        action: "enhancePrompt",
+        text: rawText,
+        mode: "api",
+        tone: currentTone,
+        activeContext: getActiveContextList(),
+        requestId,
+        draftRevision,
+      };
+      if (selectedModel && selectedModel !== "auto") {
+        enhancePayload.model = selectedModel;
+      }
+
+      const res = await sendEnhanceMessage(enhancePayload, 30000);
+
+      if (!canAccept(draftRevision, requestId)) {
+        finishButton(false);
+        return;
+      }
+      activeRequestId = null;
 
       if (res?.success && res.data?.enhanced) {
         finalResult = res.data.enhanced;
-        const provider = res.data.provider ? ` (${res.data.provider})` : "";
-        resultSource = res.data.source === "engine"
-          ? "Deterministic engine"
-          : res.data.source === "local-template"
-            ? "Local template (offline)"
-            : `Cloud model${provider}`;
+        if (res.data.source === "engine") {
+          resultSource = "Deterministic engine";
+        } else if (res.data.source === "local-template") {
+          resultSource = "Local template (offline)";
+        } else {
+          const modelDisplay = res.data.modelLabel || res.data.model;
+          const provider = res.data.provider ? ` (${res.data.provider})` : "";
+          resultSource = modelDisplay ? `Cloud · ${modelDisplay}` : `Cloud model${provider}`;
+        }
         if (res.data.fallback) {
           fallbackReason = res.data.fallbackReason || "Cloud model unavailable; server returned fallback.";
         }
       } else {
+        if (workspaceState?.pendingRequestId === requestId) {
+          await persistWorkspacePatch({ pendingRequestId: null });
+        }
         finishButton(false);
-        showCloudError(res?.error || "Cloud enhancement failed. Check your connection or API key.");
+        const isRetiredModel =
+          res?.errorCode === "model_retired" ||
+          (res?.status === 404 && /retire|deprecat|not found|unavailable/i.test(res?.error || "")) ||
+          /model.*retired/i.test(res?.error || "");
+        showCloudError(
+          res?.error || "Cloud enhancement failed. Check your connection or API key.",
+          { retired: isRetiredModel }
+        );
         return;
       }
     }
@@ -1426,7 +1747,7 @@ document.addEventListener("DOMContentLoaded", () => {
     finishButton(true);
 
     saveToHistory(rawText, finalResult, currentTone);
-    showResultView(finalResult, `${Math.max(0, elapsedMs)}ms`, resultSource, fallbackReason);
+    showResultView(finalResult, `${Math.max(0, elapsedMs)}ms`, resultSource, fallbackReason, { persist: true });
     showToast(resultSource);
   }
 
@@ -1460,7 +1781,7 @@ document.addEventListener("DOMContentLoaded", () => {
   reviewTabDiff?.addEventListener("click", () => setReviewMode("diff"));
   reviewTabResult?.addEventListener("click", () => setReviewMode("result"));
 
-  function showResultView(text, latency, source, fallbackReason = "") {
+  function showResultView(text, latency, source, fallbackReason = "", { persist = true } = {}) {
     enhancedResult = text;
     lastResultSource = source || "";
     lastFallbackReason = fallbackReason || "";
@@ -1501,7 +1822,18 @@ document.addEventListener("DOMContentLoaded", () => {
           : `${after} tokens`;
       }
     }
-    saveDraft();
+    if (persist) {
+      saveDraft({
+        immediate: true,
+        extra: {
+          result: text,
+          resultRevision: workspaceState?.revision ?? 0,
+          resultSource: lastResultSource,
+          fallbackReason: lastFallbackReason,
+          pendingRequestId: null,
+        },
+      });
+    }
   }
 
   function showEditView() {
@@ -1591,5 +1923,4 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   openStudioBtn?.addEventListener("click", openStudio);
-  quickStudioBtn?.addEventListener("click", openStudio);
 });

@@ -1777,10 +1777,8 @@
         <kbd class="btn-kbd-pill" id="btn-kbd-pill">⌘↵</kbd>
       </button>
 
-      <!-- Saved work and the full editor -->
+      <!-- Side panel handoff when supported -->
       <div class="quick-links">
-        <button type="button" class="quick-link-btn" id="quick-recent-btn">Recent work</button>
-        <button type="button" class="quick-link-btn" id="quick-studio-btn">Studio</button>
         <button type="button" class="quick-link-btn" id="open-panel-btn" style="grid-column: 1 / -1;" hidden title="Open a bigger workspace for longer editing and comparison">Open side panel</button>
       </div>
 
@@ -2036,6 +2034,11 @@
           <option value="nvidia">NVIDIA (nvidia)</option>
         </select>
 
+        <label for="model-select" style="font-size:11px; color:var(--text-muted);">Model</label>
+        <select id="model-select" class="provider-select" aria-label="AI model">
+          <option value="auto">Auto (Recommended)</option>
+        </select>
+
         <div id="stored-key-row" style="display:none; flex-direction:column; gap:6px;">
           <div class="sync-card-row">
             <span style="color:var(--text-muted);">Saved key</span>
@@ -2071,6 +2074,7 @@
     <span>Prompt+ AI</span>
   </footer>
 
+  <script src="lib/workspace-state.js"></script>
   <script src="lib/tokenizer.js"></script>
   <script src="lib/synthesize.js"></script>
   <script src="lib/diff.js"></script>
