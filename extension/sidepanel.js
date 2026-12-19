@@ -4,11 +4,18 @@
  * Reuses background worker routing (enhancePrompt, saveToCloudPrompt, syncAuth, getApiKeyMeta, getTokenState).
  */
 document.addEventListener("DOMContentLoaded", () => {
-  const POPUP_DRAFT_KEY = "pp_popup_draft";
-  const PANEL_DRAFT_KEY = "pp_panel_draft";
   const SAVED_PROMPTS_KEY = "pp_saved_prompts_v1";
   const HISTORY_KEY = "pp_prompt_history_v1";
   const CONTEXT_KEY = "pp_chat_context_v1";
+
+  const OPEN_IN_DESTINATIONS = {
+    chatgpt: { label: "ChatGPT", url: "https://chatgpt.com/" },
+    claude: { label: "Claude", url: "https://claude.ai/" },
+    gemini: { label: "Gemini", url: "https://gemini.google.com/" },
+    deepseek: { label: "DeepSeek", url: "https://chat.deepseek.com/" },
+    grok: { label: "Grok", url: "https://grok.com/" },
+    perplexity: { label: "Perplexity", url: "https://www.perplexity.ai/" },
+  };
 
   const CONTEXT_RULES = [
     {
@@ -84,15 +91,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const input = document.getElementById("input");
   const charCount = document.getElementById("char-count");
   const tokenEstimate = document.getElementById("token-estimate");
+  const recoverableBanner = document.getElementById("recoverable-draft-banner");
+  const recoverableText = document.getElementById("recoverable-draft-text");
+  const recoverDraftBtn = document.getElementById("recover-draft-btn");
+  const dismissRecoverBtn = document.getElementById("dismiss-recover-btn");
 
   const contextDisclosureBtn = document.getElementById("context-disclosure-btn");
   const contextDisclosureBody = document.getElementById("context-disclosure-body");
   const contextCountLabel = document.getElementById("context-count-label");
   const contextRulesList = document.getElementById("context-rules-list");
+  const contextRulePreview = document.getElementById("context-rule-preview");
 
   const enhanceBtn = document.getElementById("enhance-btn");
   const btnText = document.getElementById("btn-text");
   const statusEl = document.getElementById("status");
+  const cancelEnhanceBtn = document.getElementById("cancel-enhance-btn");
   const cloudErrorBanner = document.getElementById("cloud-error-banner");
   const cloudErrorText = document.getElementById("cloud-error-text");
   const retryCloudBtn = document.getElementById("retry-cloud-btn");
@@ -111,6 +124,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const saveLibraryBtn = document.getElementById("save-library-btn");
   const applyBtn = document.getElementById("apply-btn");
   const applyBtnLabel = document.getElementById("apply-btn-label");
+  const openInBtn = document.getElementById("open-in-btn");
+  const openInMenu = document.getElementById("open-in-menu");
 
   const librarySearch = document.getElementById("library-search");
   const libFilterSaved = document.getElementById("lib-filter-saved");
@@ -126,6 +141,33 @@ document.addEventListener("DOMContentLoaded", () => {
   const settingsKeyVal = document.getElementById("settings-key-val");
 
   if (headerVersionPill) headerVersionPill.textContent = `v${chrome.runtime.getManifest().version}`;
+
+  const wsUtils = window.PromptPlusWorkspaceState;
+  let workspaceState = wsUtils
+    ? wsUtils.createEmptyState({ tone: "human" })
+    : {
+        version: 1,
+        draftId: "draft_local",
+        revision: 0,
+        updatedAt: null,
+        input: "",
+        tone: "human",
+        context: [],
+        mode: "algo",
+        provider: null,
+        model: "auto",
+        result: "",
+        resultRevision: null,
+        resultSource: "",
+        fallbackReason: "",
+        pendingRequestId: null,
+        handoffSource: null,
+      };
+  let isHydrated = false;
+  let workspaceQueue = Promise.resolve();
+  let inputSyncTimer = null;
+  let recoverableDraftItem = null;
+  let retryWithAuto = false;
 
   let currentView = "write";
   let currentMode = "algo";
@@ -188,52 +230,125 @@ document.addEventListener("DOMContentLoaded", () => {
     if (cloudErrorBanner) cloudErrorBanner.hidden = false;
   }
 
-  // ---------- Draft Persistence ----------
-  function savePanelDraft() {
-    try {
-      const draft = {
-        input: input ? input.value : "",
-        tone: currentTone,
-        mode: currentMode,
-        context: activeContext,
-        output: output || "",
-        source: currentSource || "",
-        updatedAt: Date.now(),
-      };
-      chrome.storage.local.set({ [PANEL_DRAFT_KEY]: draft });
-    } catch {}
+  // ---------- Shared Workspace State ----------
+  function queueWorkspaceUpdate(patch) {
+    workspaceQueue = workspaceQueue.then(async () => {
+      const baseRevision = workspaceState?.revision ?? 0;
+      const res = await sendMessageAsync(
+        {
+          action: "updateWorkspaceState",
+          baseRevision,
+          patch,
+        },
+        4000
+      );
+      if (res?.success && res.state) {
+        workspaceState = res.state;
+      } else if (res?.stale && res.state) {
+        workspaceState = res.state;
+      }
+      return res;
+    });
+    return workspaceQueue;
   }
 
-  function restoreDraft() {
-    try {
-      chrome.storage.local.get([PANEL_DRAFT_KEY, POPUP_DRAFT_KEY], (data) => {
-        const panelDraft = data?.[PANEL_DRAFT_KEY];
-        const popupDraft = data?.[POPUP_DRAFT_KEY];
-        // Prefer whichever has a newer updatedAt; if panelDraft lacks updatedAt, prefer popupDraft handoff.
-        const draft =
-          popupDraft && (!panelDraft || (popupDraft.updatedAt || 1) >= (panelDraft.updatedAt || 0))
-            ? popupDraft
-            : (panelDraft || popupDraft);
-        if (!draft) return;
-        if (draft.mode && ["algo", "device", "api"].includes(draft.mode)) {
-          setMode(draft.mode, false);
-        }
-        if (draft.tone) {
-          setTone(draft.tone, false);
-        }
-        if (Array.isArray(draft.context)) {
-          activeContext = draft.context.filter((t) => typeof t === "string");
-          renderContextRules();
-        }
-        if (draft.input && input) {
-          input.value = draft.input;
-          updateMetrics();
-        }
-        const resumed = draft.output || draft.result;
-        if (resumed) showResult(resumed, draft.source || "Restored draft", false);
-      });
-    } catch {}
+  function savePanelDraft(extraPatch = {}) {
+    if (!isHydrated) return Promise.resolve();
+    const patch = {
+      input: input ? input.value : "",
+      tone: currentTone,
+      mode: currentMode,
+      context: [...activeContext],
+      result: output || "",
+      resultSource: currentSource || "",
+      ...extraPatch,
+    };
+    return queueWorkspaceUpdate(patch);
   }
+
+  function flushInputSync() {
+    if (inputSyncTimer) {
+      clearTimeout(inputSyncTimer);
+      inputSyncTimer = null;
+    }
+    return savePanelDraft();
+  }
+
+  function applyWorkspaceStateToUI(state) {
+    if (!state || typeof state !== "object") return;
+    if (state.mode && ["algo", "device", "api"].includes(state.mode)) {
+      setMode(state.mode, false);
+    }
+    if (state.tone) {
+      setTone(state.tone, false);
+    }
+    if (Array.isArray(state.context)) {
+      activeContext = state.context.filter((t) => typeof t === "string");
+      renderContextRules();
+    }
+    if (input && input.value !== (state.input || "")) {
+      input.value = state.input || "";
+      updateMetrics();
+    }
+    if (state.result) {
+      showResult(state.result, state.resultSource || "Restored draft", false, false);
+    } else if (output) {
+      output = "";
+      currentSource = "";
+      if (outputBody) {
+        outputBody.textContent = "";
+        outputBody.hidden = true;
+      }
+      if (diffPane) diffPane.hidden = true;
+      if (reviewSwitch) reviewSwitch.hidden = true;
+      updateDiffAndButtons();
+    }
+    if (!state.pendingRequestId) {
+      if (enhanceBtn) enhanceBtn.disabled = false;
+      if (btnText) btnText.textContent = "Enhance prompt";
+      if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
+    }
+  }
+
+  async function hydrateWorkspaceState() {
+    const res = await sendMessageAsync({ action: "getWorkspaceState" }, 4000);
+    if (res?.success && res.state) {
+      workspaceState = res.state;
+      applyWorkspaceStateToUI(workspaceState);
+      if (Array.isArray(res.recoverable) && res.recoverable.length > 0) {
+        recoverableDraftItem = res.recoverable[0];
+        if (recoverableText) {
+          const srcLabel = recoverableDraftItem.source === "popup" ? "popup" : "panel";
+          recoverableText.textContent = `A previous ${srcLabel} draft was preserved during migration.`;
+        }
+        if (recoverableBanner) recoverableBanner.hidden = false;
+      }
+    }
+    isHydrated = true;
+  }
+
+  recoverDraftBtn?.addEventListener("click", async () => {
+    if (!recoverableDraftItem?.draft) return;
+    const d = recoverableDraftItem.draft;
+    recoverableDraftItem = null;
+    if (recoverableBanner) recoverableBanner.hidden = true;
+    await queueWorkspaceUpdate({
+      input: d.input || "",
+      tone: d.tone || "human",
+      mode: d.mode || "algo",
+      context: Array.isArray(d.context) ? d.context : [],
+      result: d.result || "",
+      resultSource: d.resultSource || "Recovered draft",
+      pendingRequestId: null,
+    });
+    applyWorkspaceStateToUI(workspaceState);
+    setStatus("Restored preserved draft.");
+  });
+
+  dismissRecoverBtn?.addEventListener("click", () => {
+    recoverableDraftItem = null;
+    if (recoverableBanner) recoverableBanner.hidden = true;
+  });
 
   function updateMetrics() {
     const raw = input ? input.value : "";
@@ -243,7 +358,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   input?.addEventListener("input", () => {
     updateMetrics();
-    savePanelDraft();
+    const hadPending = Boolean(workspaceState?.pendingRequestId);
+    if (hadPending) {
+      workspaceState = { ...workspaceState, pendingRequestId: null };
+      if (enhanceBtn) enhanceBtn.disabled = false;
+      if (btnText) btnText.textContent = "Enhance prompt";
+      if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
+      setStatus("Draft edited; pending enhancement cancelled.");
+    }
+    if (inputSyncTimer) clearTimeout(inputSyncTimer);
+    inputSyncTimer = setTimeout(() => {
+      inputSyncTimer = null;
+      void savePanelDraft(hadPending ? { pendingRequestId: null } : {});
+    }, 150);
   });
 
   function setTone(tone, persist = true) {
@@ -287,6 +414,24 @@ document.addEventListener("DOMContentLoaded", () => {
       : "None selected";
   }
 
+  function updateContextPreview() {
+    if (!contextRulePreview) return;
+    if (!activeContext.length) {
+      contextRulePreview.hidden = true;
+      contextRulePreview.textContent = "";
+      return;
+    }
+    contextRulePreview.hidden = false;
+    contextRulePreview.innerHTML = "";
+    const label = document.createElement("span");
+    label.className = "context-rule-preview-label";
+    label.textContent = "Preview of rule text attached to prompt:";
+    const body = document.createElement("div");
+    body.textContent = activeContext.join("\n");
+    contextRulePreview.appendChild(label);
+    contextRulePreview.appendChild(body);
+  }
+
   function renderContextRules() {
     if (!contextRulesList) return;
     contextRulesList.innerHTML = "";
@@ -303,7 +448,8 @@ document.addEventListener("DOMContentLoaded", () => {
           activeContext = activeContext.filter((item) => item !== rule.text);
         }
         updateContextCount();
-        savePanelDraft();
+        updateContextPreview();
+        void savePanelDraft();
       });
       const textWrap = document.createElement("span");
       const title = document.createElement("span");
@@ -319,6 +465,7 @@ document.addEventListener("DOMContentLoaded", () => {
       contextRulesList.appendChild(label);
     });
     updateContextCount();
+    updateContextPreview();
   }
 
   contextDisclosureBtn?.addEventListener("click", () => {
@@ -381,6 +528,13 @@ document.addEventListener("DOMContentLoaded", () => {
   chrome.runtime.onMessage?.addListener((msg) => {
     if (msg?.action === "tokenStateUpdate" && msg.data) {
       applyTokenState(msg.data);
+    } else if (msg?.action === "workspaceStateChanged" && msg.state) {
+      const incoming = msg.state;
+      const sameDraft = workspaceState && incoming.draftId === workspaceState.draftId;
+      if (!sameDraft || incoming.revision > (workspaceState?.revision ?? -1)) {
+        workspaceState = incoming;
+        applyWorkspaceStateToUI(incoming);
+      }
     }
   });
 
@@ -496,6 +650,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (copyBtn) copyBtn.disabled = !output;
     if (saveLibraryBtn) saveLibraryBtn.disabled = !output;
     if (applyBtn) applyBtn.disabled = !output;
+    if (openInBtn) openInBtn.disabled = !output;
   }
 
   outputBody?.addEventListener("input", () => {
@@ -503,10 +658,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const editedLabel = currentSource.includes("Edited locally") ? currentSource : `${currentSource} · Edited locally`;
     setStatus(editedLabel);
     updateDiffAndButtons();
-    savePanelDraft();
+    void savePanelDraft();
   });
 
-  function showResult(text, source, recordHistory = true) {
+  function showResult(text, source, recordHistory = true, persist = true) {
     output = text;
     currentSource = source || "Done";
     rawPrompt = input ? input.value.trim() : rawPrompt;
@@ -518,11 +673,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const hasDiff = reviewSwitch && !reviewSwitch.hidden;
     setReviewMode(hasDiff ? "changes" : "output");
     setStatus(currentSource);
-    savePanelDraft();
+    if (persist) {
+      void savePanelDraft({
+        result: output,
+        resultRevision: workspaceState?.revision ?? null,
+        resultSource: currentSource,
+        pendingRequestId: null,
+      });
+    }
     if (recordHistory && rawPrompt && output) {
       appendHistory({
         id: `hist-${Date.now()}`,
         original: rawPrompt,
+        result: output,
         enhanced: output,
         source: currentSource,
         tone: currentTone,
@@ -569,7 +732,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ---------- Enhance Prompt ----------
-  async function triggerCompilation() {
+  async function triggerCompilation(overrideModel) {
     const rawText = input ? input.value.trim() : "";
     if (!rawText) {
       setStatus("Write a draft first, then Enhance prompt.", true);
@@ -578,8 +741,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     rawPrompt = rawText;
     hideCloudError();
+    retryWithAuto = false;
+    if (retryCloudBtn) retryCloudBtn.textContent = "Retry";
+
+    const requestId = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    await flushInputSync();
+    await queueWorkspaceUpdate({
+      input: rawText,
+      tone: currentTone,
+      mode: currentMode,
+      context: [...activeContext],
+      ...(overrideModel ? { model: overrideModel } : {}),
+      pendingRequestId: requestId,
+    });
+    const requestRevision = workspaceState?.revision ?? 0;
+
     if (enhanceBtn) enhanceBtn.disabled = true;
     if (btnText) btnText.textContent = "Enhancing…";
+    if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = false;
     setStatus(`Enhancing with ${engineLabel(currentMode)}…`);
 
     let finalResult = "";
@@ -593,6 +772,8 @@ document.addEventListener("DOMContentLoaded", () => {
           text: rawText,
           tone: currentTone,
           activeContext,
+          requestId,
+          draftRevision: requestRevision,
         },
         15000
       );
@@ -620,6 +801,7 @@ document.addEventListener("DOMContentLoaded", () => {
         resultSource = "Local template (on-device unavailable)";
       }
     } else if (currentMode === "api") {
+      const requestedModel = overrideModel || workspaceState?.model || "auto";
       const res = await sendMessageAsync(
         {
           action: "enhancePrompt",
@@ -627,9 +809,22 @@ document.addEventListener("DOMContentLoaded", () => {
           mode: "api",
           tone: currentTone,
           activeContext,
+          model: requestedModel,
+          requestId,
+          draftRevision: requestRevision,
         },
         30000
       );
+
+      const canAccept = wsUtils
+        ? wsUtils.canAcceptResult(workspaceState, requestRevision, requestId)
+        : true;
+      if (!canAccept) {
+        if (enhanceBtn) enhanceBtn.disabled = false;
+        if (btnText) btnText.textContent = "Enhance prompt";
+        if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
+        return;
+      }
 
       if (res?.success && res.data?.enhanced) {
         finalResult = res.data.enhanced;
@@ -641,29 +836,64 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (res.data.source === "local-template") {
           resultSource = "Local template (offline)";
         } else {
-          resultSource = res.data.provider ? `Cloud model (${res.data.provider})` : "Cloud model";
+          const modelLabel = res.data.modelLabel || res.data.model;
+          resultSource = modelLabel
+            ? `Cloud · ${modelLabel}`
+            : (res.data.provider ? `Cloud · ${res.data.provider}` : "Cloud model");
         }
       } else {
         if (enhanceBtn) enhanceBtn.disabled = false;
         if (btnText) btnText.textContent = "Enhance prompt";
-        const errMsg = res?.error || "Could not reach cloud model. Check your connection or API key.";
+        if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
+        const errorCode = res?.errorCode || res?.data?.errorCode;
+        const isRetired = errorCode === "model_retired";
+        const errMsg = isRetired
+          ? "This model was retired. Retry with Auto or use Instant."
+          : (res?.error || "Could not reach cloud model. Check your connection or API key.");
+        retryWithAuto = isRetired;
+        if (retryCloudBtn) retryCloudBtn.textContent = isRetired ? "Retry with Auto" : "Retry";
+        await queueWorkspaceUpdate({ pendingRequestId: null, fallbackReason: errMsg });
         setStatus(errMsg, true);
         showCloudError(errMsg);
         return;
       }
     }
 
+    const canAccept = wsUtils
+      ? wsUtils.canAcceptResult(workspaceState, requestRevision, requestId)
+      : true;
     if (enhanceBtn) enhanceBtn.disabled = false;
     if (btnText) btnText.textContent = "Enhance prompt";
+    if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
+    if (!canAccept) {
+      return;
+    }
     showResult(finalResult, resultSource);
   }
 
-  enhanceBtn?.addEventListener("click", triggerCompilation);
-  retryCloudBtn?.addEventListener("click", triggerCompilation);
+  cancelEnhanceBtn?.addEventListener("click", () => {
+    workspaceState = { ...workspaceState, pendingRequestId: null };
+    if (enhanceBtn) enhanceBtn.disabled = false;
+    if (btnText) btnText.textContent = "Enhance prompt";
+    if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
+    setStatus("Enhancement cancelled. Late results will be ignored.");
+    void queueWorkspaceUpdate({ pendingRequestId: null });
+  });
+
+  enhanceBtn?.addEventListener("click", () => void triggerCompilation());
+  retryCloudBtn?.addEventListener("click", () => {
+    if (retryWithAuto) {
+      void sendMessageAsync({ action: "saveSettings", model: "auto" }, 3000);
+      void triggerCompilation("auto");
+    } else {
+      void triggerCompilation();
+    }
+  });
   fallbackInstantBtn?.addEventListener("click", () => {
     hideCloudError();
     const rawText = input ? input.value.trim() : "";
     if (!rawText) return;
+    setMode("algo");
     const localText = globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(rawText, {
       tone: currentTone,
       context: activeContext,
@@ -725,13 +955,17 @@ document.addEventListener("DOMContentLoaded", () => {
       }, 15000);
 
       if (cloudRes?.success) {
-        entry.syncState = "Synced to cloud library";
+        entry.syncState = "Synced";
         chrome.storage.local.set({ [SAVED_PROMPTS_KEY]: next });
-        setStatus("Saved to library and synced to cloud.");
-      } else {
-        entry.syncState = "On this device (cloud sync skipped)";
+        setStatus("Saved to library and synced.");
+      } else if (cloudRes?.status === 401 || /sign in|unauthorized/i.test(cloudRes?.error || "")) {
+        entry.syncState = "On this device";
         chrome.storage.local.set({ [SAVED_PROMPTS_KEY]: next });
         setStatus("Saved on this device.");
+      } else {
+        entry.syncState = "Sync failed";
+        chrome.storage.local.set({ [SAVED_PROMPTS_KEY]: next });
+        setStatus("Saved on this device (cloud sync failed).", true);
       }
     });
   });
@@ -757,6 +991,55 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       });
     });
+  });
+
+  function closeOpenInMenu() {
+    if (openInMenu) openInMenu.hidden = true;
+    if (openInBtn) openInBtn.setAttribute("aria-expanded", "false");
+  }
+
+  openInBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!openInMenu) return;
+    const nextOpen = openInMenu.hidden;
+    openInMenu.hidden = !nextOpen;
+    openInBtn.setAttribute("aria-expanded", String(nextOpen));
+  });
+
+  openInMenu?.addEventListener("click", async (e) => {
+    const item = e.target.closest(".open-in-item");
+    if (!item) return;
+    const destKey = item.getAttribute("data-dest");
+    closeOpenInMenu();
+    if (destKey === "studio") {
+      chrome.runtime.sendMessage({
+        action: "openInWebStudio",
+        prompt: output || (input ? input.value.trim() : ""),
+        tone: currentTone,
+      });
+      return;
+    }
+    const dest = OPEN_IN_DESTINATIONS[destKey];
+    if (!dest) return;
+    if (output) {
+      await copyOutput();
+    }
+    if (chrome.tabs?.create) {
+      chrome.tabs.create({ url: dest.url });
+    } else {
+      window.open(dest.url, "_blank", "noopener");
+    }
+    setStatus(`Copied output and opened ${dest.label}.`);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (openInMenu && !openInMenu.hidden && !openInMenu.contains(e.target) && e.target !== openInBtn) {
+      closeOpenInMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeOpenInMenu();
   });
 
   studioLink?.addEventListener("click", (e) => {
@@ -786,15 +1069,35 @@ document.addEventListener("DOMContentLoaded", () => {
   libFilterTemplates?.addEventListener("click", () => setLibraryFilter("templates"));
   librarySearch?.addEventListener("input", () => renderLibrary());
 
-  function usePromptInWrite(text, tone) {
+  async function usePromptInWrite(text, tone) {
     if (input) {
       input.value = text;
       updateMetrics();
     }
     if (tone) setTone(tone, false);
-    savePanelDraft();
+    await queueWorkspaceUpdate({
+      input: text,
+      tone: tone || currentTone,
+      pendingRequestId: null,
+    });
     switchView("write");
     input?.focus();
+  }
+
+  function normalizeSyncState(rawState) {
+    if (rawState === "Synced" || rawState === "Synced to cloud library" || rawState === "Cloud library") {
+      return "Synced";
+    }
+    if (rawState === "Sync failed") {
+      return "Sync failed";
+    }
+    return "On this device";
+  }
+
+  function syncBadgeClass(syncLabel) {
+    if (syncLabel === "Synced") return "badge-synced";
+    if (syncLabel === "Sync failed") return "badge-failed";
+    return "badge-device";
   }
 
   function renderLibrary() {
@@ -857,23 +1160,42 @@ document.addEventListener("DOMContentLoaded", () => {
       const list = document.createElement("div");
       list.className = "list-rows";
       combined.forEach((item) => {
+        const syncLabel = normalizeSyncState(item.syncState);
         const row = document.createElement("div");
         row.className = "list-row";
         row.innerHTML = `
           <div class="list-row-header">
             <span class="list-row-title"></span>
-            <span class="list-row-badge"></span>
+            <span class="list-row-badge ${syncBadgeClass(syncLabel)}"></span>
           </div>
           <p class="list-row-preview"></p>
           <div class="inline-actions">
             <button type="button" class="mini-btn primary use-btn">Use in Write</button>
+            ${!item.isCloud && syncLabel !== "Synced" ? `<button type="button" class="mini-btn retry-sync-btn">Retry sync</button>` : ""}
             ${item.isCloud ? "" : `<button type="button" class="mini-btn danger del-btn">Delete</button>`}
           </div>
         `;
         row.querySelector(".list-row-title").textContent = item.title || "Saved prompt";
-        row.querySelector(".list-row-badge").textContent = item.syncState || "On this device";
+        row.querySelector(".list-row-badge").textContent = syncLabel;
         row.querySelector(".list-row-preview").textContent = item.enhanced || item.original || "";
-        row.querySelector(".use-btn").addEventListener("click", () => usePromptInWrite(item.enhanced || item.original || "", item.tone));
+        row.querySelector(".use-btn").addEventListener("click", () => void usePromptInWrite(item.enhanced || item.original || "", item.tone));
+        const retryBtn = row.querySelector(".retry-sync-btn");
+        if (retryBtn) {
+          retryBtn.addEventListener("click", async () => {
+            retryBtn.disabled = true;
+            retryBtn.textContent = "Syncing…";
+            const cloudRes = await sendMessageAsync({
+              action: "saveToCloudPrompt",
+              originalText: item.original || item.enhanced || "",
+              enhancedText: item.enhanced || item.original || "",
+              category: "Extension",
+              tone: item.tone || "human",
+            }, 15000);
+            const nextStatus = cloudRes?.success ? "Synced" : "Sync failed";
+            const updated = localSaved.map((s) => (s.id === item.id ? { ...s, syncState: nextStatus } : s));
+            chrome.storage.local.set({ [SAVED_PROMPTS_KEY]: updated }, renderLibrary);
+          });
+        }
         const delBtn = row.querySelector(".del-btn");
         if (delBtn) {
           delBtn.addEventListener("click", () => {
@@ -899,6 +1221,18 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch {}
   }
 
+  function formatAbsoluteTimestamp(ts) {
+    if (!ts || !Number.isFinite(ts)) return "Previous session (date unknown)";
+    return new Date(ts).toLocaleString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  }
+
   function renderHistory() {
     if (!historyList) return;
     chrome.storage.local.get([HISTORY_KEY, "pp_web_session"], (data) => {
@@ -907,6 +1241,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ? data.pp_web_session.recentPrompts.map((p) => ({
             id: p.id || `web-${Math.random()}`,
             original: p.originalText || "",
+            result: p.enhancedText || "",
             enhanced: p.enhancedText || "",
             source: "Cloud history",
             tone: p.tone || "human",
@@ -921,6 +1256,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const list = document.createElement("div");
       list.className = "list-rows";
       combined.forEach((item) => {
+        const resultText = item.result || item.enhanced || "";
+        const originalText = item.original || "";
         const row = document.createElement("div");
         row.className = "list-row";
         row.innerHTML = `
@@ -928,24 +1265,41 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="list-row-badge"></span>
             <span class="list-row-meta"></span>
           </div>
-          <p class="list-row-preview"></p>
+          <div class="history-field">
+            <span class="history-field-label">Original</span>
+            <span class="history-field-text history-original-text"></span>
+          </div>
+          <div class="history-field">
+            <span class="history-field-label">Result</span>
+            <span class="history-field-text history-result-text"></span>
+          </div>
           <div class="inline-actions">
-            <button type="button" class="mini-btn primary">Restore as draft</button>
+            <button type="button" class="mini-btn primary restore-history-btn">Restore as draft</button>
           </div>
         `;
         row.querySelector(".list-row-badge").textContent = item.source || "Enhanced";
-        row.querySelector(".list-row-meta").textContent = item.createdAt
-          ? new Date(item.createdAt).toLocaleString()
-          : "Previous session";
-        row.querySelector(".list-row-preview").textContent = item.enhanced || item.original || "";
-        row.querySelector("button").addEventListener("click", () => {
+        row.querySelector(".list-row-meta").textContent = formatAbsoluteTimestamp(item.createdAt);
+        row.querySelector(".history-original-text").textContent = originalText || "(Original prompt unavailable)";
+        row.querySelector(".history-result-text").textContent = resultText || "(No result recorded)";
+        row.querySelector(".restore-history-btn").addEventListener("click", async () => {
+          const nextInput = originalText || resultText;
           if (input) {
-            input.value = item.original || item.enhanced || "";
+            input.value = nextInput;
             updateMetrics();
           }
           if (item.tone) setTone(item.tone, false);
-          if (item.enhanced) showResult(item.enhanced, item.source || "Restored from history", false);
-          savePanelDraft();
+          if (item.mode && ["algo", "device", "api"].includes(item.mode)) setMode(item.mode, false);
+          await queueWorkspaceUpdate({
+            input: nextInput,
+            tone: item.tone || currentTone,
+            mode: item.mode || currentMode,
+            result: resultText,
+            resultSource: item.source || "Restored from history",
+            pendingRequestId: null,
+          });
+          if (resultText) {
+            showResult(resultText, item.source || "Restored from history", false, false);
+          }
           switchView("write");
         });
         list.appendChild(row);
@@ -995,7 +1349,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ---------- Initial Load ----------
   updateMetrics();
-  restoreDraft();
+  void hydrateWorkspaceState();
   void refreshTokenAndChatContext();
   void refreshSettings();
 });

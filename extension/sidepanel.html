@@ -321,6 +321,24 @@
     .context-rule-item input { margin-top: 3px; accent-color: var(--brand-400); }
     .context-rule-title { font-size: 12px; font-weight: 600; color: var(--text-white); display: block; }
     .context-rule-desc { font-size: 11px; color: var(--text-dim); display: block; margin-top: 2px; }
+    .context-rule-preview {
+      background: var(--surface-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+    .context-rule-preview[hidden] { display: none; }
+    .context-rule-preview-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-text);
+      margin-bottom: 4px;
+    }
 
     /* Engine Selector */
     .engine-box {
@@ -364,12 +382,32 @@
     .enhance-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .enhance-btn svg { width: 16px; height: 16px; }
 
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 18px;
+    }
     .status {
       font-size: 11.5px;
       color: var(--text-muted);
       min-height: 17px;
     }
     .status.err { color: var(--danger); }
+
+    .recovery-banner {
+      background: rgba(var(--accent-rgb), 0.1);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+      border-radius: var(--radius-inner);
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-main);
+    }
+    .recovery-banner[hidden] { display: none; }
 
     .error-banner {
       background: rgba(127, 29, 29, 0.28);
@@ -464,6 +502,42 @@
     }
     .btn-apply:hover:not(:disabled) { background: var(--primary-hover); }
 
+    .open-in-wrap {
+      position: relative;
+      flex: 1 1 110px;
+      display: flex;
+    }
+    .open-in-wrap .action-btn { width: 100%; }
+    .open-in-menu {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      right: 0;
+      min-width: 180px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-highlight);
+      border-radius: var(--radius-inner);
+      padding: 4px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .open-in-menu[hidden] { display: none; }
+    .open-in-item {
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .open-in-item:hover { background: rgba(var(--accent-rgb), 0.18); color: #ffffff; }
+
     /* Library & History Rows */
     .search-input {
       width: 100%;
@@ -532,6 +606,42 @@
       padding: 2px 7px;
       border-radius: var(--radius-pill);
       white-space: nowrap;
+    }
+    .list-row-badge.badge-synced {
+      color: #34d399;
+      background: rgba(52, 211, 153, 0.14);
+    }
+    .list-row-badge.badge-device {
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .list-row-badge.badge-failed {
+      color: #fca5a5;
+      background: rgba(248, 113, 113, 0.16);
+    }
+    .history-field {
+      background: var(--surface-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .history-field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+    .history-field-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .list-row-preview {
       font-size: 12px;
@@ -633,6 +743,14 @@
         </div>
       </div>
 
+      <div class="recovery-banner" id="recoverable-draft-banner" hidden>
+        <p id="recoverable-draft-text">A previous draft from another surface was preserved.</p>
+        <div class="inline-actions">
+          <button type="button" class="mini-btn primary" id="recover-draft-btn">Restore previous draft</button>
+          <button type="button" class="mini-btn" id="dismiss-recover-btn">Dismiss</button>
+        </div>
+      </div>
+
       <label class="field-label" for="input">What do you want the AI to do?</label>
       <textarea id="input" placeholder="Paste or write your prompt draft here. Enhance prompt rewrites it; Changes shows what moved."></textarea>
       <div class="counters">
@@ -656,6 +774,7 @@
         <div class="disclosure-body" id="context-disclosure-body" hidden>
           <p>Select rules to attach to your prompt. Rule text is shown below before applying.</p>
           <div id="context-rules-list"></div>
+          <div class="context-rule-preview" id="context-rule-preview" hidden></div>
         </div>
       </div>
 
@@ -679,7 +798,10 @@
         <span id="btn-text">Enhance prompt</span>
       </button>
 
-      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <div class="status-row">
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+        <button type="button" class="mini-btn" id="cancel-enhance-btn" hidden>Cancel</button>
+      </div>
 
       <div class="error-banner" id="cloud-error-banner" hidden>
         <p id="cloud-error-text">Cloud enhancement failed.</p>
@@ -715,6 +837,20 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           <span id="apply-btn-label">Apply to chat</span>
         </button>
+        <div class="open-in-wrap">
+          <button type="button" class="action-btn btn-copy" id="open-in-btn" aria-haspopup="menu" aria-expanded="false" disabled>
+            <span>Open in…</span>
+          </button>
+          <div class="open-in-menu" id="open-in-menu" role="menu" hidden>
+            <button type="button" class="open-in-item" role="menuitem" data-dest="chatgpt">ChatGPT</button>
+            <button type="button" class="open-in-item" role="menuitem" data-dest="claude">Claude</button>
+            <button type="button" class="open-in-item" role="menuitem" data-dest="gemini">Gemini</button>
+            <button type="button" class="open-in-item" role="menuitem" data-dest="deepseek">DeepSeek</button>
+            <button type="button" class="open-in-item" role="menuitem" data-dest="grok">Grok</button>
+            <button type="button" class="open-in-item" role="menuitem" data-dest="perplexity">Perplexity</button>
+            <button type="button" class="open-in-item" role="menuitem" data-dest="studio">Prompt+ Studio</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -778,6 +914,7 @@
   <script src="lib/tokenizer.js"></script>
   <script src="lib/synthesize.js"></script>
   <script src="lib/diff.js"></script>
+  <script src="lib/workspace-state.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 
