@@ -176,6 +176,17 @@ describe("Gemini adapter", () => {
     });
   });
 
+  it("defaults to the current Gemini model when none is requested", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await callLLM({ provider: "google", apiKey: "AIza-test", systemPrompt: "s", userPrompt: "u" });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+    );
+  });
+
   it("surfaces a blocked response instead of returning empty text", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ candidates: [{ finishReason: "SAFETY" }], promptFeedback: { blockReason: "SAFETY" } }),

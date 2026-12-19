@@ -63,9 +63,9 @@ export const MODEL_REGISTRY: Record<string, ModelProfile> = {
     strengths: ["High-speed open model", "Enterprise reliability"],
     limitations: [],
   },
-  "gemini-2.0-flash": {
+  "gemini-3.8-flash": {
     provider: "google",
-    model: "gemini-2.0-flash",
+    model: "gemini-3.8-flash",
     contextWindow: 1048576,
     supportsReasoning: true,
     supportsStructuredOutput: true,

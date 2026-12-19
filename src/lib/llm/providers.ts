@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { defaultModelForProvider } from "./server-api-key";
 
 export interface LLMOptions {
   provider?: "openai" | "anthropic" | "openrouter" | "nvidia" | "google";
@@ -100,17 +101,7 @@ export async function callLLM(options: LLMOptions): Promise<LLMResponse> {
   const isNvidia = provider === "nvidia";
   const isGoogle = provider === "google";
 
-  const model =
-    reqModel ||
-    (isOpenRouter
-      ? "nvidia/nemotron-3.5-super-vl:free"
-      : isAnthropic
-      ? "claude-3-5-sonnet-20241022"
-      : isNvidia
-      ? "meta/llama-3.3-70b-instruct"
-      : isGoogle
-      ? "gemini-2.0-flash"
-      : "gpt-4o-mini");
+  const model = reqModel || defaultModelForProvider(provider);
 
   const cacheKey = createLLMCacheKey({ tenantId: options.tenantId, apiKey, provider, model, systemPrompt, userPrompt, temperature, maxTokens, responseFormatJson });
   // Anonymous/server calls without a trusted tenant have no shared cache.

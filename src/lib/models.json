@@ -390,30 +390,6 @@
     "description": "Direct Gemini API; free tier depends on your project"
   },
   {
-    "id": "google-gemini-20-flash",
-    "name": "Gemini 2.0 Flash (Google)",
-    "icon": "⚡",
-    "provider": "google",
-    "rawModel": "gemini-2.0-flash",
-    "access": "free_tier_available",
-    "availability": "active",
-    "capabilities": {
-      "text": true,
-      "json": true
-    },
-    "contextWindow": 1048576,
-    "maxOutputTokens": 8192,
-    "pricing": {
-      "inputPer1M": 0.1,
-      "outputPer1M": 0.4,
-      "currency": "USD",
-      "sourceUrl": "https://ai.google.dev/pricing",
-      "verifiedAt": "2026-10-24",
-      "note": "Next-gen multimodal flash model with 1M context window; free tier available in Google AI Studio."
-    },
-    "description": "Ultra-fast multimodal frontier model"
-  },
-  {
     "id": "google-gemini-25-pro",
     "name": "Gemini 2.5 Pro (Thinking)",
     "icon": "💎",

@@ -2,19 +2,12 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db/prisma";
 import { callLLM } from "@/lib/llm/providers";
+import { defaultModelForProvider } from "@/lib/llm/server-api-key";
 import { decrypt } from "@/lib/crypto";
 import { withAuth } from "@/lib/api/with-auth";
 import { jsonResponse } from "@/lib/api/response-headers";
 
 const SUPPORTED_PROVIDERS = ["openai", "anthropic", "openrouter", "nvidia", "google"] as const;
-
-const DEFAULT_MODELS: Record<(typeof SUPPORTED_PROVIDERS)[number], string> = {
-  openai: "gpt-4o-mini",
-  anthropic: "claude-3-5-sonnet-20241022",
-  openrouter: "nvidia/nemotron-3.5-super-vl:free",
-  nvidia: "meta/llama-3.3-70b-instruct",
-  google: "gemini-2.0-flash",
-};
 
 const compareSchema = z.object({
   text: z.string().min(3).max(8000),
@@ -63,7 +56,7 @@ export const POST = withAuth(
             apiKey = undefined;
           }
         }
-        const resolvedModel = model || DEFAULT_MODELS[provider];
+        const resolvedModel = model || defaultModelForProvider(provider);
 
         if (!apiKey) {
           return {
@@ -95,7 +88,7 @@ export const POST = withAuth(
       if (r.status === "fulfilled") return r.value;
       return {
         provider,
-        model: model || DEFAULT_MODELS[provider],
+        model: model || defaultModelForProvider(provider),
         error: r.reason instanceof Error ? r.reason.message : "Request failed",
       };
     });
