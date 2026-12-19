@@ -1,5 +1,5 @@
 if (typeof importScripts === "function") {
-  importScripts("lib/provider.js");
+  importScripts("lib/provider.js", "lib/workspace-state.js");
 }
 
 function getProviderUtils() {
@@ -29,8 +29,127 @@ function getProviderUtils() {
 const API_URLS = ["https://prompt-plus-three.vercel.app"];
 
 const STORAGE_KEY = "pp_settings";
+const WORKSPACE_STATE_KEY = "pp_workspace_state";
+const POPUP_LEGACY_DRAFT_KEY = "pp_popup_draft";
+const PANEL_LEGACY_DRAFT_KEY = "pp_panel_draft";
+const PENDING_ENHANCE_SESSION_KEY = "pp_pending_enhance_request";
 const HEALTH_ALARM_NAME = "pp-health-check";
 const MAX_STUDIO_PROMPT_CHARS = 1500;
+
+const DEFAULT_CATALOG_MODELS = {
+  openai: [{ id: "gpt-4o-mini", name: "GPT-4o Mini", provider: "openai" }],
+  anthropic: [{ id: "claude-3-5-sonnet-20241022", name: "Claude 3.5 Sonnet", provider: "anthropic" }],
+  google: [{ id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", provider: "google" }],
+  openrouter: [{ id: "nvidia/nemotron-3.5-super-vl:free", name: "Nemotron 3.5 Super VL (Free)", provider: "openrouter" }],
+  nvidia: [{ id: "meta/llama-3.3-70b-instruct", name: "Llama 3.3 70B Instruct", provider: "nvidia" }],
+};
+
+function getWorkspaceStateUtils() {
+  if (typeof PromptPlusWorkspaceState !== "undefined") return PromptPlusWorkspaceState;
+  const createEmptyState = (overrides = {}) => ({
+    version: 1,
+    draftId: overrides.draftId || `draft_${Date.now().toString(36)}`,
+    revision: Number.isInteger(overrides.revision) && overrides.revision >= 0 ? overrides.revision : 0,
+    updatedAt: typeof overrides.updatedAt === "number" ? overrides.updatedAt : null,
+    input: typeof overrides.input === "string" ? overrides.input : "",
+    tone: typeof overrides.tone === "string" && overrides.tone ? overrides.tone : "code",
+    context: Array.isArray(overrides.context) ? overrides.context.filter((x) => typeof x === "string") : [],
+    mode: ["algo", "device", "api"].includes(overrides.mode) ? overrides.mode : "algo",
+    provider: typeof overrides.provider === "string" && overrides.provider ? overrides.provider : null,
+    model: typeof overrides.model === "string" && overrides.model.trim() ? overrides.model.trim() : "auto",
+    result: typeof overrides.result === "string" ? overrides.result : "",
+    resultRevision: Number.isInteger(overrides.resultRevision) ? overrides.resultRevision : null,
+    resultSource: typeof overrides.resultSource === "string" ? overrides.resultSource : "",
+    fallbackReason: typeof overrides.fallbackReason === "string" ? overrides.fallbackReason : "",
+    pendingRequestId: typeof overrides.pendingRequestId === "string" && overrides.pendingRequestId ? overrides.pendingRequestId : null,
+    handoffSource: typeof overrides.handoffSource === "string" && overrides.handoffSource ? overrides.handoffSource : null,
+  });
+  return {
+    createEmptyState,
+    normalizeState: (s) => createEmptyState(s && typeof s === "object" ? s : {}),
+    bumpRevision: (state, patch = {}) => {
+      const base = createEmptyState(state && typeof state === "object" ? state : {});
+      return createEmptyState({
+        ...base,
+        ...patch,
+        version: 1,
+        revision: (base.revision || 0) + 1,
+        updatedAt: typeof patch.updatedAt === "number" ? patch.updatedAt : Date.now(),
+      });
+    },
+    canApplyUpdate: (current, incoming) => {
+      if (!incoming || typeof incoming !== "object") return false;
+      if (!current || typeof current !== "object") return true;
+      const curRev = Number.isInteger(current.revision) ? current.revision : 0;
+      if (Number.isInteger(incoming.baseRevision)) return incoming.baseRevision === curRev;
+      if (Number.isInteger(incoming.revision)) {
+        if (curRev === 0 && current.updatedAt === null) return incoming.revision >= 0;
+        return incoming.revision > curRev;
+      }
+      return false;
+    },
+    canAcceptResult: (current, resultRevision, requestId) => {
+      if (!current || typeof current !== "object") return false;
+      if (!Number.isInteger(resultRevision) || resultRevision !== current.revision) return false;
+      if (current.pendingRequestId) return requestId === current.pendingRequestId;
+      if (requestId) return false;
+      return true;
+    },
+    migrateLegacyDrafts: (popupDraft, panelDraft) => {
+      const d = panelDraft || popupDraft;
+      if (!d || typeof d !== "object") return { state: createEmptyState(), conflict: false, recoverable: [] };
+      return {
+        state: createEmptyState({
+          revision: 1,
+          input: d.input || "",
+          result: d.result || d.output || "",
+          tone: d.tone || "code",
+          mode: d.mode || "algo",
+          context: Array.isArray(d.context) ? d.context : [],
+        }),
+        conflict: false,
+        recoverable: [],
+      };
+    },
+  };
+}
+
+let workspaceStateQueue = Promise.resolve();
+function queueWorkspaceState(operation) {
+  const next = workspaceStateQueue.then(operation);
+  workspaceStateQueue = next.catch(() => {});
+  return next;
+}
+
+function localStorageGet(keys) {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(keys, (data) => resolve(data || {}));
+  });
+}
+
+function localStorageSet(items) {
+  return new Promise((resolve) => {
+    chrome.storage.local.set(items, () => resolve());
+  });
+}
+
+async function sessionStorageGet(key) {
+  if (!chrome.storage?.session?.get) return {};
+  try {
+    return (await chrome.storage.session.get(key)) || {};
+  } catch {
+    return {};
+  }
+}
+
+async function sessionStorageSet(items) {
+  if (!chrome.storage?.session?.set) return;
+  try {
+    await chrome.storage.session.set(items);
+  } catch {
+    // Ignore session storage errors in constrained environments
+  }
+}
 
 async function getStoredExtensionToken() {
   const data = await new Promise((resolve) => {
@@ -239,6 +358,56 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
 
         const activeContext = request.activeContext ?? request.context ?? undefined;
+        const requestedModel = typeof request.model === "string"
+          ? request.model.trim()
+          : (typeof settings.model === "string" ? settings.model.trim() : "");
+        const effectiveModel = requestedModel && requestedModel.toLowerCase() !== "auto" ? requestedModel : undefined;
+
+        const requestId = typeof request.requestId === "string" && request.requestId.trim()
+          ? request.requestId.trim()
+          : null;
+        const draftRevision = Number.isInteger(request.draftRevision) ? request.draftRevision : null;
+
+        if (requestId) {
+          await sessionStorageSet({
+            [PENDING_ENHANCE_SESSION_KEY]: {
+              requestId,
+              draftRevision,
+              startedAt: Date.now(),
+            },
+          });
+        }
+
+        const clearPendingSession = async (resultPayload) => {
+          if (!requestId) return;
+          await sessionStorageSet({ [PENDING_ENHANCE_SESSION_KEY]: null });
+          await queueWorkspaceState(async () => {
+            const ws = getWorkspaceStateUtils();
+            const stored = await localStorageGet(WORKSPACE_STATE_KEY);
+            const rawCurrent = stored?.[WORKSPACE_STATE_KEY];
+            if (!rawCurrent || typeof rawCurrent !== "object") return;
+            const current = ws.normalizeState(rawCurrent);
+            const targetRev = draftRevision !== null ? draftRevision : current.revision;
+            if (resultPayload && ws.canAcceptResult(current, targetRev, requestId)) {
+              const nextState = ws.bumpRevision(current, {
+                result: resultPayload.enhanced,
+                resultRevision: current.revision,
+                resultSource: resultPayload.source,
+                fallbackReason: resultPayload.fallbackReason || "",
+                pendingRequestId: null,
+              });
+              await localStorageSet({ [WORKSPACE_STATE_KEY]: nextState });
+              chrome.runtime.sendMessage({ action: "workspaceStateChanged", state: nextState }).catch(() => {});
+            } else if (current.pendingRequestId === requestId) {
+              const nextState = ws.bumpRevision(current, {
+                pendingRequestId: null,
+                ...(resultPayload?.error ? { fallbackReason: resultPayload.error } : {}),
+              });
+              await localStorageSet({ [WORKSPACE_STATE_KEY]: nextState });
+              chrome.runtime.sendMessage({ action: "workspaceStateChanged", state: nextState }).catch(() => {});
+            }
+          }).catch(() => {});
+        };
 
         const payload = isAlgoMode
           ? {
@@ -251,7 +420,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               text: request.text || "",
               apiKey: apiKey || undefined,
               provider: resolvedProvider || undefined,
-              model: request.model || settings.model || undefined,
+              ...(effectiveModel ? { model: effectiveModel } : {}),
               tokenSaver: request.tokenSaver || settings.tokenSaver || false,
               level: request.level || "deep",
               tone: request.tone || undefined,
@@ -262,6 +431,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const targetUrls = getTargetUrls();
         let lastErr = "";
         let lastStatus = 0;
+        let lastErrorCode;
 
         for (const baseUrl of targetUrls) {
           // Route based on user selected mode:
@@ -296,11 +466,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
             if (!res.ok) {
               lastStatus = res.status;
+              const errCode = resData.errorCode || resData.code || resData.data?.errorCode || undefined;
+              if (errCode) lastErrorCode = errCode;
               if (res.status === 429) {
                 const retryAfter = res.headers.get("Retry-After");
+                const errMsg = `Rate limited. Retry in ${retryAfter || 5}s.`;
+                await clearPendingSession({ error: errMsg });
                 sendResponse({
                   success: false,
-                  error: `Rate limited. Retry in ${retryAfter || 5}s.`,
+                  error: errMsg,
+                  ...(errCode ? { errorCode: errCode } : {}),
                   status: 429,
                   provider: resolvedProvider,
                 });
@@ -309,9 +484,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               lastErr = resData.error || `Server error (${res.status})`;
               // Do not retry other hosts on explicit 4xx validation/auth/provider errors
               if (res.status >= 400 && res.status < 500) {
+                const fbReason = resData.fallbackReason || resData.data?.fallbackReason || undefined;
+                await clearPendingSession({ error: lastErr });
                 sendResponse({
                   success: false,
                   error: lastErr,
+                  ...(errCode ? { errorCode: errCode } : {}),
+                  ...(fbReason ? { fallbackReason: fbReason } : {}),
                   status: res.status,
                   provider: resolvedProvider,
                 });
@@ -323,26 +502,39 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             cachedWorkingUrl = baseUrl;
             const enhancedText = resData.data?.enhanced || resData.enhanced || "";
             const modelUsed = resData.data?.model || resData.model || (isAlgoMode ? "promptplus-engine" : "promptplus-v2");
+            const modelLabel = resData.data?.modelLabel || resData.modelLabel || modelUsed;
             const providerUsed = resData.data?.provider || resData.provider || (isAlgoMode ? "engine" : resolvedProvider || "cloud");
             const scoreUsed = resData.data?.score ?? resData.score ?? null;
             const isFallback = Boolean(resData.fallback ?? resData.data?.fallback);
             const fallbackReason = resData.fallbackReason || resData.data?.fallbackReason || undefined;
+            const errorCode = resData.errorCode || resData.data?.errorCode || undefined;
             const engine = providerUsed === "engine" || isAlgoMode;
             const local = !engine && (providerUsed === "local" || /algorithmic|promptplus-v2/.test(modelUsed) || url.includes("/v2/extension/"));
+            const sourceUsed = engine ? "engine" : local ? "local-template" : "llm";
+
+            await clearPendingSession({
+              enhanced: enhancedText,
+              source: sourceUsed,
+              fallbackReason,
+            });
 
             sendResponse({
               success: true,
               fallback: isFallback,
               ...(fallbackReason ? { fallbackReason } : {}),
+              ...(errorCode ? { errorCode } : {}),
+              modelLabel,
               data: {
                 ...resData.data,
                 enhanced: enhancedText,
-                source: engine ? "engine" : local ? "local-template" : "llm",
+                source: sourceUsed,
                 model: modelUsed,
+                modelLabel,
                 provider: providerUsed,
                 score: scoreUsed,
                 fallback: isFallback,
                 ...(fallbackReason ? { fallbackReason } : {}),
+                ...(errorCode ? { errorCode } : {}),
               },
             });
             return;
@@ -352,9 +544,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           }
         }
 
+        const finalErr = lastErr || "Could not connect to Prompt+ server.";
+        await clearPendingSession({ error: finalErr });
         sendResponse({
           success: false,
-          error: lastErr || "Could not connect to Prompt+ server.",
+          error: finalErr,
+          ...(lastErrorCode ? { errorCode: lastErrorCode } : {}),
           status: lastStatus || 0,
           provider: resolvedProvider,
         });
@@ -427,7 +622,37 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
     }
     (async () => {
+      const providerUtils = getProviderUtils();
       const rawKey = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
+      const requestedModel = typeof request.model === "string" && request.model.trim()
+        ? request.model.trim()
+        : undefined;
+
+      if (request.keepExistingKey && !rawKey) {
+        chrome.storage.local.get(STORAGE_KEY, (data) => {
+          const cur = data[STORAGE_KEY] || {};
+          if (request.provider !== undefined) {
+            cur.provider = (request.provider && providerUtils.SUPPORTED_PROVIDERS.includes(request.provider))
+              ? request.provider
+              : null;
+          }
+          if (requestedModel !== undefined) {
+            cur.model = requestedModel;
+          } else if (!cur.model) {
+            cur.model = "auto";
+          }
+          chrome.storage.local.set({ [STORAGE_KEY]: cur }, () => {
+            sendResponse({
+              success: true,
+              provider: cur.provider || null,
+              model: cur.model || "auto",
+              last4: cur.apiKeyLast4 || "",
+            });
+          });
+        });
+        return;
+      }
+
       if (!rawKey) {
         sendResponse({ success: false, error: "API key cannot be empty." });
         return;
@@ -439,7 +664,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return;
       }
 
-      const providerUtils = getProviderUtils();
       const detected = providerUtils.detectProvider(rawKey);
       const provider = (request.provider && providerUtils.SUPPORTED_PROVIDERS.includes(request.provider))
         ? request.provider
@@ -452,17 +676,62 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         cur.apiKey = "";
         cur.provider = provider || null;
         cur.apiKeyLast4 = last4;
+        if (requestedModel !== undefined) {
+          cur.model = requestedModel;
+        } else if (!cur.model) {
+          cur.model = "auto";
+        }
         chrome.storage.local.set({ [STORAGE_KEY]: cur }, () => {
-          sendResponse({ success: true, provider: cur.provider, last4 });
+          sendResponse({
+            success: true,
+            provider: cur.provider,
+            model: cur.model || "auto",
+            last4,
+          });
         });
       });
     })();
     return true;
   }
 
+  if (request.action === "saveSettings") {
+    if (!isInternalExtensionSender(sender)) {
+      sendResponse({ success: false, error: "Unauthorized sender" });
+      return true;
+    }
+    const providerUtils = getProviderUtils();
+    chrome.storage.local.get(STORAGE_KEY, (data) => {
+      const cur = data[STORAGE_KEY] || {};
+      if (request.provider !== undefined) {
+        cur.provider = (request.provider && providerUtils.SUPPORTED_PROVIDERS.includes(request.provider))
+          ? request.provider
+          : null;
+      }
+      if (request.model !== undefined) {
+        cur.model = typeof request.model === "string" && request.model.trim()
+          ? request.model.trim()
+          : "auto";
+      } else if (!cur.model) {
+        cur.model = "auto";
+      }
+      if (request.tokenSaver !== undefined) {
+        cur.tokenSaver = Boolean(request.tokenSaver);
+      }
+      chrome.storage.local.set({ [STORAGE_KEY]: cur }, () => {
+        sendResponse({
+          success: true,
+          provider: cur.provider || null,
+          model: cur.model || "auto",
+          tokenSaver: Boolean(cur.tokenSaver),
+        });
+      });
+    });
+    return true;
+  }
+
   if (request.action === "getApiKeyMeta") {
     if (!isInternalExtensionSender(sender)) {
-      sendResponse({ hasKey: false, provider: null, last4: "", error: "Unauthorized sender" });
+      sendResponse({ hasKey: false, provider: null, model: "auto", last4: "", error: "Unauthorized sender" });
       return true;
     }
     (async () => {
@@ -477,10 +746,157 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const providerUtils = getProviderUtils();
         const hasKey = Boolean(rawKey);
         const provider = settings.provider || (hasKey ? providerUtils.detectProvider(rawKey) : null);
+        const model = typeof settings.model === "string" && settings.model.trim() ? settings.model.trim() : "auto";
         const last4 = hasKey ? (settings.apiKeyLast4 || providerUtils.maskKeyLast4(rawKey)) : "";
-        sendResponse({ hasKey, provider, last4 });
+        sendResponse({ hasKey, provider, model, last4 });
       });
     })();
+    return true;
+  }
+
+  if (request.action === "getCatalogModels") {
+    (async () => {
+      const targetUrls = getTargetUrls();
+      for (const baseUrl of targetUrls) {
+        try {
+          const res = await fetch(`${baseUrl}/api/v1/extension/models`, {
+            method: "GET",
+            headers: { "X-PromptPlus-Client": "chrome-extension" },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!res.ok) continue;
+          const resData = await res.json().catch(() => null);
+          const grouped = resData?.modelsByProvider || resData?.providers || resData?.models || resData?.data?.modelsByProvider || resData?.data?.models;
+          if (grouped && typeof grouped === "object") {
+            cachedWorkingUrl = baseUrl;
+            sendResponse({ success: true, modelsByProvider: grouped, offline: false });
+            return;
+          }
+        } catch {
+          // Try next URL
+        }
+      }
+      sendResponse({ success: true, modelsByProvider: DEFAULT_CATALOG_MODELS, offline: true });
+    })();
+    return true;
+  }
+
+  if (request.action === "getWorkspaceState") {
+    if (!isInternalExtensionSender(sender)) {
+      sendResponse({ success: false, error: "Unauthorized sender" });
+      return true;
+    }
+    queueWorkspaceState(async () => {
+      const ws = getWorkspaceStateUtils();
+      const stored = await localStorageGet([WORKSPACE_STATE_KEY, POPUP_LEGACY_DRAFT_KEY, PANEL_LEGACY_DRAFT_KEY]);
+      const rawState = stored?.[WORKSPACE_STATE_KEY];
+      let state;
+      let conflict = false;
+      let recoverable = [];
+
+      if (rawState && typeof rawState === "object") {
+        state = ws.normalizeState(rawState);
+      } else {
+        const migration = ws.migrateLegacyDrafts(stored?.[POPUP_LEGACY_DRAFT_KEY], stored?.[PANEL_LEGACY_DRAFT_KEY]);
+        state = migration.state;
+        conflict = migration.conflict;
+        recoverable = migration.recoverable;
+        if (!conflict && (stored?.[POPUP_LEGACY_DRAFT_KEY] || stored?.[PANEL_LEGACY_DRAFT_KEY])) {
+          await localStorageSet({ [WORKSPACE_STATE_KEY]: state });
+        }
+      }
+
+      if (state.pendingRequestId) {
+        const sessionData = await sessionStorageGet(PENDING_ENHANCE_SESSION_KEY);
+        const pending = sessionData?.[PENDING_ENHANCE_SESSION_KEY];
+        if (!pending || pending.requestId !== state.pendingRequestId) {
+          state = ws.bumpRevision(state, {
+            pendingRequestId: null,
+            fallbackReason: state.fallbackReason || "Enhancement interrupted by worker restart. Please retry.",
+          });
+          await localStorageSet({ [WORKSPACE_STATE_KEY]: state });
+        }
+      }
+
+      sendResponse({ success: true, state, conflict, recoverable });
+    }).catch((err) => {
+      sendResponse({ success: false, error: err?.message || "Failed to load workspace state" });
+    });
+    return true;
+  }
+
+  if (request.action === "updateWorkspaceState") {
+    if (!isInternalExtensionSender(sender)) {
+      sendResponse({ success: false, error: "Unauthorized sender" });
+      return true;
+    }
+    queueWorkspaceState(async () => {
+      const ws = getWorkspaceStateUtils();
+      const stored = await localStorageGet(WORKSPACE_STATE_KEY);
+      const current = stored?.[WORKSPACE_STATE_KEY] ? ws.normalizeState(stored[WORKSPACE_STATE_KEY]) : null;
+      const incoming = request.state || request.patch || request;
+      const checkCandidate = Number.isInteger(request.baseRevision)
+        ? { ...incoming, baseRevision: request.baseRevision }
+        : incoming;
+
+      if (!ws.canApplyUpdate(current, checkCandidate)) {
+        sendResponse({
+          success: false,
+          stale: true,
+          error: "Stale workspace revision",
+          state: current || ws.createEmptyState(),
+        });
+        return;
+      }
+
+      const patch = { ...(request.patch || request.state || {}) };
+      delete patch.baseRevision;
+      const nextState = ws.bumpRevision(current, patch);
+      await localStorageSet({ [WORKSPACE_STATE_KEY]: nextState });
+      if (patch.pendingRequestId !== undefined) {
+        await sessionStorageSet({
+          [PENDING_ENHANCE_SESSION_KEY]: nextState.pendingRequestId
+            ? { requestId: nextState.pendingRequestId, draftRevision: nextState.revision, startedAt: Date.now() }
+            : null,
+        });
+      }
+      chrome.runtime.sendMessage({ action: "workspaceStateChanged", state: nextState }).catch(() => {});
+      sendResponse({ success: true, state: nextState });
+    }).catch((err) => {
+      sendResponse({ success: false, error: err?.message || "Failed to update workspace state" });
+    });
+    return true;
+  }
+
+  if (request.action === "handoffToPanel") {
+    if (!isInternalExtensionSender(sender)) {
+      sendResponse({ success: false, error: "Unauthorized sender" });
+      return true;
+    }
+    queueWorkspaceState(async () => {
+      const ws = getWorkspaceStateUtils();
+      const stored = await localStorageGet(WORKSPACE_STATE_KEY);
+      const current = stored?.[WORKSPACE_STATE_KEY] ? ws.normalizeState(stored[WORKSPACE_STATE_KEY]) : null;
+
+      if (Number.isInteger(request.baseRevision) && current && request.baseRevision !== current.revision) {
+        sendResponse({
+          success: false,
+          stale: true,
+          error: "Stale workspace revision",
+          state: current,
+        });
+        return;
+      }
+
+      const patch = { ...(request.patch || request.state || {}), handoffSource: request.source || "popup" };
+      delete patch.baseRevision;
+      const nextState = ws.bumpRevision(current, patch);
+      await localStorageSet({ [WORKSPACE_STATE_KEY]: nextState });
+      chrome.runtime.sendMessage({ action: "workspaceStateChanged", state: nextState }).catch(() => {});
+      sendResponse({ success: true, state: nextState });
+    }).catch((err) => {
+      sendResponse({ success: false, error: err?.message || "Failed to handoff workspace state" });
+    });
     return true;
   }
 
