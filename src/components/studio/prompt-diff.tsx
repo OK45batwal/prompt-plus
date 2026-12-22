@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { diffWords } from "@/lib/text-diff";
-import { Sparkles, SplitSquareVertical, Rows, CheckCircle2, ShieldCheck, HelpCircle } from "lucide-react";
+import { Sparkles, SplitSquareVertical, Rows, CheckCircle2, ShieldCheck } from "lucide-react";
 
 interface PromptDiffProps {
   before: string;

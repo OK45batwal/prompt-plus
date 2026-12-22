@@ -82,11 +82,12 @@ export function NotificationBell() {
 
   const handleMarkAllRead = async () => {
     try {
-      await fetch("/api/v1/notifications", {
+      const res = await fetch("/api/v1/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ all: true }),
       });
+      if (!res.ok) return;
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
     } catch {
@@ -96,11 +97,12 @@ export function NotificationBell() {
 
   const handleMarkOneRead = async (id: string) => {
     try {
-      await fetch("/api/v1/notifications", {
+      const res = await fetch("/api/v1/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
+      if (!res.ok) return;
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
       );
@@ -113,12 +115,16 @@ export function NotificationBell() {
   const handleDismissNotification = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      await fetch(`/api/v1/notifications?id=${id}`, {
+      const target = notifications.find((n) => n.id === id);
+      const res = await fetch(`/api/v1/notifications?id=${id}`, {
         method: "DELETE",
         headers: { "X-Requested-With": "XMLHttpRequest" },
       });
+      if (!res.ok) return;
       setNotifications((prev) => prev.filter((n) => n.id !== id));
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      if (target && !target.isRead) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
     } catch {
       // ignore
     }
@@ -126,10 +132,11 @@ export function NotificationBell() {
 
   const handleClearAll = async () => {
     try {
-      await fetch("/api/v1/notifications?all=true", {
+      const res = await fetch("/api/v1/notifications?all=true", {
         method: "DELETE",
         headers: { "X-Requested-With": "XMLHttpRequest" },
       });
+      if (!res.ok) return;
       setNotifications([]);
       setUnreadCount(0);
     } catch {

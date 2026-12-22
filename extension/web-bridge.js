@@ -43,8 +43,17 @@
       });
       if (!res.ok) return;
       const data = await res.json();
+      if (!data?.authenticated) {
+        chrome.runtime.sendMessage({ action: "saveSessionFromWeb", authenticated: false }, () => {
+          void chrome.runtime.lastError;
+        });
+      }
       if (!data?.authenticated) return;
-      chrome.runtime.sendMessage({ action: "saveSessionFromWeb", ...data }, () => {
+      chrome.runtime.sendMessage({
+        action: "saveSessionFromWeb",
+        ...data,
+        ...(data.connectedProviders !== undefined ? { connectedProviders: data.connectedProviders } : {}),
+      }, () => {
         void chrome.runtime.lastError;
       });
     } catch {

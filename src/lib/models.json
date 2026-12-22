@@ -2,7 +2,7 @@
   {
     "id": "openrouter-nemotron-free",
     "name": "Nemotron 3.5 Super VL",
-    "icon": "\u26a1",
+    "icon": "⚡",
     "provider": "openrouter",
     "rawModel": "nvidia/nemotron-3.5-super-vl:free",
     "access": "free",
@@ -17,14 +17,14 @@
       "outputPer1M": 0,
       "currency": "USD",
       "sourceUrl": "https://openrouter.ai/nvidia/nemotron-3.5-super-vl:free",
-      "verifiedAt": "2026-10-20"
+      "verifiedAt": "2026-12-19"
     },
     "description": "Free OpenRouter model; API key required"
   },
   {
     "id": "openrouter-gemini-38-flash",
     "name": "Gemini 3.8 Flash",
-    "icon": "\u2728",
+    "icon": "✨",
     "provider": "openrouter",
     "rawModel": "google/gemini-3.8-flash",
     "access": "paid",
@@ -39,14 +39,14 @@
       "outputPer1M": 4.125,
       "currency": "USD",
       "sourceUrl": "https://openrouter.ai/google/gemini-3.8-flash",
-      "verifiedAt": "2026-10-20"
+      "verifiedAt": "2026-12-19"
     },
     "description": "Long-context Flash model billed through OpenRouter"
   },
   {
     "id": "nvidia-llama33-70b",
     "name": "Llama 3.3 70B NIM",
-    "icon": "\ud83d\udfe2",
+    "icon": "🟢",
     "provider": "nvidia",
     "rawModel": "meta/llama-3.3-70b-instruct",
     "access": "free_tier_available",
@@ -69,7 +69,7 @@
   {
     "id": "nvidia-llama31-405b",
     "name": "Llama 3.1 405B Ultra",
-    "icon": "\ud83c\udfd4\ufe0f",
+    "icon": "🏔️",
     "provider": "nvidia",
     "rawModel": "meta/llama-3.1-405b-instruct",
     "access": "free_tier_available",
@@ -92,7 +92,7 @@
   {
     "id": "nvidia-nemotron-70b",
     "name": "Nemotron 70B Super",
-    "icon": "\u26a1",
+    "icon": "⚡",
     "provider": "nvidia",
     "rawModel": "nvidia/llama-3.1-nemotron-70b-instruct",
     "access": "free_tier_available",
@@ -115,7 +115,7 @@
   {
     "id": "nvidia-nemotron-340b",
     "name": "Nemotron 4 340B",
-    "icon": "\ud83d\ude80",
+    "icon": "🚀",
     "provider": "nvidia",
     "rawModel": "nvidia/nemotron-4-340b-instruct",
     "access": "free_tier_available",
@@ -138,7 +138,7 @@
   {
     "id": "nvidia-gemma2-27b",
     "name": "Gemma 2 27B NIM",
-    "icon": "\ud83d\udd37",
+    "icon": "🔷",
     "provider": "nvidia",
     "rawModel": "google/gemma-2-27b-it",
     "access": "free_tier_available",
@@ -161,7 +161,7 @@
   {
     "id": "nvidia-gemma2-9b",
     "name": "Gemma 2 9B NIM",
-    "icon": "\ud83d\udd39",
+    "icon": "🔹",
     "provider": "nvidia",
     "rawModel": "google/gemma-2-9b-it",
     "access": "free_tier_available",
@@ -184,7 +184,7 @@
   {
     "id": "nvidia-mistral-large",
     "name": "Mistral Large 2 NIM",
-    "icon": "\ud83c\udf2a\ufe0f",
+    "icon": "🌪️",
     "provider": "nvidia",
     "rawModel": "mistralai/mistral-large-2-instruct",
     "access": "free_tier_available",
@@ -207,7 +207,7 @@
   {
     "id": "nvidia-mixtral-8x22b",
     "name": "Mixtral 8x22B MoE",
-    "icon": "\ud83e\udde9",
+    "icon": "🧩",
     "provider": "nvidia",
     "rawModel": "mistralai/mixtral-8x22b-instruct-v0.1",
     "access": "free_tier_available",
@@ -230,7 +230,7 @@
   {
     "id": "openai-gpt4o",
     "name": "GPT-4o",
-    "icon": "\ud83e\udd16",
+    "icon": "🤖",
     "provider": "openai",
     "rawModel": "gpt-4o",
     "access": "paid",
@@ -253,7 +253,7 @@
   {
     "id": "openai-gpt4o-mini",
     "name": "GPT-4o Mini",
-    "icon": "\u26a1",
+    "icon": "⚡",
     "provider": "openai",
     "rawModel": "gpt-4o-mini",
     "access": "paid",
@@ -276,7 +276,7 @@
   {
     "id": "openai-o3-mini",
     "name": "o3-Mini (Reasoning)",
-    "icon": "\ud83e\udde0",
+    "icon": "🧠",
     "provider": "openai",
     "rawModel": "o3-mini",
     "access": "paid",
@@ -299,7 +299,7 @@
   {
     "id": "anthropic-claude-35-sonnet",
     "name": "Claude 3.5 Sonnet",
-    "icon": "\ud83c\udfad",
+    "icon": "🎭",
     "provider": "anthropic",
     "rawModel": "claude-3-5-sonnet-20241022",
     "access": "paid",
@@ -322,7 +322,7 @@
   {
     "id": "anthropic-claude-35-haiku",
     "name": "Claude 3.5 Haiku",
-    "icon": "\ud83d\udd4a\ufe0f",
+    "icon": "🕊️",
     "provider": "anthropic",
     "rawModel": "claude-3-5-haiku-20241022",
     "access": "paid",
@@ -345,7 +345,7 @@
   {
     "id": "anthropic-claude-3-opus",
     "name": "Claude 3 Opus",
-    "icon": "\ud83d\udc51",
+    "icon": "👑",
     "provider": "anthropic",
     "rawModel": "claude-3-opus-20240229",
     "access": "paid",
@@ -368,7 +368,7 @@
   {
     "id": "google-gemini-38-flash",
     "name": "Gemini 3.8 Flash (Google)",
-    "icon": "\ud83d\udc8e",
+    "icon": "💎",
     "provider": "google",
     "rawModel": "gemini-3.8-flash",
     "access": "free_tier_available",
@@ -405,7 +405,7 @@
     "maxOutputTokens": 65536,
     "pricing": {
       "inputPer1M": 1.25,
-      "outputPer1M": 5.0,
+      "outputPer1M": 5,
       "currency": "USD",
       "sourceUrl": "https://ai.google.dev/pricing",
       "verifiedAt": "2026-10-24",
@@ -414,11 +414,11 @@
     "description": "Google's most capable reasoning model"
   },
   {
-    "id": "openrouter-gemini-20-flash",
-    "name": "Gemini 2.0 Flash (OpenRouter)",
+    "id": "openrouter-gemini-25-flash-lite",
+    "name": "Gemini 2.5 Flash Lite (OpenRouter)",
     "icon": "✨",
     "provider": "openrouter",
-    "rawModel": "google/gemini-2.0-flash-001",
+    "rawModel": "google/gemini-2.5-flash-lite",
     "access": "paid",
     "availability": "active",
     "capabilities": {
@@ -430,8 +430,8 @@
       "inputPer1M": 0.1,
       "outputPer1M": 0.4,
       "currency": "USD",
-      "sourceUrl": "https://openrouter.ai/google/gemini-2.0-flash-001",
-      "verifiedAt": "2026-10-24"
+      "sourceUrl": "https://openrouter.ai/google/gemini-2.5-flash-lite",
+      "verifiedAt": "2026-12-19"
     },
     "description": "Fast multimodal model billed through OpenRouter"
   },
@@ -440,20 +440,20 @@
     "name": "DeepSeek R1 (Reasoning)",
     "icon": "🐋",
     "provider": "openrouter",
-    "rawModel": "deepseek/deepseek-r1",
+    "rawModel": "deepseek/deepseek-r1-0528",
     "access": "paid",
     "availability": "active",
     "capabilities": {
       "text": true,
       "json": true
     },
-    "contextWindow": 128000,
+    "contextWindow": 163840,
     "pricing": {
-      "inputPer1M": 0.55,
-      "outputPer1M": 2.19,
+      "inputPer1M": 0.5,
+      "outputPer1M": 2.15,
       "currency": "USD",
-      "sourceUrl": "https://openrouter.ai/deepseek/deepseek-r1",
-      "verifiedAt": "2026-10-24"
+      "sourceUrl": "https://openrouter.ai/deepseek/deepseek-r1-0528",
+      "verifiedAt": "2026-12-19"
     },
     "description": "Top open-weights reasoning model with chain-of-thought verification"
   },
@@ -469,13 +469,13 @@
       "text": true,
       "json": true
     },
-    "contextWindow": 128000,
+    "contextWindow": 163840,
     "pricing": {
-      "inputPer1M": 0.14,
-      "outputPer1M": 0.28,
+      "inputPer1M": 0.2574,
+      "outputPer1M": 1.0287,
       "currency": "USD",
       "sourceUrl": "https://openrouter.ai/deepseek/deepseek-chat",
-      "verifiedAt": "2026-10-24"
+      "verifiedAt": "2026-12-19"
     },
     "description": "Cost-effective 671B MoE frontier model"
   },
@@ -493,8 +493,8 @@
     },
     "contextWindow": 200000,
     "pricing": {
-      "inputPer1M": 3.0,
-      "outputPer1M": 15.0,
+      "inputPer1M": 3,
+      "outputPer1M": 15,
       "currency": "USD",
       "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
       "verifiedAt": "2026-10-24",
@@ -516,8 +516,8 @@
     },
     "contextWindow": 200000,
     "pricing": {
-      "inputPer1M": 15.0,
-      "outputPer1M": 60.0,
+      "inputPer1M": 15,
+      "outputPer1M": 60,
       "currency": "USD",
       "sourceUrl": "https://openai.com/api/pricing/",
       "verifiedAt": "2026-10-24",
@@ -539,8 +539,8 @@
     },
     "contextWindow": 128000,
     "pricing": {
-      "inputPer1M": 75.0,
-      "outputPer1M": 150.0,
+      "inputPer1M": 75,
+      "outputPer1M": 150,
       "currency": "USD",
       "sourceUrl": "https://openai.com/api/pricing/",
       "verifiedAt": "2026-10-24",
@@ -572,24 +572,24 @@
     "description": "High-speed multimodal intelligence with adaptive CoT thinking"
   },
   {
-    "id": "openrouter-claude-37-sonnet",
-    "name": "Claude 3.7 Sonnet (OpenRouter)",
+    "id": "openrouter-claude-sonnet-45",
+    "name": "Claude Sonnet 4.5 (OpenRouter)",
     "icon": "🎭",
     "provider": "openrouter",
-    "rawModel": "anthropic/claude-3.7-sonnet",
+    "rawModel": "anthropic/claude-sonnet-4.5",
     "access": "paid",
     "availability": "active",
     "capabilities": {
       "text": true,
       "json": true
     },
-    "contextWindow": 200000,
+    "contextWindow": 1000000,
     "pricing": {
-      "inputPer1M": 3.0,
-      "outputPer1M": 15.0,
+      "inputPer1M": 3,
+      "outputPer1M": 15,
       "currency": "USD",
-      "sourceUrl": "https://openrouter.ai/anthropic/claude-3.7-sonnet",
-      "verifiedAt": "2026-10-24"
+      "sourceUrl": "https://openrouter.ai/anthropic/claude-sonnet-4.5",
+      "verifiedAt": "2026-12-19"
     },
     "description": "Hybrid standard and reasoning model accessible through OpenRouter"
   },
@@ -605,13 +605,13 @@
       "text": true,
       "json": true
     },
-    "contextWindow": 131072,
+    "contextWindow": 32768,
     "pricing": {
-      "inputPer1M": 0.2,
-      "outputPer1M": 0.2,
+      "inputPer1M": 0.66,
+      "outputPer1M": 1,
       "currency": "USD",
       "sourceUrl": "https://openrouter.ai/qwen/qwen-2.5-coder-32b-instruct",
-      "verifiedAt": "2026-10-24"
+      "verifiedAt": "2026-12-19"
     },
     "description": "Top-tier open code generation model with 128k context"
   },
@@ -629,11 +629,11 @@
     },
     "contextWindow": 131072,
     "pricing": {
-      "inputPer1M": 0.4,
-      "outputPer1M": 0.4,
+      "inputPer1M": 0.59,
+      "outputPer1M": 0.79,
       "currency": "USD",
       "sourceUrl": "https://openrouter.ai/meta-llama/llama-3.3-70b-instruct",
-      "verifiedAt": "2026-10-24"
+      "verifiedAt": "2026-12-19"
     },
     "description": "Flagship 70B open model via OpenRouter"
   }

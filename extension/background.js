@@ -6,9 +6,17 @@ function getProviderUtils() {
   if (typeof PromptPlusProvider !== "undefined") return PromptPlusProvider;
   return {
     SUPPORTED_PROVIDERS: ["openai", "anthropic", "google", "openrouter", "nvidia"],
+    normalizeApiKey(key) {
+      if (!key || typeof key !== "string") return "";
+      let cleaned = key.trim().replace(/^bearer\s+/i, "").trim();
+      if ((cleaned.startsWith('"') && cleaned.endsWith('"')) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
+        cleaned = cleaned.slice(1, -1).trim();
+      }
+      return cleaned;
+    },
     detectProvider(key) {
-      if (!key || typeof key !== "string") return null;
-      const trimmed = key.trim();
+      const trimmed = this.normalizeApiKey(key);
+      if (!trimmed) return null;
       if (trimmed.startsWith("sk-ant-")) return "anthropic";
       if (trimmed.startsWith("sk-or-")) return "openrouter";
       if (trimmed.startsWith("nvapi-")) return "nvidia";
@@ -54,7 +62,7 @@ function getWorkspaceStateUtils() {
     input: typeof overrides.input === "string" ? overrides.input : "",
     tone: typeof overrides.tone === "string" && overrides.tone ? overrides.tone : "code",
     context: Array.isArray(overrides.context) ? overrides.context.filter((x) => typeof x === "string") : [],
-    mode: ["algo", "device", "api"].includes(overrides.mode) ? overrides.mode : "algo",
+    mode: ["device", "api"].includes(overrides.mode) ? overrides.mode : "device",
     provider: typeof overrides.provider === "string" && overrides.provider ? overrides.provider : null,
     model: typeof overrides.model === "string" && overrides.model.trim() ? overrides.model.trim() : "auto",
     result: typeof overrides.result === "string" ? overrides.result : "",
@@ -104,7 +112,7 @@ function getWorkspaceStateUtils() {
           input: d.input || "",
           result: d.result || d.output || "",
           tone: d.tone || "code",
-          mode: d.mode || "algo",
+          mode: d.mode === "api" ? "api" : "device",
           context: Array.isArray(d.context) ? d.context : [],
         }),
         conflict: false,
@@ -212,10 +220,19 @@ async function decryptData(encryptedB64) {
 
 // ---------- Context Menu Setup ----------
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "pp-enhance-selection",
-    title: "⚡ Enhance with Prompt+ AI Architect",
-    contexts: ["selection"],
+  chrome.contextMenus.removeAll(() => {
+    void chrome.runtime.lastError;
+    try {
+      chrome.contextMenus.create({
+        id: "pp-enhance-selection",
+        title: "⚡ Enhance with Prompt+ AI Architect",
+        contexts: ["selection"],
+      }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch {
+      // Ignore duplicate context menu errors on reload
+    }
   });
   ensureHealthAlarm();
 });
@@ -231,7 +248,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     chrome.tabs.sendMessage(tab.id, {
       action: "enhanceSelection",
       text: info.selectionText,
-    });
+    }).catch(() => {});
   }
 });
 
@@ -240,7 +257,7 @@ chrome.commands.onCommand.addListener((command) => {
   if (command === "enhance-prompt") {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (tabs?.[0]?.id) {
-        chrome.tabs.sendMessage(tabs[0].id, { action: "openEnhancePanel" });
+        chrome.tabs.sendMessage(tabs[0].id, { action: "openEnhancePanel" }).catch(() => {});
       }
     });
   }
@@ -275,6 +292,7 @@ async function checkWebAuth() {
           await new Promise((resolve) => chrome.storage.local.set({ pp_web_session: sessionPayload }, resolve));
           return sessionPayload;
         }
+        await new Promise((resolve) => chrome.storage.local.remove("pp_web_session", resolve));
         return data;
       }
     } catch {
@@ -322,47 +340,407 @@ function isTrustedWebSender(sender) {
   }
 }
 
+// ---------- Direct BYOK Cloud Provider Routing ----------
+const RETIRED_MODEL_ERROR = "This model was retired. Retry with Auto or use On-device.";
+const UNAUTHENTICATED_CLOUD_ERROR = "Sign in to Prompt+ or add your own API key in Settings to use Cloud mode.";
+
+const PROVIDER_DISPLAY_NAMES = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  google: "Google Gemini",
+  openrouter: "OpenRouter",
+  nvidia: "NVIDIA",
+};
+
+const DIRECT_AUTO_MODELS = {
+  openai: "gpt-4o-mini",
+  anthropic: "claude-sonnet-4-5-20250929",
+  google: "gemini-2.5-flash",
+  openrouter: "deepseek/deepseek-chat",
+  nvidia: "meta/llama-3.3-70b-instruct",
+};
+
+const STATIC_CATALOG_MODEL_MAP = {
+  "openrouter-nemotron-free": { provider: "openrouter", rawModel: "nvidia/nemotron-3.5-super-vl:free", name: "Nemotron 3.5 Super VL" },
+  "openrouter-gemini-38-flash": { provider: "openrouter", rawModel: "google/gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+  "openrouter-gemini-25-flash-lite": { provider: "openrouter", rawModel: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite" },
+  "openrouter-deepseek-r1": { provider: "openrouter", rawModel: "deepseek/deepseek-r1-0528", name: "DeepSeek R1" },
+  "openrouter-deepseek-v3": { provider: "openrouter", rawModel: "deepseek/deepseek-chat", name: "DeepSeek V3" },
+  "openrouter-claude-sonnet-45": { provider: "openrouter", rawModel: "anthropic/claude-sonnet-4.5", name: "Claude Sonnet 4.5" },
+  "openrouter-qwen25-coder-32b": { provider: "openrouter", rawModel: "qwen/qwen-2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B" },
+  "openrouter-llama-33-70b": { provider: "openrouter", rawModel: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 70B" },
+  "nvidia-llama33-70b": { provider: "nvidia", rawModel: "meta/llama-3.3-70b-instruct", name: "Llama 3.3 70B NIM" },
+  "nvidia-llama31-405b": { provider: "nvidia", rawModel: "meta/llama-3.1-405b-instruct", name: "Llama 3.1 405B Ultra" },
+  "nvidia-nemotron-70b": { provider: "nvidia", rawModel: "nvidia/llama-3.1-nemotron-70b-instruct", name: "Nemotron 70B Super" },
+  "nvidia-nemotron-340b": { provider: "nvidia", rawModel: "nvidia/nemotron-4-340b-instruct", name: "Nemotron 4 340B" },
+  "nvidia-gemma2-27b": { provider: "nvidia", rawModel: "google/gemma-2-27b-it", name: "Gemma 2 27B NIM" },
+  "nvidia-gemma2-9b": { provider: "nvidia", rawModel: "google/gemma-2-9b-it", name: "Gemma 2 9B NIM" },
+  "nvidia-mistral-large": { provider: "nvidia", rawModel: "mistralai/mistral-large-2-instruct", name: "Mistral Large 2 NIM" },
+  "nvidia-mixtral-8x22b": { provider: "nvidia", rawModel: "mistralai/mixtral-8x22b-instruct-v0.1", name: "Mixtral 8x22B MoE" },
+  "openai-gpt4o": { provider: "openai", rawModel: "gpt-4o", name: "GPT-4o" },
+  "openai-gpt4o-mini": { provider: "openai", rawModel: "gpt-4o-mini", name: "GPT-4o Mini" },
+  "openai-o3-mini": { provider: "openai", rawModel: "o3-mini", name: "o3-Mini" },
+  "openai-o1": { provider: "openai", rawModel: "o1", name: "o1" },
+  "openai-gpt45": { provider: "openai", rawModel: "gpt-4.5-preview", name: "GPT-4.5" },
+  "anthropic-claude-35-sonnet": { provider: "anthropic", rawModel: "claude-3-5-sonnet-20241022", name: "Claude 3.5 Sonnet" },
+  "anthropic-claude-35-haiku": { provider: "anthropic", rawModel: "claude-3-5-haiku-20241022", name: "Claude 3.5 Haiku" },
+  "anthropic-claude-3-opus": { provider: "anthropic", rawModel: "claude-3-opus-20240229", name: "Claude 3 Opus" },
+  "anthropic-claude-37-sonnet": { provider: "anthropic", rawModel: "claude-3-7-sonnet-20250219", name: "Claude 3.7 Sonnet" },
+  "google-gemini-38-flash": { provider: "google", rawModel: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+  "google-gemini-25-pro": { provider: "google", rawModel: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+  "google-gemini-25-flash": { provider: "google", rawModel: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
+};
+
+let cachedCatalogModels = null;
+
+function resolveDirectModel(provider, requestedModel) {
+  if (!requestedModel || requestedModel.toLowerCase() === "auto") {
+    const rawModel = DIRECT_AUTO_MODELS[provider];
+    return { rawModel, modelLabel: rawModel, retired: false };
+  }
+
+  const trimmed = requestedModel.replace(/::(openrouter|nvidia|openai|anthropic|google)$/i, "").trim();
+
+  if (cachedCatalogModels && typeof cachedCatalogModels === "object") {
+    const list = Array.isArray(cachedCatalogModels[provider]) ? cachedCatalogModels[provider] : [];
+    const match = list.find((m) => m && (m.id === trimmed || m.rawModel === trimmed));
+    if (match) {
+      if (match.availability === "deprecated") {
+        return { rawModel: match.rawModel || trimmed, modelLabel: match.name || trimmed, retired: true };
+      }
+      const raw = match.rawModel || match.id || trimmed;
+      return { rawModel: raw, modelLabel: match.name || raw, retired: false };
+    }
+  }
+
+  const staticEntry = STATIC_CATALOG_MODEL_MAP[trimmed];
+  if (staticEntry && staticEntry.provider === provider) {
+    return { rawModel: staticEntry.rawModel, modelLabel: staticEntry.name || staticEntry.rawModel, retired: false };
+  }
+
+  for (const entry of Object.values(STATIC_CATALOG_MODEL_MAP)) {
+    if (entry.provider === provider && entry.rawModel === trimmed) {
+      return { rawModel: entry.rawModel, modelLabel: entry.name || entry.rawModel, retired: false };
+    }
+  }
+
+  return { rawModel: trimmed, modelLabel: trimmed, retired: false };
+}
+
+function normalizeContextRules(activeContext) {
+  if (!activeContext) return [];
+  const items = Array.isArray(activeContext) ? activeContext : [activeContext];
+  return items
+    .map((item) => (typeof item === "string" ? item.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "").trim() : ""))
+    .filter(Boolean);
+}
+
+function buildArchitectPrompts(text, tone, level, activeContext) {
+  const safeInput = typeof text === "string" ? text.trim() : "";
+  const contextRules = normalizeContextRules(activeContext);
+  const resolvedLevel = ["quick", "deep", "expert"].includes(level) ? level : "deep";
+
+  const systemPrompt = resolvedLevel === "quick"
+    ? `You are the Prompt+ Optimization Engine — an elite AI prompt architect.
+Transform the user's raw input into a clean, highly effective, ready-to-use prompt in fluent prose.
+Establish the expert persona and core objective immediately, weave context, tone, and constraints seamlessly, and specify the deliverable clearly.
+Output ONLY the finished prompt. No conversational filler, no XML tags, and no surrounding markdown code fences.`
+    : `You are the Prompt+ Optimization Engine — an elite AI prompt architect.
+Transform raw, informal, or incomplete user requests into an authoritative, production-grade prompt.
+
+CORE PRINCIPLES:
+1. Write in natural, authoritative prose rather than a robotic checklist or pseudo-code tags.
+2. Never output XML tags (<role>, <constraints>) or bracketed priority tags ([CRITICAL], [HIGH]).
+3. Establish the expert role and core domain authority immediately, articulate the objective and scope, detail execution standards and constraints, and specify the output format.
+4. Preserve every explicit entity, variable, and technical detail from the user's input.
+5. Output ONLY the finished prompt ready for direct execution. No conversational filler, preambles, or surrounding markdown code fences.`;
+
+  const contextSection = contextRules.length > 0
+    ? `\n\n[ACTIVE CONTEXT RULES]\n${contextRules.map((rule) => `- ${rule}`).join("\n")}`
+    : "";
+
+  const userPrompt = `Transform this raw user input into an elite, ready-to-execute Master Prompt for AI models:
+"${safeInput}"
+
+[COMPILATION METADATA]
+- Tone Profile: ${tone || "Clear, Authoritative & Direct"}
+- Output Depth: ${resolvedLevel}${contextSection}
+
+OUTPUT ONLY THE FINAL MASTER PROMPT. DO NOT INCLUDE INTRODUCTORY OR CONVERSATIONAL ANNOUNCEMENTS.`;
+
+  return { systemPrompt, userPrompt };
+}
+
+function cleanCloudPromptOutput(rawText) {
+  if (!rawText || typeof rawText !== "string") return "";
+  let text = rawText.trim();
+
+  // Strip wrapping markdown code fences (e.g. ```markdown ... ``` or ``` ... ```)
+  if (/^```[\w-]*\s*\n?/.test(text) && /\n?```$/.test(text)) {
+    text = text.replace(/^```[\w-]*\s*\n?/, "").replace(/\n?```$/, "").trim();
+  }
+
+  // Strip common conversational announcement intros
+  const introRegex = /^(?:here\s+(?:is|are)\s+(?:a|an|the|your)?\s*(?:enhanced|optimized|master|compiled)?\s*prompt[^\n]*\n*|sure[!,.]?\s*here[^\n]*\n*|certainly[!,.]?\s*here[^\n]*\n*)/i;
+  while (introRegex.test(text)) {
+    text = text.replace(introRegex, "").trim();
+  }
+
+  return text.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function isRetiredModelErrorMessage(message) {
+  return /is no longer available|not found|deprecated|\b404\b|model_not_found|does not exist/i.test(String(message || ""));
+}
+
+async function callDirectProvider({ provider, apiKey, model, text, tone, level, activeContext }) {
+  const providerName = PROVIDER_DISPLAY_NAMES[provider] || provider;
+  const resolved = resolveDirectModel(provider, model);
+  if (resolved.retired) {
+    return {
+      success: false,
+      error: RETIRED_MODEL_ERROR,
+      errorCode: "model_retired",
+      status: 400,
+      provider,
+    };
+  }
+
+  const targetModel = resolved.rawModel;
+  const { systemPrompt, userPrompt } = buildArchitectPrompts(text, tone, level, activeContext);
+
+  let url = "";
+  let headers = { "Content-Type": "application/json" };
+  let body = null;
+
+  if (provider === "openai") {
+    url = "https://api.openai.com/v1/chat/completions";
+    headers.Authorization = `Bearer ${apiKey}`;
+    const isReasoning = /^o[13]/i.test(targetModel);
+    body = {
+      model: targetModel,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      ...(isReasoning ? { max_completion_tokens: 1200 } : { temperature: 0.7, max_tokens: 1200 }),
+    };
+  } else if (provider === "anthropic") {
+    url = "https://api.anthropic.com/v1/messages";
+    headers["x-api-key"] = apiKey;
+    headers["anthropic-version"] = "2023-06-01";
+    headers["anthropic-dangerous-direct-browser-access"] = "true";
+    body = {
+      model: targetModel,
+      system: systemPrompt,
+      messages: [{ role: "user", content: userPrompt }],
+      max_tokens: 1200,
+      temperature: 0.7,
+    };
+  } else if (provider === "google") {
+    url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    body = {
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+      generationConfig: { temperature: 0.7, maxOutputTokens: 1200 },
+    };
+  } else if (provider === "openrouter") {
+    url = "https://openrouter.ai/api/v1/chat/completions";
+    headers.Authorization = `Bearer ${apiKey}`;
+    headers["HTTP-Referer"] = "https://prompt-plus-three.vercel.app";
+    headers["X-Title"] = "Prompt+";
+    body = {
+      model: targetModel,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: 0.7,
+      max_tokens: 1200,
+    };
+  } else if (provider === "nvidia") {
+    url = "https://integrate.api.nvidia.com/v1/chat/completions";
+    headers.Authorization = `Bearer ${apiKey}`;
+    body = {
+      model: targetModel,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: 0.7,
+      max_tokens: 1200,
+    };
+  } else {
+    return {
+      success: false,
+      error: "Unsupported provider.",
+      status: 400,
+      provider,
+    };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    const resData = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      const apiErrMsg = resData?.error?.message || resData?.message || "";
+      if (res.status === 401 || res.status === 403) {
+        return {
+          success: false,
+          error: `Invalid ${providerName} API key. Check your key in Settings.`,
+          status: res.status,
+          provider,
+        };
+      }
+      if (res.status === 402 || res.status === 429) {
+        const retryAfter = res.headers.get("Retry-After");
+        const error = res.status === 402
+          ? `Quota or billing limit exceeded for ${providerName}.`
+          : retryAfter
+            ? `Quota or rate limit exceeded for ${providerName}. Retry in ${retryAfter}s.`
+            : `Quota or rate limit exceeded for ${providerName}.`;
+        return {
+          success: false,
+          error,
+          status: res.status,
+          provider,
+        };
+      }
+      if (res.status === 404 || isRetiredModelErrorMessage(apiErrMsg)) {
+        return {
+          success: false,
+          error: RETIRED_MODEL_ERROR,
+          errorCode: "model_retired",
+          status: res.status,
+          provider,
+        };
+      }
+      return {
+        success: false,
+        error: apiErrMsg || `${providerName} API error (${res.status}).`,
+        status: res.status,
+        provider,
+      };
+    }
+
+    let rawContent = "";
+    if (provider === "anthropic") {
+      rawContent = Array.isArray(resData?.content)
+        ? resData.content.map((part) => part?.text || "").join("")
+        : "";
+    } else if (provider === "google") {
+      rawContent = Array.isArray(resData?.candidates?.[0]?.content?.parts)
+        ? resData.candidates[0].content.parts.map((part) => part?.text || "").join("")
+        : "";
+    } else {
+      rawContent = resData?.choices?.[0]?.message?.content || "";
+    }
+
+    const cleaned = cleanCloudPromptOutput(rawContent);
+    if (!cleaned) {
+      return {
+        success: false,
+        error: `${providerName} returned an empty response. Please retry.`,
+        status: 502,
+        provider,
+      };
+    }
+
+    return {
+      success: true,
+      enhanced: cleaned,
+      model: targetModel,
+      modelLabel: resolved.modelLabel || targetModel,
+      provider,
+    };
+  } catch (err) {
+    clearTimeout(timeout);
+    const isTimeout = err?.name === "AbortError" || err?.name === "TimeoutError";
+    return {
+      success: false,
+      error: isTimeout
+        ? `Request to ${providerName} timed out. Please retry or use On-device.`
+        : `Could not reach ${providerName}: ${err?.message || "Network error"}`,
+      status: 0,
+      provider,
+    };
+  }
+}
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "enhancePrompt") {
     (async () => {
       try {
         const data = await new Promise((resolve) => chrome.storage.local.get(STORAGE_KEY, resolve));
         const settings = data?.[STORAGE_KEY] || {};
-        const isAlgoMode = request.mode === "algo";
         let apiKey = "";
         let resolvedProvider = null;
 
-        if (!isAlgoMode) {
-          if (typeof request.apiKey === "string" && request.apiKey.trim()) {
-            apiKey = request.apiKey.trim();
-          } else if (settings.apiKeyEnc) {
-            apiKey = await decryptData(settings.apiKeyEnc);
-          } else if (settings.apiKey) {
-            apiKey = settings.apiKey;
-          }
+        const providerUtils = getProviderUtils();
+        const normalizeKey = typeof providerUtils.normalizeApiKey === "function"
+          ? (k) => providerUtils.normalizeApiKey(k)
+          : (k) => (typeof k === "string" ? k.trim() : "");
 
-          const providerUtils = getProviderUtils();
-          const explicitProvider = request.provider || settings.provider || null;
-          const detectedProvider = apiKey ? providerUtils.detectProvider(apiKey) : null;
-          resolvedProvider = explicitProvider || detectedProvider || null;
+        if (typeof request.apiKey === "string" && request.apiKey.trim()) {
+          apiKey = normalizeKey(request.apiKey);
+        } else if (settings.apiKeyEnc) {
+          apiKey = normalizeKey(await decryptData(settings.apiKeyEnc));
+        } else if (settings.apiKey) {
+          apiKey = normalizeKey(settings.apiKey);
+        }
 
-          if (apiKey && (!resolvedProvider || !providerUtils.SUPPORTED_PROVIDERS.includes(resolvedProvider))) {
-            sendResponse({
-              success: false,
-              error: "Unknown API key provider. Please select a supported provider in Settings.",
-              status: 400,
-              provider: resolvedProvider,
-            });
-            return;
+        const rawRequestModel = typeof request.model === "string" ? request.model.trim() : "";
+        const rawSettingsModel = typeof settings.model === "string" ? settings.model.trim() : "";
+        const requestedModel = rawRequestModel && rawRequestModel.toLowerCase() !== "auto"
+          ? rawRequestModel
+          : rawSettingsModel;
+        const effectiveModel = requestedModel && requestedModel.toLowerCase() !== "auto" ? requestedModel : undefined;
+
+        const inferProviderFromModel = (modelRef) => {
+          if (!modelRef) return null;
+          const clean = modelRef.replace(/::(openrouter|nvidia|openai|anthropic|google)$/i, "").trim();
+          const staticHit = STATIC_CATALOG_MODEL_MAP[clean];
+          if (staticHit?.provider) return staticHit.provider;
+          if (cachedCatalogModels && typeof cachedCatalogModels === "object") {
+            for (const [prov, list] of Object.entries(cachedCatalogModels)) {
+              if (Array.isArray(list) && list.some((m) => m && (m.id === clean || m.rawModel === clean))) {
+                return prov;
+              }
+            }
           }
+          if (/^(gpt-|o1|o3|o4)/i.test(clean)) return "openai";
+          if (/^claude-/i.test(clean)) return "anthropic";
+          if (/^gemini-/i.test(clean)) return "google";
+          if (clean.includes("/")) return "openrouter";
+          return null;
+        };
+
+        const explicitProvider = request.provider || settings.provider || null;
+        const detectedProvider = apiKey ? providerUtils.detectProvider(apiKey) : null;
+        resolvedProvider = explicitProvider || detectedProvider || inferProviderFromModel(effectiveModel) || null;
+
+        if (apiKey && (!resolvedProvider || !providerUtils.SUPPORTED_PROVIDERS.includes(resolvedProvider))) {
+          sendResponse({
+            success: false,
+            error: "Unknown API key provider. Please select a supported provider in Settings.",
+            status: 400,
+            provider: resolvedProvider,
+          });
+          return;
         }
 
         const activeContext = request.activeContext ?? request.context ?? undefined;
-        const requestedModel = typeof request.model === "string"
-          ? request.model.trim()
-          : (typeof settings.model === "string" ? settings.model.trim() : "");
-        const effectiveModel = requestedModel && requestedModel.toLowerCase() !== "auto" ? requestedModel : undefined;
-
         const requestId = typeof request.requestId === "string" && request.requestId.trim()
           ? request.requestId.trim()
           : null;
@@ -390,36 +768,77 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             const current = ws.normalizeState(rawCurrent);
             const targetRev = draftRevision !== null ? draftRevision : current.revision;
             if (ws.canAcceptResult(current, targetRev, requestId)) {
-              const nextState = ws.bumpRevision(current, {
+              const nextState = {
+                ...current,
                 result: resultPayload.enhanced,
-                resultRevision: current.revision,
+                resultRevision: targetRev,
                 resultSource: resultPayload.source || "",
+                modelLabel: resultPayload.modelLabel || "",
                 fallbackReason: resultPayload.fallbackReason || "",
-                pendingRequestId: null,
-              });
+                updatedAt: Date.now(),
+              };
               await localStorageSet({ [WORKSPACE_STATE_KEY]: nextState });
-              chrome.runtime.sendMessage({ action: "workspaceStateChanged", state: nextState }).catch(() => {});
             }
           }).catch(() => {});
         };
 
-        const payload = isAlgoMode
-          ? {
-              text: request.text || "",
-              level: request.level || "deep",
-              ...(request.tone ? { tone: request.tone } : {}),
-              ...(activeContext !== undefined ? { activeContext } : {}),
-            }
-          : {
-              text: request.text || "",
-              apiKey: apiKey || undefined,
-              provider: resolvedProvider || undefined,
-              ...(effectiveModel ? { model: effectiveModel } : {}),
-              tokenSaver: request.tokenSaver || settings.tokenSaver || false,
-              level: request.level || "deep",
-              tone: request.tone || undefined,
-              ...(activeContext !== undefined ? { activeContext } : {}),
-            };
+        // Direct BYOK path: call provider API directly from background.js
+        if (apiKey && resolvedProvider) {
+          const directResult = await callDirectProvider({
+            provider: resolvedProvider,
+            apiKey,
+            model: effectiveModel,
+            text: request.text || "",
+            tone: request.tone,
+            level: request.level || "deep",
+            activeContext,
+          });
+
+          if (!directResult.success) {
+            await clearPendingSession({ error: directResult.error });
+            sendResponse({
+              success: false,
+              error: directResult.error,
+              ...(directResult.errorCode ? { errorCode: directResult.errorCode } : {}),
+              status: directResult.status || 0,
+              provider: resolvedProvider,
+            });
+            return;
+          }
+
+          const formattedSource = `Cloud · ${directResult.modelLabel}`;
+          await clearPendingSession({
+            enhanced: directResult.enhanced,
+            source: formattedSource,
+            modelLabel: directResult.modelLabel,
+          });
+
+          sendResponse({
+            success: true,
+            fallback: false,
+            modelLabel: directResult.modelLabel,
+            data: {
+              enhanced: directResult.enhanced,
+              source: "llm",
+              model: directResult.model,
+              modelLabel: directResult.modelLabel,
+              provider: resolvedProvider,
+              fallback: false,
+            },
+          });
+          return;
+        }
+
+        // No BYOK key: call Prompt+ backend /api/v1/extension/enhance
+        const payload = {
+          text: request.text || "",
+          provider: resolvedProvider || undefined,
+          ...(effectiveModel ? { model: effectiveModel } : {}),
+          tokenSaver: request.tokenSaver || settings.tokenSaver || false,
+          level: request.level || "deep",
+          tone: request.tone || undefined,
+          ...(activeContext !== undefined ? { activeContext } : {}),
+        };
 
         const extensionToken = await getStoredExtensionToken();
         const targetUrls = getTargetUrls();
@@ -428,12 +847,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         let lastErrorCode;
 
         for (const baseUrl of targetUrls) {
-          // Route based on user selected mode:
-          // "algo": full backend deterministic engine (/api/v2/extension/optimize)
-          // "api" or default: Multi-model LLM enhancement engine (never silently map cloud failures to engine)
-          const url = isAlgoMode
-            ? `${baseUrl}/api/v2/extension/optimize`
-            : `${baseUrl}/api/v1/extension/enhance`;
+          const url = `${baseUrl}/api/v1/extension/enhance`;
 
           try {
             const controller = new AbortController();
@@ -495,28 +909,40 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
             cachedWorkingUrl = baseUrl;
             const enhancedText = resData.data?.enhanced || resData.enhanced || "";
-            const modelUsed = resData.data?.model || resData.model || (isAlgoMode ? "promptplus-engine" : "promptplus-v2");
+            const modelUsed = resData.data?.model || resData.model || "promptplus-v2";
             const modelLabel = resData.data?.modelLabel || resData.modelLabel || modelUsed;
-            const providerUsed = resData.data?.provider || resData.provider || (isAlgoMode ? "engine" : resolvedProvider || "cloud");
+            const providerUsed = resData.data?.provider || resData.provider || resolvedProvider || "cloud";
             const scoreUsed = resData.data?.score ?? resData.score ?? null;
             const isFallback = Boolean(resData.fallback ?? resData.data?.fallback);
             const fallbackReason = resData.fallbackReason || resData.data?.fallbackReason || undefined;
             const errorCode = resData.errorCode || resData.data?.errorCode || undefined;
-            const engine = providerUsed === "engine" || isAlgoMode;
-            const local = !engine && (providerUsed === "local" || /algorithmic|promptplus-v2/.test(modelUsed) || url.includes("/v2/extension/"));
-            const sourceUsed = engine ? "engine" : local ? "local-template" : "llm";
 
-            const formattedSource = engine
-              ? "Deterministic engine"
-              : local
-                ? "Local template (offline)"
-                : modelLabel
-                  ? `Cloud · ${modelLabel}`
-                  : `Cloud model${providerUsed ? ` (${providerUsed})` : ""}`;
+            const isRealCloudResponse = Boolean(enhancedText) &&
+              providerUsed !== "engine" &&
+              providerUsed !== "local" &&
+              modelUsed !== "promptplus-engine" &&
+              !/algorithmic|promptplus-v2/.test(modelUsed);
+
+            if ((isFallback && !isRealCloudResponse) || !isRealCloudResponse) {
+              await clearPendingSession({ error: UNAUTHENTICATED_CLOUD_ERROR });
+              sendResponse({
+                success: false,
+                error: UNAUTHENTICATED_CLOUD_ERROR,
+                ...(errorCode ? { errorCode } : {}),
+                status: 401,
+                provider: resolvedProvider,
+              });
+              return;
+            }
+
+            const formattedSource = modelLabel
+              ? `Cloud · ${modelLabel}`
+              : `Cloud model${providerUsed ? ` (${providerUsed})` : ""}`;
 
             await clearPendingSession({
               enhanced: enhancedText,
               source: formattedSource,
+              modelLabel,
               fallbackReason,
             });
 
@@ -529,7 +955,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               data: {
                 ...resData.data,
                 enhanced: enhancedText,
-                source: sourceUsed,
+                source: "llm",
                 model: modelUsed,
                 modelLabel,
                 provider: providerUsed,
@@ -541,7 +967,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             });
             return;
           } catch (err) {
-            lastErr = err.message || "Connection failed";
+            lastErr = err.name === "AbortError" ? "Request timed out. Please retry." : (err.message || "Connection failed");
             continue;
           }
         }
@@ -568,6 +994,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const { originalText, enhancedText, category, tone, score } = request;
         const extensionToken = await getStoredExtensionToken();
         const targetUrls = getTargetUrls();
+        let lastStatus = 0;
+        let lastErr = "";
 
         for (const baseUrl of targetUrls) {
           try {
@@ -598,13 +1026,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               sendResponse({ success: true, data: data.data });
               return;
             }
-          } catch {
-            // Try next
+            lastStatus = res.status;
+            if (data?.error) lastErr = data.error;
+          } catch (err) {
+            lastErr = err?.message || lastErr;
           }
         }
-        sendResponse({ success: false, error: "Please log in to Prompt+ Web to save prompts to Cloud." });
+        sendResponse({
+          success: false,
+          error: lastStatus === 401
+            ? "Please log in to Prompt+ Web to save prompts to Cloud."
+            : (lastErr || "Please log in to Prompt+ Web to save prompts to Cloud."),
+          status: lastStatus || 0,
+        });
       } catch (err) {
-        sendResponse({ success: false, error: err.message || "Save failed." });
+        sendResponse({ success: false, error: err.message || "Save failed.", status: 0 });
       }
     })();
     return true;
@@ -618,6 +1054,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  if (request.action === "disconnectAuth") {
+    if (!isInternalExtensionSender(sender)) {
+      sendResponse({ success: false, error: "Unauthorized sender" });
+      return true;
+    }
+    chrome.storage.local.remove("pp_web_session", () => {
+      sendResponse({ success: true });
+    });
+    return true;
+  }
+
   if (request.action === "saveApiKey") {
     if (!isInternalExtensionSender(sender)) {
       sendResponse({ success: false, error: "Unauthorized sender" });
@@ -625,18 +1072,25 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
     (async () => {
       const providerUtils = getProviderUtils();
-      const rawKey = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
+      const normalizeKey = typeof providerUtils.normalizeApiKey === "function"
+        ? (k) => providerUtils.normalizeApiKey(k)
+        : (k) => (typeof k === "string" ? k.trim() : "");
+      const rawKey = typeof request.apiKey === "string" ? normalizeKey(request.apiKey) : "";
       const requestedModel = typeof request.model === "string" && request.model.trim()
         ? request.model.trim()
         : undefined;
 
       if (request.keepExistingKey && !rawKey) {
-        chrome.storage.local.get(STORAGE_KEY, (data) => {
+        chrome.storage.local.get(STORAGE_KEY, async (data) => {
           const cur = data[STORAGE_KEY] || {};
           if (request.provider !== undefined) {
-            cur.provider = (request.provider && providerUtils.SUPPORTED_PROVIDERS.includes(request.provider))
-              ? request.provider
-              : null;
+            if (request.provider && providerUtils.SUPPORTED_PROVIDERS.includes(request.provider)) {
+              cur.provider = request.provider;
+            } else {
+              const existingRaw = cur.apiKeyEnc ? await decryptData(cur.apiKeyEnc) : (cur.apiKey || "");
+              const reDetected = existingRaw ? providerUtils.detectProvider(existingRaw) : null;
+              cur.provider = reDetected || cur.provider || null;
+            }
           }
           if (requestedModel !== undefined) {
             cur.model = requestedModel;
@@ -733,7 +1187,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   if (request.action === "getApiKeyMeta") {
     if (!isInternalExtensionSender(sender)) {
-      sendResponse({ hasKey: false, provider: null, model: "auto", last4: "", error: "Unauthorized sender" });
+      sendResponse({ hasKey: false, provider: null, model: "auto", last4: "", maskedKey: "", error: "Unauthorized sender" });
       return true;
     }
     (async () => {
@@ -750,7 +1204,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const provider = settings.provider || (hasKey ? providerUtils.detectProvider(rawKey) : null);
         const model = typeof settings.model === "string" && settings.model.trim() ? settings.model.trim() : "auto";
         const last4 = hasKey ? (settings.apiKeyLast4 || providerUtils.maskKeyLast4(rawKey)) : "";
-        sendResponse({ hasKey, provider, model, last4 });
+        const maskedKey = last4 ? `••••${last4}` : "";
+        sendResponse({ hasKey, provider, model, last4, maskedKey });
       });
     })();
     return true;
@@ -771,6 +1226,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           const grouped = resData?.modelsByProvider || resData?.providers || resData?.models || resData?.data?.modelsByProvider || resData?.data?.models;
           if (grouped && typeof grouped === "object") {
             cachedWorkingUrl = baseUrl;
+            cachedCatalogModels = grouped;
             sendResponse({ success: true, modelsByProvider: grouped, offline: false });
             return;
           }
@@ -812,9 +1268,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const sessionData = await sessionStorageGet(PENDING_ENHANCE_SESSION_KEY);
         const pending = sessionData?.[PENDING_ENHANCE_SESSION_KEY];
         if (!pending || pending.requestId !== state.pendingRequestId) {
+          const hasCompletedResult = Boolean(state.result && state.resultRevision === state.revision);
           state = ws.bumpRevision(state, {
             pendingRequestId: null,
-            fallbackReason: state.fallbackReason || "Enhancement interrupted by worker restart. Please retry.",
+            fallbackReason: hasCompletedResult
+              ? state.fallbackReason
+              : (state.fallbackReason || "Enhancement interrupted by worker restart. Please retry."),
           });
           await localStorageSet({ [WORKSPACE_STATE_KEY]: state });
         }
@@ -1037,17 +1496,25 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ success: false, error: "Unauthorized sender" });
       return true;
     }
-    chrome.storage.local.set({
-      pp_web_session: {
-        authenticated: true,
-        user: request.user,
-        extensionToken: request.extensionToken || null,
-        quota: request.quota || null,
-        savedBlocks: request.savedBlocks || [],
-        recentPrompts: request.recentPrompts || [],
-        syncedAt: new Date().toISOString(),
-      },
-    }, () => sendResponse({ success: true }));
+    if (request.authenticated === false) {
+      chrome.storage.local.remove("pp_web_session", () => sendResponse({ success: true, authenticated: false }));
+      return true;
+    }
+    (async () => {
+      const existingToken = await getStoredExtensionToken();
+      chrome.storage.local.set({
+        pp_web_session: {
+          authenticated: true,
+          user: request.user,
+          extensionToken: request.extensionToken || existingToken || null,
+          quota: request.quota || null,
+          connectedProviders: request.connectedProviders || [],
+          savedBlocks: request.savedBlocks || [],
+          recentPrompts: request.recentPrompts || [],
+          syncedAt: new Date().toISOString(),
+        },
+      }, () => sendResponse({ success: true }));
+    })();
     return true;
   }
 

@@ -50,6 +50,8 @@ export const DEFAULT_MODEL_ID = "openrouter-nemotron-free";
 export const MODEL_ALIASES: Record<string, string> = {
   "google-gemini-pro": "google-gemini-38-flash",
   "google-gemini-20-flash": "google-gemini-38-flash",
+  "openrouter-gemini-20-flash": "openrouter-gemini-25-flash-lite",
+  "openrouter-claude-37-sonnet": "openrouter-claude-sonnet-45",
   "gemini-2.0-flash": "google-gemini-38-flash",
   "gemini-2.5-pro": "google-gemini-25-pro",
   "gemini-2.5-flash": "google-gemini-25-flash",

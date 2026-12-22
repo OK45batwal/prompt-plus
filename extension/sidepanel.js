@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", () => {
         input: "",
         tone: "human",
         context: [],
-        mode: "algo",
+        mode: "device",
         provider: null,
         model: "auto",
         result: "",
@@ -165,12 +165,16 @@ document.addEventListener("DOMContentLoaded", () => {
       };
   let isHydrated = false;
   let workspaceQueue = Promise.resolve();
+  let inFlightWorkspaceUpdates = 0;
+  const pendingLocalEchoRevisions = new Set();
   let inputSyncTimer = null;
   let recoverableDraftItem = null;
   let retryWithAuto = false;
+  let activeCompilationId = null;
 
   let currentView = "write";
-  let currentMode = "algo";
+  let currentMode = "device";
+  let savedModel = "auto";
   let currentTone = "human";
   let activeContext = [];
   let output = "";
@@ -205,9 +209,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function engineLabel(mode) {
-    if (mode === "device") return "Device";
     if (mode === "api") return "Cloud";
-    return "Instant";
+    return "On-device";
   }
 
   function updateHeaderMeta() {
@@ -234,20 +237,28 @@ document.addEventListener("DOMContentLoaded", () => {
   function queueWorkspaceUpdate(patch) {
     workspaceQueue = workspaceQueue.then(async () => {
       const baseRevision = workspaceState?.revision ?? 0;
-      const res = await sendMessageAsync(
-        {
-          action: "updateWorkspaceState",
-          baseRevision,
-          patch,
-        },
-        4000
-      );
-      if (res?.success && res.state) {
-        workspaceState = res.state;
-      } else if (res?.stale && res.state) {
-        workspaceState = res.state;
+      const expectedNextRevision = baseRevision + 1;
+      inFlightWorkspaceUpdates += 1;
+      pendingLocalEchoRevisions.add(expectedNextRevision);
+      try {
+        const res = await sendMessageAsync(
+          {
+            action: "updateWorkspaceState",
+            baseRevision,
+            patch,
+          },
+          4000
+        );
+        if (res?.success && res.state) {
+          workspaceState = res.state;
+        } else if (res?.stale && res.state) {
+          workspaceState = res.state;
+        }
+        return res;
+      } finally {
+        inFlightWorkspaceUpdates = Math.max(0, inFlightWorkspaceUpdates - 1);
+        setTimeout(() => pendingLocalEchoRevisions.delete(expectedNextRevision), 250);
       }
-      return res;
     });
     return workspaceQueue;
   }
@@ -276,8 +287,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function applyWorkspaceStateToUI(state) {
     if (!state || typeof state !== "object") return;
-    if (state.mode && ["algo", "device", "api"].includes(state.mode)) {
-      setMode(state.mode, false);
+    if (state.mode) {
+      setMode(state.mode === "api" ? "api" : "device", false);
     }
     if (state.tone) {
       setTone(state.tone, false);
@@ -286,22 +297,24 @@ document.addEventListener("DOMContentLoaded", () => {
       activeContext = state.context.filter((t) => typeof t === "string");
       renderContextRules();
     }
-    if (input && input.value !== (state.input || "")) {
+    if (input && document.activeElement !== input && !inputSyncTimer && input.value !== (state.input || "")) {
       input.value = state.input || "";
       updateMetrics();
     }
-    if (state.result) {
-      showResult(state.result, state.resultSource || "Restored draft", false, false);
-    } else if (output) {
-      output = "";
-      currentSource = "";
-      if (outputBody) {
-        outputBody.textContent = "";
-        outputBody.hidden = true;
+    if (document.activeElement !== outputBody) {
+      if (state.result) {
+        showResult(state.result, state.resultSource || "Restored draft", false, false);
+      } else if (output) {
+        output = "";
+        currentSource = "";
+        if (outputBody) {
+          outputBody.textContent = "";
+          outputBody.hidden = true;
+        }
+        if (diffPane) diffPane.hidden = true;
+        if (reviewSwitch) reviewSwitch.hidden = true;
+        updateDiffAndButtons();
       }
-      if (diffPane) diffPane.hidden = true;
-      if (reviewSwitch) reviewSwitch.hidden = true;
-      updateDiffAndButtons();
     }
     if (!state.pendingRequestId) {
       if (enhanceBtn) enhanceBtn.disabled = false;
@@ -335,7 +348,7 @@ document.addEventListener("DOMContentLoaded", () => {
     await queueWorkspaceUpdate({
       input: d.input || "",
       tone: d.tone || "human",
-      mode: d.mode || "algo",
+      mode: d.mode === "api" ? "api" : "device",
       context: Array.isArray(d.context) ? d.context : [],
       result: d.result || "",
       resultSource: d.resultSource || "Recovered draft",
@@ -360,6 +373,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateMetrics();
     const hadPending = Boolean(workspaceState?.pendingRequestId);
     if (hadPending) {
+      activeCompilationId = null;
       workspaceState = { ...workspaceState, pendingRequestId: null };
       if (enhanceBtn) enhanceBtn.disabled = false;
       if (btnText) btnText.textContent = "Enhance prompt";
@@ -385,10 +399,23 @@ document.addEventListener("DOMContentLoaded", () => {
     pill.addEventListener("click", () => setTone(pill.getAttribute("data-tone") || "human"));
   });
 
+  function checkOnDeviceSupport() {
+    const lm = globalThis.LanguageModel || globalThis.ai?.languageModel;
+    if (!lm) return Promise.resolve("unavailable");
+    if (typeof lm.capabilities === "function") {
+      return lm.capabilities()
+        .then((c) => (c?.available === "readily" ? "available" : c?.available === "after-download" ? "downloading" : "unavailable"))
+        .catch(() => "unavailable");
+    }
+    if (typeof lm.availability === "function") {
+      return lm.availability().catch(() => "unavailable");
+    }
+    return Promise.resolve("unavailable");
+  }
+
   function setMode(mode, persist = true) {
-    currentMode = ["algo", "device", "api"].includes(mode) ? mode : "algo";
+    currentMode = mode === "api" ? "api" : "device";
     [
-      [document.getElementById("mode-algo"), "algo"],
       [document.getElementById("mode-device"), "device"],
       [document.getElementById("mode-api"), "api"],
     ].forEach(([btn, m]) => {
@@ -401,7 +428,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (persist) savePanelDraft();
   }
 
-  document.getElementById("mode-algo")?.addEventListener("click", () => setMode("algo"));
   document.getElementById("mode-device")?.addEventListener("click", () => setMode("device"));
   document.getElementById("mode-api")?.addEventListener("click", () => setMode("api"));
   setMode(currentMode, false);
@@ -485,12 +511,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function applyTokenState(state) {
     if (!state) {
+      activePlatform = "";
       if (destinationLabel) destinationLabel.textContent = "Active tab: No chat detected";
       if (chatUsageSummary) chatUsageSummary.textContent = "Chat usage";
       if (chatUsageNote) chatUsageNote.textContent = "Open a supported AI chat to view visible message usage.";
       if (applyBtnLabel) applyBtnLabel.textContent = "Apply to chat";
+      if (saveChatCtxBtn) saveChatCtxBtn.disabled = true;
       return;
     }
+    if (saveChatCtxBtn) saveChatCtxBtn.disabled = false;
     activePlatform = state.platform || "chat";
     const siteLabel = activePlatform.charAt(0).toUpperCase() + activePlatform.slice(1);
     if (destinationLabel) destinationLabel.textContent = `Destination: ${siteLabel}`;
@@ -531,23 +560,46 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (msg?.action === "workspaceStateChanged" && msg.state) {
       const incoming = msg.state;
       const sameDraft = workspaceState && incoming.draftId === workspaceState.draftId;
+      const isLocalEcho = sameDraft && (inFlightWorkspaceUpdates > 0 || pendingLocalEchoRevisions.has(incoming.revision));
       if (!sameDraft || incoming.revision > (workspaceState?.revision ?? -1)) {
         workspaceState = incoming;
-        applyWorkspaceStateToUI(incoming);
+        if (!isLocalEcho) {
+          applyWorkspaceStateToUI(incoming);
+        }
       }
     }
   });
+
+  try {
+    chrome.tabs?.onActivated?.addListener(() => {
+      void refreshTokenAndChatContext();
+    });
+    chrome.tabs?.onUpdated?.addListener((_tabId, changeInfo, tab) => {
+      if (tab?.active && (changeInfo.status === "complete" || changeInfo.url)) {
+        void refreshTokenAndChatContext();
+      }
+    });
+  } catch {}
+
+  try {
+    chrome.storage.onChanged?.addListener((changes, area) => {
+      if (area === "local" && changes[CONTEXT_KEY]) {
+        const saved = changes[CONTEXT_KEY].newValue || null;
+        if (insertSavedCtxBtn) insertSavedCtxBtn.disabled = !(saved && Array.isArray(saved.turns) && saved.turns.length);
+      }
+    });
+  } catch {}
 
   useChatDraftBtn?.addEventListener("click", () => {
     chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs?.[0];
       if (!tab?.id) return;
-      chrome.tabs.sendMessage(tab.id, { action: "getChatContext" }, (res) => {
-        if (chrome.runtime?.lastError || !res?.ok) {
+      chrome.tabs.sendMessage(tab.id, { action: "getActivePrompt" }, (res) => {
+        if (chrome.runtime?.lastError || !res?.success) {
           setStatus("No chat draft available on this tab.", true);
           return;
         }
-        const draftText = res.draft || "";
+        const draftText = res.text || "";
         if (!draftText.trim()) {
           setStatus("The active chat input is empty.");
           return;
@@ -567,12 +619,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const tab = tabs?.[0];
       if (!tab?.id) return;
       chrome.tabs.sendMessage(tab.id, { action: "saveChatContext" }, (res) => {
-        if (chrome.runtime?.lastError || !res?.ok) {
-          setStatus(res?.reason || "Could not save chat context on this tab.", true);
+        if (chrome.runtime?.lastError || !res?.success) {
+          setStatus(res?.error || "Could not save chat context on this tab.", true);
           return;
         }
         if (insertSavedCtxBtn) insertSavedCtxBtn.disabled = false;
-        setStatus(`Saved ${res.ctx.turns.length} visible messages from ${res.ctx.platformName}.`);
+        const count = res.turnCount || 0;
+        setStatus(`Saved ${count} visible message${count === 1 ? "" : "s"} from ${res.platformName || "this chat"}.`);
       });
     });
   });
@@ -582,8 +635,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const tab = tabs?.[0];
       if (!tab?.id) return;
       chrome.tabs.sendMessage(tab.id, { action: "insertSavedContext" }, (res) => {
-        if (chrome.runtime?.lastError || !res?.ok) {
-          setStatus(res?.reason || "Could not open context review on this tab.", true);
+        if (chrome.runtime?.lastError || !res?.success) {
+          setStatus(res?.error || "Could not open context review on this tab.", true);
           return;
         }
         setStatus("Opened context transfer review in the active chat.");
@@ -709,19 +762,33 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (avail !== "available" && avail !== "readily") return null;
 
+      const TONE_GUIDANCE = {
+        human: "Write in a clear, natural, conversational yet precise style.",
+        code: "Optimize for technical/engineering clarity, exact constraints, and implementation rigor.",
+        exec: "Optimize for executive brevity, key decisions, outcomes, and structured scannability.",
+        copy: "Optimize for persuasive, engaging marketing copy with strong audience focus and clarity.",
+        deep: "Optimize for deep step-by-step reasoning, explicit assumptions, edge cases, and verification.",
+      };
+      const toneGuidance = TONE_GUIDANCE[currentTone] || TONE_GUIDANCE.human;
       const contextBlock = activeContext.length ? `\n\n[CONTEXT RULES]\n${activeContext.join("\n")}` : "";
-      const systemPrompt = "You are Prompt+ On-Device Architect. Rewrite the raw prompt into a clear, cohesive prompt in natural prose. Output ONLY the finalized prompt without chatter.";
+      const systemPrompt = `You are Prompt+ On-Device Architect. Rewrite the raw prompt into a clear, cohesive prompt in natural prose. Tone guidance (${currentTone}): ${toneGuidance} Output ONLY the finalized prompt without chatter.`;
       const userPrompt = `[RAW PROMPT]\n${rawText}${contextBlock}`;
-      let session = null;
       let resText = "";
+      let firstSession = null;
       try {
-        session = await lm.create({ systemPrompt, temperature: 0.1, topK: 1 });
-        resText = await session.prompt(userPrompt);
+        firstSession = await lm.create({ systemPrompt, temperature: 0.1, topK: 1 });
+        resText = await firstSession.prompt(userPrompt);
       } catch {
-        session = await lm.create({ temperature: 0.1, topK: 1 });
-        resText = await session.prompt(`${systemPrompt}\n\n${userPrompt}`);
+        let fallbackSession = null;
+        try {
+          fallbackSession = await lm.create({ temperature: 0.1, topK: 1 });
+          resText = await fallbackSession.prompt(`${systemPrompt}\n\n${userPrompt}`);
+        } finally {
+          if (fallbackSession && typeof fallbackSession.destroy === "function") fallbackSession.destroy();
+        }
+      } finally {
+        if (firstSession && typeof firstSession.destroy === "function") firstSession.destroy();
       }
-      if (session && typeof session.destroy === "function") session.destroy();
       if (resText && resText.trim().length > 20) {
         return resText.trim();
       }
@@ -733,6 +800,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ---------- Enhance Prompt ----------
   async function triggerCompilation(overrideModel) {
+    if (activeCompilationId || enhanceBtn?.disabled) return;
     const rawText = input ? input.value.trim() : "";
     if (!rawText) {
       setStatus("Write a draft first, then Enhance prompt.", true);
@@ -745,133 +813,122 @@ document.addEventListener("DOMContentLoaded", () => {
     if (retryCloudBtn) retryCloudBtn.textContent = "Retry";
 
     const requestId = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    await flushInputSync();
-    await queueWorkspaceUpdate({
-      input: rawText,
-      tone: currentTone,
-      mode: currentMode,
-      context: [...activeContext],
-      ...(overrideModel ? { model: overrideModel } : {}),
-      pendingRequestId: requestId,
-    });
-    const requestRevision = workspaceState?.revision ?? 0;
-
+    activeCompilationId = requestId;
     if (enhanceBtn) enhanceBtn.disabled = true;
     if (btnText) btnText.textContent = "Enhancing…";
     if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = false;
     setStatus(`Enhancing with ${engineLabel(currentMode)}…`);
 
-    let finalResult = "";
-    let resultSource = "Local Engine (offline)";
+    try {
+      await flushInputSync();
+      await queueWorkspaceUpdate({
+        input: rawText,
+        tone: currentTone,
+        mode: currentMode,
+        context: [...activeContext],
+        ...(overrideModel ? { model: overrideModel } : {}),
+        pendingRequestId: requestId,
+      });
+      const requestRevision = workspaceState?.revision ?? 0;
 
-    if (currentMode === "algo") {
-      const res = await sendMessageAsync(
-        {
-          action: "enhancePrompt",
-          mode: "algo",
-          text: rawText,
-          tone: currentTone,
-          activeContext,
-          requestId,
-          draftRevision: requestRevision,
-        },
-        15000
-      );
-      if (res?.success && res.data?.enhanced) {
-        finalResult = res.data.enhanced;
-        resultSource = "Prompt+ Engine";
-      } else {
-        finalResult = globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(rawText, {
-          tone: currentTone,
-          context: activeContext,
-        });
-        resultSource = "Local Engine (offline)";
+      let finalResult = "";
+      let resultSource = "On-device · Local Engine";
+
+      if (currentMode === "device") {
+        const nanoText = await runOnDeviceNano(rawText);
+        if (nanoText) {
+          finalResult = nanoText;
+          resultSource = "On-device · Gemini Nano";
+        } else {
+          // Device mode falls back ONLY to local deterministic engine — NEVER to cloud.
+          finalResult = globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(rawText, {
+            tone: currentTone,
+            context: activeContext,
+          });
+          resultSource = "On-device · Local Engine";
+        }
+      } else if (currentMode === "api") {
+        let requestedModel = overrideModel
+          || (workspaceState?.model && workspaceState.model !== "auto" ? workspaceState.model : "")
+          || savedModel
+          || "auto";
+        if (!overrideModel && requestedModel === "auto") {
+          const latestMeta = await sendMessageAsync({ action: "getApiKeyMeta" }, 2000);
+          if (latestMeta?.model && latestMeta.model !== "auto") {
+            savedModel = latestMeta.model;
+            requestedModel = latestMeta.model;
+          }
+        }
+        const res = await sendMessageAsync(
+          {
+            action: "enhancePrompt",
+            text: rawText,
+            mode: "api",
+            tone: currentTone,
+            activeContext,
+            model: requestedModel,
+            requestId,
+            draftRevision: requestRevision,
+          },
+          30000
+        );
+
+        const canAccept = wsUtils
+          ? wsUtils.canAcceptResult(workspaceState, requestRevision, requestId)
+          : true;
+        if (!canAccept) {
+          return;
+        }
+
+        if (res?.success && res.data?.enhanced) {
+          finalResult = res.data.enhanced;
+          if (res.data.fallback) {
+            const reason = res.data.fallbackReason ? `: ${res.data.fallbackReason}` : "";
+            resultSource = `Local template (fallback${reason})`;
+          } else if (res.data.source === "engine") {
+            resultSource = "Deterministic engine";
+          } else if (res.data.source === "local-template") {
+            resultSource = "Local template (offline)";
+          } else {
+            const modelLabel = res.data.modelLabel || res.data.model;
+            resultSource = modelLabel
+              ? `Cloud · ${modelLabel}`
+              : (res.data.provider ? `Cloud · ${res.data.provider}` : "Cloud model");
+          }
+        } else {
+          const errorCode = res?.errorCode || res?.data?.errorCode;
+          const isRetired = errorCode === "model_retired";
+          const errMsg = isRetired
+            ? "This model was retired. Retry with Auto or use On-device."
+            : (res?.error || "Could not reach cloud model. Check your connection or API key.");
+          retryWithAuto = isRetired;
+          if (retryCloudBtn) retryCloudBtn.textContent = isRetired ? "Retry with Auto" : "Retry";
+          await queueWorkspaceUpdate({ pendingRequestId: null, fallbackReason: errMsg });
+          setStatus(errMsg, true);
+          showCloudError(errMsg);
+          return;
+        }
       }
-    } else if (currentMode === "device") {
-      const nanoText = await runOnDeviceNano(rawText);
-      if (nanoText) {
-        finalResult = nanoText;
-        resultSource = "On-device model (Gemini Nano)";
-      } else {
-        // Device mode falls back ONLY to local deterministic template — NEVER to cloud.
-        finalResult = globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(rawText, {
-          tone: currentTone,
-          context: activeContext,
-        });
-        resultSource = "Local template (on-device unavailable)";
-      }
-    } else if (currentMode === "api") {
-      const requestedModel = overrideModel || workspaceState?.model || "auto";
-      const res = await sendMessageAsync(
-        {
-          action: "enhancePrompt",
-          text: rawText,
-          mode: "api",
-          tone: currentTone,
-          activeContext,
-          model: requestedModel,
-          requestId,
-          draftRevision: requestRevision,
-        },
-        30000
-      );
 
       const canAccept = wsUtils
         ? wsUtils.canAcceptResult(workspaceState, requestRevision, requestId)
         : true;
       if (!canAccept) {
+        return;
+      }
+      showResult(finalResult, resultSource);
+    } finally {
+      if (activeCompilationId === requestId) {
+        activeCompilationId = null;
         if (enhanceBtn) enhanceBtn.disabled = false;
         if (btnText) btnText.textContent = "Enhance prompt";
         if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
-        return;
-      }
-
-      if (res?.success && res.data?.enhanced) {
-        finalResult = res.data.enhanced;
-        if (res.data.fallback) {
-          const reason = res.data.fallbackReason ? `: ${res.data.fallbackReason}` : "";
-          resultSource = `Local template (fallback${reason})`;
-        } else if (res.data.source === "engine") {
-          resultSource = "Deterministic engine";
-        } else if (res.data.source === "local-template") {
-          resultSource = "Local template (offline)";
-        } else {
-          const modelLabel = res.data.modelLabel || res.data.model;
-          resultSource = modelLabel
-            ? `Cloud · ${modelLabel}`
-            : (res.data.provider ? `Cloud · ${res.data.provider}` : "Cloud model");
-        }
-      } else {
-        if (enhanceBtn) enhanceBtn.disabled = false;
-        if (btnText) btnText.textContent = "Enhance prompt";
-        if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
-        const errorCode = res?.errorCode || res?.data?.errorCode;
-        const isRetired = errorCode === "model_retired";
-        const errMsg = isRetired
-          ? "This model was retired. Retry with Auto or use Instant."
-          : (res?.error || "Could not reach cloud model. Check your connection or API key.");
-        retryWithAuto = isRetired;
-        if (retryCloudBtn) retryCloudBtn.textContent = isRetired ? "Retry with Auto" : "Retry";
-        await queueWorkspaceUpdate({ pendingRequestId: null, fallbackReason: errMsg });
-        setStatus(errMsg, true);
-        showCloudError(errMsg);
-        return;
       }
     }
-
-    const canAccept = wsUtils
-      ? wsUtils.canAcceptResult(workspaceState, requestRevision, requestId)
-      : true;
-    if (enhanceBtn) enhanceBtn.disabled = false;
-    if (btnText) btnText.textContent = "Enhance prompt";
-    if (cancelEnhanceBtn) cancelEnhanceBtn.hidden = true;
-    if (!canAccept) {
-      return;
-    }
-    showResult(finalResult, resultSource);
   }
 
   cancelEnhanceBtn?.addEventListener("click", () => {
+    activeCompilationId = null;
     workspaceState = { ...workspaceState, pendingRequestId: null };
     if (enhanceBtn) enhanceBtn.disabled = false;
     if (btnText) btnText.textContent = "Enhance prompt";
@@ -883,6 +940,7 @@ document.addEventListener("DOMContentLoaded", () => {
   enhanceBtn?.addEventListener("click", () => void triggerCompilation());
   retryCloudBtn?.addEventListener("click", () => {
     if (retryWithAuto) {
+      savedModel = "auto";
       void sendMessageAsync({ action: "saveSettings", model: "auto" }, 3000);
       void triggerCompilation("auto");
     } else {
@@ -893,16 +951,13 @@ document.addEventListener("DOMContentLoaded", () => {
     hideCloudError();
     const rawText = input ? input.value.trim() : "";
     if (!rawText) return;
-    setMode("algo");
-    const localText = globalThis.PromptPlusSynthesis.synthesizeLocalPrompt(rawText, {
-      tone: currentTone,
-      context: activeContext,
-    });
-    showResult(localText, "Local Engine (offline)");
+    setMode("device");
+    void triggerCompilation();
   });
 
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && currentView === "write") {
+      if (activeCompilationId || enhanceBtn?.disabled) return;
       e.preventDefault();
       void triggerCompilation();
     }
@@ -954,19 +1009,28 @@ document.addEventListener("DOMContentLoaded", () => {
         tone: currentTone,
       }, 15000);
 
+      let nextSyncState = "Sync failed";
+      let statusMsg = "Saved on this device (cloud sync failed).";
+      let isErr = true;
+
       if (cloudRes?.success) {
-        entry.syncState = "Synced";
-        chrome.storage.local.set({ [SAVED_PROMPTS_KEY]: next });
-        setStatus("Saved to library and synced.");
-      } else if (cloudRes?.status === 401 || /sign in|unauthorized/i.test(cloudRes?.error || "")) {
-        entry.syncState = "On this device";
-        chrome.storage.local.set({ [SAVED_PROMPTS_KEY]: next });
-        setStatus("Saved on this device.");
-      } else {
-        entry.syncState = "Sync failed";
-        chrome.storage.local.set({ [SAVED_PROMPTS_KEY]: next });
-        setStatus("Saved on this device (cloud sync failed).", true);
+        nextSyncState = "Synced";
+        statusMsg = "Saved to library and synced.";
+        isErr = false;
+      } else if (cloudRes?.status === 401 || /log in|sign in|unauthorized/i.test(cloudRes?.error || "")) {
+        nextSyncState = "On this device";
+        statusMsg = "Saved on this device.";
+        isErr = false;
       }
+
+      chrome.storage.local.get(SAVED_PROMPTS_KEY, (latestData) => {
+        const latestList = Array.isArray(latestData?.[SAVED_PROMPTS_KEY]) ? latestData[SAVED_PROMPTS_KEY] : [];
+        const updatedList = latestList.map((item) =>
+          item && item.id === entry.id ? { ...item, syncState: nextSyncState } : item
+        );
+        chrome.storage.local.set({ [SAVED_PROMPTS_KEY]: updatedList });
+        setStatus(statusMsg, isErr);
+      });
     });
   });
 
@@ -1288,11 +1352,11 @@ document.addEventListener("DOMContentLoaded", () => {
             updateMetrics();
           }
           if (item.tone) setTone(item.tone, false);
-          if (item.mode && ["algo", "device", "api"].includes(item.mode)) setMode(item.mode, false);
+          if (item.mode) setMode(item.mode === "api" ? "api" : "device", false);
           await queueWorkspaceUpdate({
             input: nextInput,
             tone: item.tone || currentTone,
-            mode: item.mode || currentMode,
+            mode: item.mode === "api" ? "api" : "device",
             result: resultText,
             resultSource: item.source || "Restored from history",
             pendingRequestId: null,
@@ -1324,18 +1388,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const healthRes = await sendMessageAsync({ action: "getHealthStatus" }, 5000);
     const status = healthRes?.health?.status;
-    connectionLabel = status === "online" ? "Connected" : status === "offline" ? "Offline" : "Not checked";
+    connectionLabel = status === "connected"
+      ? "Connected"
+      : status === "degraded"
+        ? "Degraded"
+        : status === "offline"
+          ? "Offline"
+          : "Not checked";
     updateHeaderMeta();
     if (settingsHealthVal) {
-      const latency = healthRes?.health?.latency ? ` (${healthRes.health.latency}ms)` : "";
+      const latency = typeof healthRes?.health?.latencyMs === "number"
+        ? ` (${healthRes.health.latencyMs}ms)`
+        : "";
       settingsHealthVal.textContent = `${connectionLabel}${latency}`;
     }
 
     const keyMeta = await sendMessageAsync({ action: "getApiKeyMeta" }, 3000);
+    if (keyMeta?.model) {
+      savedModel = keyMeta.model;
+    }
     if (settingsKeyVal) {
       if (keyMeta?.hasKey) {
         const provider = keyMeta.provider ? `${keyMeta.provider} ` : "";
-        settingsKeyVal.textContent = `${provider}${keyMeta.maskedKey || "Saved"}`;
+        const masked = keyMeta.maskedKey || (keyMeta.last4 ? `••••${keyMeta.last4}` : "Saved");
+        settingsKeyVal.textContent = `${provider}${masked}`;
       } else {
         settingsKeyVal.textContent = "No API key saved";
       }

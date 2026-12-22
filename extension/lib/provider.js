@@ -8,13 +8,30 @@
   const SUPPORTED_PROVIDERS = ["openai", "anthropic", "google", "openrouter", "nvidia"];
 
   /**
+   * Strip surrounding whitespace, quotes, or accidental "Bearer " prefix from a pasted key.
+   * @param {string} key
+   * @returns {string}
+   */
+  function normalizeApiKey(key) {
+    if (!key || typeof key !== "string") return "";
+    let cleaned = key.trim();
+    cleaned = cleaned.replace(/^bearer\s+/i, "").trim();
+    if (
+      (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'"))
+    ) {
+      cleaned = cleaned.slice(1, -1).trim();
+    }
+    return cleaned;
+  }
+
+  /**
    * Detect LLM provider from an API key prefix.
    * @param {string} key
    * @returns {"openai" | "anthropic" | "google" | "openrouter" | "nvidia" | null}
    */
   function detectProvider(key) {
-    if (!key || typeof key !== "string") return null;
-    const trimmed = key.trim();
+    const trimmed = normalizeApiKey(key);
     if (!trimmed) return null;
 
     if (trimmed.startsWith("sk-ant-")) return "anthropic";
@@ -32,14 +49,14 @@
    * @returns {string}
    */
   function maskKeyLast4(key) {
-    if (!key || typeof key !== "string") return "";
-    const trimmed = key.trim();
+    const trimmed = normalizeApiKey(key);
     if (!trimmed) return "";
     return trimmed.length <= 4 ? trimmed : trimmed.slice(-4);
   }
 
   const PromptPlusProvider = {
     SUPPORTED_PROVIDERS,
+    normalizeApiKey,
     detectProvider,
     maskKeyLast4,
   };

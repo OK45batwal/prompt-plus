@@ -4,6 +4,37 @@
 (function (global) {
   "use strict";
 
+  const INPUT_SELECTOR =
+    "textarea#chat-input, textarea[placeholder*='DeepSeek'], div[contenteditable='true']#chat-input, textarea";
+
+  function findPromptInput(selector) {
+    const all = document.querySelectorAll(selector);
+    if (all && all.length > 0) {
+      for (let i = 0; i < all.length; i++) {
+        const el = all[i];
+        const rects = typeof el.getClientRects === "function" ? el.getClientRects() : null;
+        if ((el.offsetParent !== null && el.offsetParent !== undefined) || (rects && rects.length > 0)) {
+          return el;
+        }
+      }
+      return all[0];
+    }
+    return document.querySelector(selector);
+  }
+
+  function dedupeTopLevel(nodes) {
+    const arr = Array.from(nodes || []);
+    const set = new Set(arr);
+    return arr.filter((el) => {
+      let p = el.parentElement;
+      while (p) {
+        if (set.has(p)) return false;
+        p = p.parentElement;
+      }
+      return true;
+    });
+  }
+
   const DeepSeekAdapter = {
     name: "deepseek",
 
@@ -13,16 +44,14 @@
     },
 
     getPromptInput() {
-      const el = document.querySelector(
-        "textarea#chat-input, textarea[placeholder*='DeepSeek'], div[contenteditable='true']#chat-input, textarea"
-      );
-      return el ? el.value || el.innerText || "" : null;
+      const el = findPromptInput(INPUT_SELECTOR);
+      if (!el) return null;
+      const raw = el.value !== undefined && el.value !== "" ? el.value : (el.innerText || "");
+      return raw.trim() ? raw : "";
     },
 
     async insertPrompt(text) {
-      const el = document.querySelector(
-        "textarea#chat-input, textarea[placeholder*='DeepSeek'], div[contenteditable='true']#chat-input, textarea"
-      );
+      const el = findPromptInput(INPUT_SELECTOR);
       if (!el) return;
       el.focus();
 
@@ -38,15 +67,18 @@
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
       } else if (el.isContentEditable || el.getAttribute("contenteditable") === "true") {
+        let execOk = false;
         try {
           document.execCommand("selectAll", false, null);
-          const ok = document.execCommand("insertText", false, text);
-          if (!ok) el.innerText = text;
+          execOk = document.execCommand("insertText", false, text);
         } catch {
-          el.innerText = text;
+          execOk = false;
         }
-        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
-        el.dispatchEvent(new Event("input", { bubbles: true }));
+        if (!execOk) {
+          el.innerText = text;
+          el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }
     },
@@ -68,15 +100,20 @@
         ".chat-message-list > div, div[class*='chat-message'], div[class*='bubble']"
       );
 
-      messages.forEach((node) => {
+      dedupeTopLevel(messages).forEach((node) => {
+        if (node.closest?.("footer, [class*='disclaimer'], [class*='footer']")) return;
         const text = (node.innerText || "").trim();
-        if (text && text.length > 3) {
-          const isUser = Boolean(node.querySelector("[class*='user']") || node.className.includes("user"));
-          turns.push({
-            role: isUser ? "user" : "assistant",
-            text,
-          });
-        }
+        if (!text || text.length <= 3 || /^ai-generated,\s*for reference only/i.test(text)) return;
+        const cls = (node.className || "").toLowerCase();
+        const isUser = Boolean(
+          node.querySelector("[class*='user'], [data-role='user']") ||
+          cls.includes("user") ||
+          node.getAttribute?.("data-role") === "user"
+        );
+        turns.push({
+          role: isUser ? "user" : "assistant",
+          text,
+        });
       });
 
       return turns;

@@ -211,82 +211,109 @@
     }
   }
 
+  function ensurePeriod(str) {
+    const s = String(str || "").trim();
+    if (!s) return "";
+    return /[.!?]$/.test(s) ? s : s + ".";
+  }
+
   function buildDomainGuidance(domain, cues) {
     switch (domain) {
       case "debug":
-        return [
-          "1. State the most likely root cause(s) given the symptoms and stack.",
-          "2. Provide the exact fix (minimal diff or corrected code) rather than vague advice.",
-          "3. Add a concrete verification step (test case, log check, or reproduction check) to confirm the fix.",
-        ];
+        return (
+          "Start by stating the most likely root cause based on the symptoms and stack. " +
+          "Provide the exact fix as a minimal diff or corrected code rather than vague advice, " +
+          "and include a concrete verification step such as a test case, log check, or reproduction check to confirm the fix."
+        );
       case "refactor":
-        return [
-          "1. Identify the structural pain points (coupling, duplication, unclear boundaries) before changing code.",
-          "2. Present the refactored code cleanly and call out any behavior or interface invariants preserved.",
-          "3. Note any follow-up cleanup or tests worth adding.",
-        ];
+        return (
+          "Identify the structural pain points—such as coupling, duplication, or unclear boundaries—before changing any code. " +
+          "Present the refactored code cleanly, call out the behavior and interface invariants preserved, " +
+          "and note any follow-up cleanup or tests worth adding."
+        );
       case "sql_data":
-        return [
-          "1. State any schema, join-key, or timezone/NULL assumptions upfront.",
-          "2. Write clean, readable SQL/analysis logic and flag performance considerations (indexes, scans, cardinality).",
-          "3. Include a quick sanity-check query or validation rule for the output.",
-        ];
+        return (
+          "State any schema, join-key, or timezone and NULL assumptions upfront. " +
+          "Write clean, readable SQL or analysis logic while flagging performance considerations like indexes, scans, and cardinality, " +
+          "and include a quick sanity-check query or validation rule for the output."
+        );
       case "coding":
-        return [
-          "1. Provide complete, idiomatic code" + (cues.tech.length ? " in " + cues.tech.join(", ") : "") + " with explicit types and error handling.",
-          "2. Cover boundary conditions and failure modes relevant to this task.",
-          "3. Keep explanations concise and tied directly to the implementation.",
-        ];
+        return (
+          "Provide complete, idiomatic code" +
+          (cues.tech.length ? " in " + cues.tech.join(", ") : "") +
+          " with explicit types and error handling. Cover the boundary conditions and failure modes relevant to this task, " +
+          "and keep explanations concise and tied directly to the implementation."
+        );
       case "writing_email":
-        return [
-          "1. Lead with a clear subject line or opening hook that respects the reader's time.",
-          "2. Keep the body focused on the core message, key details, and a specific next step or call to action.",
-          "3. Match the register to the intended audience without corporate clichés.",
-        ];
+        return (
+          "Lead with a clear subject line or opening hook that respects the reader's time. " +
+          "Keep the body focused on the core message, key details, and a specific next step or call to action, " +
+          "matching the register to the intended audience without corporate clichés."
+        );
       case "summary":
-        return [
-          "1. Start with the headline conclusion or decision in 1-2 sentences.",
-          "2. Group supporting points, metrics, or action items cleanly for scanning.",
-          "3. Flag any unresolved questions or missing data rather than guessing.",
-        ];
+        return (
+          "Start with the headline conclusion or decision in one to two sentences, " +
+          "then weave supporting points, metrics, or action items into a scannable flow. " +
+          "Flag any unresolved questions or missing data rather than guessing."
+        );
       case "research_analysis":
-        return [
-          "1. Define clear evaluation criteria before comparing alternatives.",
-          "2. Present concrete pros, cons, and operational tradeoffs for each option.",
-          "3. End with a direct recommendation tied to the stated constraints.",
-        ];
+        return (
+          "Define clear evaluation criteria before comparing alternatives, " +
+          "weigh concrete pros, cons, and operational tradeoffs for each option, " +
+          "and close with a direct recommendation tied to the stated constraints."
+        );
       case "planning":
-        return [
-          "1. Break the work into ordered phases or milestones with concrete deliverables.",
-          "2. Call out dependencies, owners/skills needed, and top execution risks.",
-          "3. Define what 'done' looks like for each phase.",
-        ];
+        return (
+          "Break the work into ordered phases or milestones with concrete deliverables, " +
+          "call out dependencies, needed skills, and top execution risks, " +
+          "and define what done looks like for each phase."
+        );
       default:
-        return [
-          "1. Address the core request directly using concrete examples or steps.",
-          "2. Respect every stated constraint and format requirement.",
-          "3. Surface any critical ambiguity only if it blocks a reliable answer.",
-        ];
+        return (
+          "Address the core request directly using concrete reasoning and practical examples. " +
+          "Respect every stated constraint and format requirement, " +
+          "and surface any critical ambiguity only if it blocks a reliable answer."
+        );
     }
   }
 
   function buildToneAndDepth(tone, level) {
     const toneMap = {
-      human: "Tone: Clear, natural, and conversational without fluff.",
-      code: "Tone: Technical, terse, and implementation-first.",
-      copy: "Tone: Persuasive, punchy, and tailored to the reader.",
-      exec: "Tone: Executive-ready—lead with the answer, keep bullets crisp, and highlight decisions/risks.",
-      deep: "Tone: Thorough and analytical—explain key assumptions, edge cases, and tradeoffs.",
+      human: "Write in a clear, natural, and conversational voice without filler.",
+      code: "Technical, terse, and implementation-first: prioritize working code and concrete details.",
+      copy: "Write with persuasive, punchy phrasing tailored directly to the reader.",
+      exec: "Executive-ready: lead with the answer, keep takeaways crisp, and highlight decisions and risks.",
+      deep: "Take a thorough, analytical approach that explains key assumptions, edge cases, and tradeoffs.",
     };
     const levelMap = {
-      quick: "Depth: Keep the response tight and direct; skip lengthy preamble.",
-      deep: "Depth: Unpack important assumptions, edge cases, and tradeoffs alongside the answer.",
-      expert: "Depth: Stress-test the output against edge cases, verify every constraint, and disclose any remaining risks or unknowns.",
+      quick: "Keep the response tight and direct, skipping lengthy preamble.",
+      deep: "Unpack important assumptions, edge cases, and tradeoffs alongside the answer.",
+      expert: "Stress-test the output against edge cases, verify every constraint, and disclose any remaining risks or unknowns.",
     };
-    const lines = [];
-    if (tone && toneMap[tone]) lines.push(toneMap[tone]);
-    if (level && levelMap[level]) lines.push(levelMap[level]);
-    return lines;
+    const parts = [];
+    if (tone && toneMap[tone]) parts.push(toneMap[tone]);
+    if (level && levelMap[level]) parts.push(levelMap[level]);
+    return parts.join(" ");
+  }
+
+  function buildFocusProse(cues) {
+    const sentences = [];
+    if (cues.tech.length) {
+      sentences.push("Work within the " + cues.tech.join(", ") + " stack.");
+    }
+    if (cues.symptoms.length) {
+      sentences.push("Account for the observed symptoms: " + cues.symptoms.join(", ") + ".");
+    }
+    if (cues.audience.length) {
+      sentences.push("Tailor the explanation and framing for " + cues.audience.join(" and ") + ".");
+    }
+    if (cues.formats.length) {
+      sentences.push("Deliver the output as a " + cues.formats.join(", ") + ".");
+    }
+    if (cues.constraints.length) {
+      sentences.push("Explicit Constraints: " + cues.constraints.map(ensurePeriod).join(" "));
+    }
+    return sentences.join(" ");
   }
 
   function synthesizeLocalPrompt(input, options = {}) {
@@ -306,29 +333,18 @@
       .map((item) => String(item || "").trim())
       .filter(Boolean);
 
-    const cueLines = [];
-    if (cues.tech.length) cueLines.push("- Stack / Tools: " + cues.tech.join(", "));
-    if (cues.symptoms.length) cueLines.push("- Observed Symptoms: " + cues.symptoms.join(", "));
-    if (cues.audience.length) cueLines.push("- Target Audience: " + cues.audience.join(", "));
-    if (cues.formats.length) cueLines.push("- Deliverable Format: " + cues.formats.join(", "));
-    if (cues.constraints.length) {
-      cueLines.push("- Explicit Constraints: " + cues.constraints.join(" | "));
-    }
-
-    const sections = [
+    const paragraphs = [
       buildRoleAndGoal(domain, cues),
-      "### Task\n" + text,
-      cueLines.length ? "### Extracted Focus\n" + cueLines.join("\n") : "",
-      context.length ? "### Active Context\n" + context.map((c) => "- " + c).join("\n") : "",
-      "### Approach\n" + buildDomainGuidance(domain, cues).join("\n"),
+      "Request: " + text,
+      buildFocusProse(cues),
+      context.length
+        ? "Incorporate these context rules throughout your response: " + context.map(ensurePeriod).join(" ")
+        : "",
+      buildDomainGuidance(domain, cues),
+      buildToneAndDepth(options.tone, options.level),
     ];
 
-    const styleLines = buildToneAndDepth(options.tone, options.level);
-    if (styleLines.length) {
-      sections.push("### Style & Depth\n" + styleLines.join("\n"));
-    }
-
-    return sections.filter(Boolean).join("\n\n");
+    return paragraphs.filter(Boolean).join("\n\n");
   }
 
   const api = { synthesizeLocalPrompt };

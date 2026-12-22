@@ -4,6 +4,54 @@
 (function (global) {
   "use strict";
 
+  const INPUT_SELECTOR =
+    "#prompt-textarea, textarea[data-id='root'], div[contenteditable='true']#prompt-textarea, textarea#prompt-textarea";
+
+  function findPromptInput(selector) {
+    const all = document.querySelectorAll(selector);
+    if (all && all.length > 0) {
+      for (let i = 0; i < all.length; i++) {
+        const el = all[i];
+        const rects = typeof el.getClientRects === "function" ? el.getClientRects() : null;
+        if ((el.offsetParent !== null && el.offsetParent !== undefined) || (rects && rects.length > 0)) {
+          return el;
+        }
+      }
+      return all[0];
+    }
+    return document.querySelector(selector);
+  }
+
+  function dedupeTopLevel(nodes) {
+    const arr = Array.from(nodes || []);
+    const set = new Set(arr);
+    return arr.filter((el) => {
+      let p = el.parentElement;
+      while (p) {
+        if (set.has(p)) return false;
+        p = p.parentElement;
+      }
+      return true;
+    });
+  }
+
+  function matchChatGPTModel(txt) {
+    if (!txt) return null;
+    const lower = txt.toLowerCase();
+    if (/\bgpt-?5\b/.test(lower)) return { name: "GPT-5", limit: 256000, family: "chatgpt" };
+    if (/\bgpt-?4\.5\b/.test(lower)) return { name: "GPT-4.5", limit: 128000, family: "chatgpt" };
+    if (/\bgpt-?4\.1\b/.test(lower)) return { name: "GPT-4.1", limit: 1000000, family: "chatgpt" };
+    if (/\bo4-mini\b/.test(lower)) return { name: "o4-mini", limit: 200000, family: "chatgpt" };
+    if (/\bo3-mini\b/.test(lower)) return { name: "o3-mini", limit: 200000, family: "chatgpt" };
+    if (/\bo3\b/.test(lower)) return { name: "o3", limit: 200000, family: "chatgpt" };
+    if (/\bo1-mini\b/.test(lower)) return { name: "o1-mini", limit: 128000, family: "chatgpt" };
+    if (/\bo1\b/.test(lower)) return { name: "o1", limit: 200000, family: "chatgpt" };
+    if (/4o[\s-]?mini/.test(lower)) return { name: "GPT-4o mini", limit: 128000, family: "chatgpt" };
+    if (/\bgpt-?4o\b|\b4o\b/.test(lower)) return { name: "GPT-4o", limit: 128000, family: "chatgpt" };
+    if (/\bgpt-?4\b/.test(lower)) return { name: "GPT-4", limit: 32768, family: "chatgpt" };
+    return null;
+  }
+
   const ChatGPTAdapter = {
     name: "chatgpt",
 
@@ -13,16 +61,14 @@
     },
 
     getPromptInput() {
-      const el = document.querySelector(
-        "#prompt-textarea, textarea[data-id='root'], div[contenteditable='true']#prompt-textarea, textarea#prompt-textarea"
-      );
-      return el ? el.value || el.innerText || "" : null;
+      const el = findPromptInput(INPUT_SELECTOR);
+      if (!el) return null;
+      const raw = el.value !== undefined && el.value !== "" ? el.value : (el.innerText || "");
+      return raw.trim() ? raw : "";
     },
 
     async insertPrompt(text) {
-      const el = document.querySelector(
-        "#prompt-textarea, textarea[data-id='root'], div[contenteditable='true']#prompt-textarea, textarea#prompt-textarea"
-      );
+      const el = findPromptInput(INPUT_SELECTOR);
       if (!el) return;
       el.focus();
 
@@ -37,97 +83,85 @@
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
       } else if (el.isContentEditable || el.getAttribute("contenteditable") === "true") {
+        let execOk = false;
         try {
           document.execCommand("selectAll", false, null);
-          const ok = document.execCommand("insertText", false, text);
-          if (!ok) el.innerText = text;
+          execOk = document.execCommand("insertText", false, text);
         } catch {
-          el.innerText = text;
+          execOk = false;
         }
-        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
-        el.dispatchEvent(new Event("input", { bubbles: true }));
+        if (!execOk) {
+          el.innerText = text;
+          el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }
     },
 
     getActiveModel() {
-      // 1. Inspect model dropdown or button text
       const candidates = [
+        "[data-testid='model-switcher-dropdown-button']",
         "[data-testid='model-switcher']",
-        "[aria-label*='Model' i]",
-        "button[id*='radix'] span",
-        ".model-selector",
         "[data-testid='chat-model-selector']",
-        "header button[aria-haspopup='menu']",
+        "[aria-label*='Model' i]",
+        ".model-selector",
       ];
-
-      let detectedName = "GPT-4o";
-      let limit = 128000;
 
       for (const sel of candidates) {
         const els = document.querySelectorAll(sel);
         for (const el of els) {
-          const txt = (el.textContent || "").trim();
-          if (txt.includes("o1-mini") || txt.includes("o3-mini")) {
-            return { name: txt || "o3-mini", limit: 200000, family: "chatgpt" };
-          }
-          if (txt.includes("o1") || txt.includes("o3")) {
-            return { name: "o1", limit: 200000, family: "chatgpt" };
-          }
-          if (txt.includes("4o mini") || txt.includes("4o-mini")) {
-            return { name: "GPT-4o mini", limit: 128000, family: "chatgpt" };
-          }
-          if (txt.includes("4o") || txt.includes("GPT-4o")) {
-            return { name: "GPT-4o", limit: 128000, family: "chatgpt" };
-          }
-          if (txt.includes("GPT-4")) {
-            return { name: "GPT-4", limit: 32768, family: "chatgpt" };
-          }
+          const matched = matchChatGPTModel((el.textContent || "").trim());
+          if (matched) return matched;
         }
       }
 
-      // 2. Check URL parameters e.g. ?model=o1
       const urlParams = new URLSearchParams(window.location.search);
       const modelParam = urlParams.get("model");
-      if (modelParam) {
-        if (modelParam.includes("o1")) return { name: "o1", limit: 200000, family: "chatgpt" };
-        if (modelParam.includes("o3")) return { name: "o3-mini", limit: 200000, family: "chatgpt" };
-        if (modelParam.includes("mini")) return { name: "GPT-4o mini", limit: 128000, family: "chatgpt" };
-      }
+      const matchedParam = matchChatGPTModel(modelParam);
+      if (matchedParam) return matchedParam;
 
-      return { name: detectedName, limit, family: "chatgpt" };
+      return { name: "GPT-4o", limit: 128000, family: "chatgpt" };
     },
 
     getConversationTurns() {
       const turns = [];
-      // Select standard ChatGPT message containers
-      const messageElements = document.querySelectorAll(
-        "[data-message-id], [data-message-author-role], article, div[class*='agent-turn']"
-      );
-
-      if (messageElements.length > 0) {
-        messageElements.forEach((el) => {
-          const roleAttr = el.getAttribute("data-message-author-role");
-          let role = "user";
-
-          if (roleAttr) {
-            role = roleAttr === "assistant" ? "assistant" : "user";
-          } else if (
-            el.querySelector(".markdown") ||
-            el.querySelector("[data-message-author-role='assistant']") ||
-            el.className.includes("agent-turn")
-          ) {
-            role = "assistant";
-          }
-
-          // Extract text content cleanly (skip action buttons/copiers)
-          const contentNode = el.querySelector(".whitespace-pre-wrap, .markdown, div[class*='text-message']") || el;
-          const text = contentNode ? (contentNode.innerText || contentNode.textContent || "").trim() : "";
-          if (text) {
-            turns.push({ role, text });
-          }
-        });
+      let messageElements = document.querySelectorAll("[data-message-author-role]");
+      if (!messageElements || messageElements.length === 0) {
+        messageElements = document.querySelectorAll("article, [data-message-id], div[class*='agent-turn']");
       }
+
+      dedupeTopLevel(messageElements).forEach((el) => {
+        const roleAttr = el.getAttribute("data-message-author-role");
+        let role = "user";
+
+        if (roleAttr) {
+          role = roleAttr === "assistant" ? "assistant" : "user";
+        } else if (
+          el.querySelector(".markdown") ||
+          el.querySelector("[data-message-author-role='assistant']") ||
+          (el.className || "").includes("agent-turn")
+        ) {
+          role = "assistant";
+        }
+
+        const blocks = typeof el.querySelectorAll === "function"
+          ? el.querySelectorAll(".markdown, .whitespace-pre-wrap, div[class*='text-message']")
+          : null;
+        let text = "";
+        if (blocks && blocks.length > 0) {
+          text = Array.from(blocks)
+            .map((b) => (b.innerText || b.textContent || "").trim())
+            .filter(Boolean)
+            .join("\n");
+        } else {
+          const contentNode = el.querySelector(".whitespace-pre-wrap, .markdown, div[class*='text-message']") || el;
+          text = contentNode ? (contentNode.innerText || contentNode.textContent || "").trim() : "";
+        }
+        if (text) {
+          turns.push({ role, text });
+        }
+      });
 
       return turns;
     },

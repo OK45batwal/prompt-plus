@@ -604,7 +604,7 @@
     if (host.includes("meta.ai")) return "meta";
     if (host.includes("poe.com")) return "poe";
     if (host.includes("mistral.ai")) return "mistral";
-    if (host.includes("huggingface.co/chat")) return "huggingchat";
+    if (host.includes("huggingface.co") && path.startsWith("/chat")) return "huggingchat";
     if (host.includes("groq.com")) return "groq";
     return "general";
   }
@@ -977,8 +977,8 @@
             : (panelDraft?.updatedAt || 0) > (popupDraft?.updatedAt || 0)
               ? panelDraft
               : (popupDraft || panelDraft || {});
-          const rawMode = latestDraft?.mode || settings?.mode || "algo";
-          const mode = rawMode === "api" ? "api" : rawMode === "device" ? "device" : "algo";
+          const rawMode = latestDraft?.mode || settings?.mode || "device";
+          const mode = rawMode === "api" ? "api" : "device";
           const activeContext = Array.isArray(latestDraft?.context)
             ? latestDraft.context
             : Array.isArray(latestDraft?.activeContext)
@@ -990,7 +990,7 @@
           resolve({ mode, activeContext, tone });
         });
       } catch {
-        resolve({ mode: "algo", activeContext: [], tone: null });
+        resolve({ mode: "device", activeContext: [], tone: null });
       }
     });
   }
@@ -999,13 +999,13 @@
     if (!data) return "Cloud model";
     if (data.fallback) {
       if (data.errorCode === "model_retired") {
-        return "Local template (fallback: This model was retired. Retry with Auto or use Instant.)";
+        return "Local template (fallback: This model was retired. Retry with Auto or use On-device.)";
       }
       const reason = data.fallbackReason ? `: ${data.fallbackReason}` : "";
       return `Local template (fallback${reason})`;
     }
     if (data.source === "engine") {
-      if (data.modelLabel && data.modelLabel !== "promptplus-engine" && data.modelLabel !== "Instant") {
+      if (data.modelLabel && data.modelLabel !== "promptplus-engine" && data.modelLabel !== "On-device") {
         return `Deterministic engine · ${data.modelLabel}`;
       }
       return "Deterministic engine";
@@ -1033,40 +1033,63 @@
   let enhancementPending = false;
   async function enhanceText(text, tone, overrideMode) {
     const config = await getPersistedDockConfig();
-    const mode = overrideMode || config.mode || "algo";
+    const rawMode = overrideMode || config.mode || "device";
+    const mode = rawMode === "api" ? "api" : "device";
     const activeContext = config.activeContext || [];
     const effectiveTone = tone ?? config.tone ?? undefined;
 
     if (mode === "device") {
-      return {
-        ok: true,
-        text: synthesizeLocalPrompt(text, effectiveTone, activeContext),
-        source: "Local Engine (offline)",
-        mode: "device",
-        activeContext,
-      };
-    }
+      try {
+        const lm = globalThis.LanguageModel || globalThis.ai?.languageModel;
+        if (lm) {
+          let avail = "unavailable";
+          if (typeof lm.capabilities === "function") {
+            const c = await lm.capabilities();
+            avail = c?.available === "readily" ? "available" : c?.available === "after-download" ? "downloading" : "unavailable";
+          } else if (typeof lm.availability === "function") {
+            avail = await lm.availability();
+          }
+          if (avail === "available" || avail === "readily") {
+            const toneBlock = effectiveTone ? `\n\n[TONE]\n${effectiveTone}` : "";
+            const contextBlock = activeContext.length ? `\n\n[CONTEXT RULES]\n${activeContext.join("\n")}` : "";
+            const systemPrompt = "You are Prompt+ On-Device Architect. Rewrite the raw prompt into a clear, cohesive prompt in natural prose, preserving user intent, requested tone, and context rules. Output ONLY the finalized prompt without chatter.";
+            let session = null;
+            let nanoOut = "";
+            try {
+              try {
+                session = await lm.create({ systemPrompt, temperature: 0.1, topK: 1 });
+                nanoOut = await session.prompt(`[RAW PROMPT]\n${text}${toneBlock}${contextBlock}`);
+              } catch {
+                if (session && typeof session.destroy === "function") {
+                  try { session.destroy(); } catch {}
+                  session = null;
+                }
+                session = await lm.create({ temperature: 0.1, topK: 1 });
+                nanoOut = await session.prompt(`${systemPrompt}\n\n[RAW PROMPT]\n${text}${toneBlock}${contextBlock}`);
+              }
+            } finally {
+              if (session && typeof session.destroy === "function") {
+                try { session.destroy(); } catch {}
+              }
+            }
+            if (nanoOut && nanoOut.trim().length > 20) {
+              return {
+                ok: true,
+                text: nanoOut.trim(),
+                source: "On-device model (Gemini Nano)",
+                mode: "device",
+                activeContext,
+              };
+            }
+          }
+        }
+      } catch {}
 
-    if (mode !== "api") {
-      const response = await sendEnhancePromptMessage(
-        { action: "enhancePrompt", mode: "algo", text, tone: effectiveTone, activeContext },
-        15000
-      );
-      if (response?.success && response.data?.enhanced) {
-        return {
-          ok: true,
-          text: response.data.enhanced,
-          source: "Prompt+ Engine",
-          modelLabel: response.data.modelLabel || response.modelLabel,
-          mode: "algo",
-          activeContext,
-        };
-      }
       return {
         ok: true,
         text: synthesizeLocalPrompt(text, effectiveTone, activeContext),
-        source: "Local Engine (offline)",
-        mode: "algo",
+        source: "On-device · Local Engine",
+        mode: "device",
         activeContext,
       };
     }
@@ -1100,7 +1123,7 @@
       return {
         ok: false,
         error: isRetired
-          ? "This model was retired. Retry with Auto or use Instant."
+          ? "This model was retired. Retry with Auto or use On-device."
           : (rawErr || "Cloud enhancement failed. Check your connection or API key."),
         errorCode: response?.errorCode || (isRetired ? "model_retired" : undefined),
         modelLabel: response?.modelLabel,
@@ -1168,7 +1191,7 @@
          </p>`
       : "";
     const retiredBanner = reviewMeta.errorCode === "model_retired"
-      ? `<p id="pp-preview-retired-notice" style="margin:0 0 10px;padding:7px 10px;border-radius:8px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:11.5px;">This model was retired. Retry with Auto or use Instant.</p>`
+      ? `<p id="pp-preview-retired-notice" style="margin:0 0 10px;padding:7px 10px;border-radius:8px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:11.5px;">This model was retired. Retry with Auto or use On-device.</p>`
       : "";
     const badgeLabel = reviewMeta.modelLabel && !String(source || "").includes(reviewMeta.modelLabel)
       ? `${source} · ${reviewMeta.modelLabel}`
@@ -1210,14 +1233,14 @@
       panel.remove();
       closeEnhancementPreview = null;
       if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
-      else if (input.isConnected) input.focus();
+      else if (input && input.isConnected) input.focus();
     };
     // Host composers normalise whitespace (a contenteditable turns blank lines
     // into paragraphs), so Undo is guarded against what the composer really holds
     // after our write, not against the string we asked it to hold.
     let applied = enhanced;
     const accept = () => {
-      if (!input.isConnected || getText(input) !== original) {
+      if (!input || !input.isConnected || getText(input) !== original) {
         close();
         showToast("Your input changed. Review your latest text again before applying.");
         return;
@@ -1228,7 +1251,7 @@
       showToast(copy.appliedTitle);
     };
     const undo = () => {
-      if (!input.isConnected || getText(input) !== applied) {
+      if (!input || !input.isConnected || getText(input) !== applied) {
         showToast("Your input changed. Undo skipped to protect your edits.");
         showUndoGuarded();
         return;
@@ -1294,7 +1317,7 @@
     closeEnhancementPreview?.();
     const isRetired = errorMeta?.errorCode === "model_retired";
     const displayMsg = isRetired
-      ? "This model was retired. Retry with Auto or use Instant."
+      ? "This model was retired. Retry with Auto or use On-device."
       : (errorMsg || "Could not reach the cloud model.");
     const badgeLabel = errorMeta?.modelLabel || "Cloud model";
     const previouslyFocused = document.activeElement;
@@ -1322,7 +1345,7 @@
       <p style="margin:0 0 12px;font-size:12px;color:#cbd5e1;">${escapeHtml(displayMsg)}</p>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
         <button type="button" id="pp-preview-retry" style="padding:7px 14px;border-radius:9999px;background:linear-gradient(135deg,#06b6d4 0%,#0891b2 100%);color:#04141c;font-weight:700;font-size:12px;border:1px solid rgba(255,255,255,0.3);cursor:pointer;">${isRetired ? "Retry with Auto" : "Retry"}</button>
-        <button type="button" id="pp-preview-instant" style="padding:7px 14px;border-radius:9999px;background:rgba(255,255,255,0.08);color:#f1f5f9;font-weight:600;font-size:12px;border:1px solid rgba(255,255,255,0.14);cursor:pointer;">Use Instant</button>
+        <button type="button" id="pp-preview-ondevice" style="padding:7px 14px;border-radius:9999px;background:rgba(255,255,255,0.08);color:#f1f5f9;font-weight:600;font-size:12px;border:1px solid rgba(255,255,255,0.14);cursor:pointer;">Use On-device</button>
         <button type="button" id="pp-preview-keep" style="padding:7px 12px;border-radius:9999px;background:transparent;color:#94a3b8;font-weight:600;font-size:12px;border:1px solid rgba(255,255,255,0.08);cursor:pointer;">Close · Esc</button>
       </div>`;
     const close = () => {
@@ -1331,7 +1354,7 @@
       panel.remove();
       closeEnhancementPreview = null;
       if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
-      else if (input.isConnected) input.focus();
+      else if (input && input.isConnected) input.focus();
     };
     const onKey = (event) => {
       if (event.key !== "Escape") return;
@@ -1352,10 +1375,9 @@
       }
       void enhanceInPlace(input, raw, tone);
     });
-    panel.querySelector("#pp-preview-instant")?.addEventListener("click", () => {
+    panel.querySelector("#pp-preview-ondevice")?.addEventListener("click", () => {
       close();
-      const localText = synthesizeLocalPrompt(raw, tone, activeContext || []);
-      showEnhancementPreview(input, raw, localText, "Local Engine (offline)");
+      void enhanceInPlace(input, raw, tone, "device");
     });
     panel.querySelector("#pp-preview-keep")?.addEventListener("click", close);
     document.body.appendChild(panel);
@@ -1365,13 +1387,13 @@
     panel.focus();
   }
 
-  async function enhanceInPlace(input, raw, tone) {
+  async function enhanceInPlace(input, raw, tone, overrideMode) {
     if (enhancementPending || !raw.trim()) return;
     const initialText = getText(input);
     enhancementPending = true;
     showToast("Enhancing your prompt…");
     try {
-      const result = await enhanceText(raw, tone);
+      const result = await enhanceText(raw, tone, overrideMode);
       if (getText(input) !== initialText) {
         showToast("Input changed while enhancing. Try again to use your latest text.");
         return;
@@ -1515,19 +1537,24 @@
 
     document.body.appendChild(modalEl);
 
-    // Position modal right above the input box
-    const card = resolveChatCapsule(inputEl) || inputEl;
-    const rect = card.getBoundingClientRect();
-    const modalHeight = modalEl.offsetHeight || 280;
-    const modalWidth = modalEl.offsetWidth || 380;
+    // Position modal right above the input box (or bottom-right if no input)
+    const card = inputEl ? (resolveChatCapsule(inputEl) || inputEl) : null;
+    if (card) {
+      const rect = card.getBoundingClientRect();
+      const modalHeight = modalEl.offsetHeight || 280;
+      const modalWidth = modalEl.offsetWidth || 380;
 
-    let top = rect.top - modalHeight - 12;
-    if (top < 12) top = rect.top + 8;
-    let left = rect.right - modalWidth;
-    if (left < 16) left = 16;
+      let top = rect.top - modalHeight - 12;
+      if (top < 12) top = rect.top + 8;
+      let left = rect.right - modalWidth;
+      if (left < 16) left = 16;
 
-    modalEl.style.top = `${Math.round(top)}px`;
-    modalEl.style.left = `${Math.round(left)}px`;
+      modalEl.style.top = `${Math.round(top)}px`;
+      modalEl.style.left = `${Math.round(left)}px`;
+    } else {
+      modalEl.style.bottom = "90px";
+      modalEl.style.right = "16px";
+    }
 
     const closeModal = () => {
       if (modalEl) {
@@ -1575,6 +1602,7 @@
         modalEl.querySelectorAll(".pp-tone-chip").forEach((c) => c.classList.remove("active"));
         chip.classList.add("active");
         selectedTone = chip.getAttribute("data-tone") || "code";
+        persistDockTone(selectedTone);
 
         const dock = document.querySelector(".pp-unified-dock");
         if (dock) {
@@ -1598,19 +1626,23 @@
       closeModal();
     });
 
-    modalEl.querySelector("#pp-modal-copy-btn")?.addEventListener("click", (e) => {
+    modalEl.querySelector("#pp-modal-copy-btn")?.addEventListener("click", async (e) => {
       e.stopPropagation();
       const previewEl = modalEl.querySelector("#pp-modal-preview");
       const previewText = previewEl ? previewEl.innerText.trim() : "";
       const raw = previewText && previewText !== "Type your prompt idea in the chatbox below or type directly here..." ? previewText : getText(inputEl).trim();
       if (!raw) { showToast("Enter a prompt first."); return; }
-      const masterPrompt = synthesizeLocalPrompt(raw, selectedTone);
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(masterPrompt).then(() => {
-          showToast("Local Engine (offline) copied");
-        });
+      const cfg = await getPersistedDockConfig();
+      const masterPrompt = synthesizeLocalPrompt(raw, selectedTone, cfg.activeContext || []);
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(masterPrompt);
+          showToast("✓ Enhanced prompt copied!");
+        } catch {
+          showToast("Clipboard unavailable");
+        }
       } else {
-        showToast("✓ Master prompt compiled!");
+        showToast("Clipboard unavailable");
       }
     });
   }
@@ -1691,12 +1723,41 @@
   }
 
   // Inject sleek unified prompt action dock
+  let dockCleanup = null;
+
+  function teardownDock() {
+    if (typeof dockCleanup === "function") {
+      try { dockCleanup(); } catch {}
+      dockCleanup = null;
+    }
+    document.querySelectorAll(".pp-unified-dock, .pp-floating-trigger").forEach((el) => {
+      try { el.remove(); } catch {}
+    });
+  }
+
+  function persistDockTone(tone) {
+    try {
+      if (!chrome?.storage?.local) return;
+      chrome.storage.local.get(["pp_settings", "pp_workspace_state"], (data) => {
+        const settings = { ...(data?.pp_settings || {}), tone };
+        const updates = { pp_settings: settings };
+        if (data?.pp_workspace_state && typeof data.pp_workspace_state === "object") {
+          updates.pp_workspace_state = { ...data.pp_workspace_state, tone };
+        }
+        chrome.storage.local.set(updates);
+      });
+    } catch { /* storage unavailable */ }
+  }
+
   function injectFloatingButton() {
     if (!document.body) return;
     ensureStylesInjected();
 
     const input = getInput();
-    if (!input || !input.parentElement) return;
+    if (!input || !input.parentElement) {
+      teardownDock();
+      return;
+    }
 
     const existing = document.querySelector(".pp-unified-dock, .pp-floating-trigger");
     if (existing) {
@@ -1704,8 +1765,8 @@
         positionFloatingButton(existing, input);
         return;
       }
-      try { existing.remove(); } catch { /* ignore */ }
     }
+    teardownDock();
 
     const rect = input.getBoundingClientRect();
     if (!rect || rect.width === 0) { setTimeout(injectFloatingButton, 800); return; }
@@ -1719,7 +1780,7 @@
     const activeModelName = latestAnalysis?.modelName || model.name;
 
     dock.innerHTML = `
-      <button type="button" class="pp-dock-btn" id="pp-dock-enhance" title="Enhance prompt (Instant) (${kbdShortcut})" aria-label="Enhance prompt (Instant)">
+      <button type="button" class="pp-dock-btn" id="pp-dock-enhance" title="Enhance prompt (On-device) (${kbdShortcut})" aria-label="Enhance prompt (On-device)">
         <span class="pp-dock-icon">${ICONS.sparkle}</span>
         <span class="pp-dock-label">Enhance</span>
         <kbd class="pp-dock-kbd">${kbdShortcut}</kbd>
@@ -1744,7 +1805,7 @@
       <div class="pp-dock-sep"></div>
 
       <div class="pp-dock-tones" id="pp-dock-tones">
-        ${TONE_OPTIONS.slice(0, 3).map((t) => `<button type="button" class="pp-dock-tone ${selectedTone === t.key ? "active" : ""}" data-tone="${t.key}" title="${t.label} tone">${t.short}</button>`).join("")}
+        ${TONE_OPTIONS.map((t) => `<button type="button" class="pp-dock-tone ${selectedTone === t.key ? "active" : ""}" data-tone="${t.key}" title="${t.label} tone">${t.short}</button>`).join("")}
       </div>
 
       <div class="pp-dock-sep"></div>
@@ -1759,7 +1820,7 @@
 
     const syncDockEnhanceLabel = async () => {
       const cfg = await getPersistedDockConfig();
-      const modeLabel = cfg.mode === "api" ? "Cloud" : cfg.mode === "device" ? "Device" : "Instant";
+      const modeLabel = cfg.mode === "api" ? "Cloud" : "On-device";
       const btn = dock.querySelector("#pp-dock-enhance");
       if (btn) {
         btn.title = `Enhance prompt (${modeLabel}) (${kbdShortcut})`;
@@ -1773,12 +1834,13 @@
       }
     };
     void syncDockEnhanceLabel();
+    const onStorageChanged = (changes, area) => {
+      if (area === "local" && (changes.pp_workspace_state || changes.pp_popup_draft || changes.pp_panel_draft || changes.pp_settings)) {
+        void syncDockEnhanceLabel();
+      }
+    };
     try {
-      chrome.storage.onChanged?.addListener((changes, area) => {
-        if (area === "local" && (changes.pp_workspace_state || changes.pp_popup_draft || changes.pp_panel_draft || changes.pp_settings)) {
-          void syncDockEnhanceLabel();
-        }
-      });
+      chrome.storage.onChanged?.addListener(onStorageChanged);
     } catch { /* storage unavailable */ }
 
     document.body.appendChild(dock);
@@ -1796,6 +1858,7 @@
         tokEl.textContent = !latestAnalysis?.contextLimitKnown ? `~${formatK(curUsed)} tokens visible` : typedTokens > 0 ? `${formatK(curRem)} left · +${formatK(typedTokens)} tok` : `${formatK(curRem)} left`;
       }
     };
+    dock._updateTypingTokens = updateTypingTokens;
     input.addEventListener("input", updateTypingTokens);
 
     // ---------- Chat context: save this chat, load it into another chatbot ----------
@@ -1901,6 +1964,7 @@
         selectedTone = toneBtn.getAttribute("data-tone") || "human";
         dock.querySelectorAll(".pp-dock-tone").forEach((b) => b.classList.remove("active"));
         toneBtn.classList.add("active");
+        persistDockTone(selectedTone);
 
         const tone = TONE_OPTIONS.find((t) => t.key === selectedTone);
         showToast(`Tone: ${tone ? tone.label : selectedTone}`);
@@ -1944,9 +2008,10 @@
     input.addEventListener("keyup", schedulePosition);
 
     const box = resolveComposerBox(input) || input;
+    let ro = null;
     try {
       if (window.ResizeObserver) {
-        const ro = new ResizeObserver(() => schedulePosition());
+        ro = new ResizeObserver(() => schedulePosition());
         ro.observe(input);
         if (box && box !== input) ro.observe(box);
       }
@@ -1954,6 +2019,19 @@
 
     window.addEventListener("scroll", schedulePosition, { capture: true, passive: true });
     window.addEventListener("resize", schedulePosition, { passive: true });
+
+    dockCleanup = () => {
+      closeContextMenu();
+      try { chrome.storage.onChanged?.removeListener(onStorageChanged); } catch {}
+      try { ro?.disconnect(); } catch {}
+      input.removeEventListener("input", updateTypingTokens);
+      input.removeEventListener("input", schedulePosition);
+      input.removeEventListener("focus", schedulePosition);
+      input.removeEventListener("blur", schedulePosition);
+      input.removeEventListener("keyup", schedulePosition);
+      window.removeEventListener("scroll", schedulePosition, { capture: true });
+      window.removeEventListener("resize", schedulePosition);
+    };
   }
 
   function positionFloatingButton(trigger, input) {
@@ -2049,7 +2127,11 @@
     }
 
     if (tokEl) {
-      tokEl.textContent = analysis.contextLimitKnown ? `~${remainingK} left` : `~${formatK(analysis.totalTokens || 0)} tokens visible`;
+      if (typeof dock._updateTypingTokens === "function") {
+        dock._updateTypingTokens();
+      } else {
+        tokEl.textContent = analysis.contextLimitKnown ? `~${remainingK} left` : `~${formatK(analysis.totalTokens || 0)} tokens visible`;
+      }
       if (pct >= 80) {
         tokEl.style.color = "#f87171";
       } else if (pct >= 60) {
@@ -2125,11 +2207,10 @@
   }
 
   function initConversationRunway() {
-    const adapter = getActiveAdapter();
-    const bot = detectChatbot();
-
     function runConversationAudit() {
       try {
+        const adapter = getActiveAdapter();
+        const bot = detectChatbot();
         let activeModel = { name: "AI Model", limit: 128000, family: "default" };
         let turns = [];
 
@@ -2164,7 +2245,7 @@
           };
         }
 
-        analysis.platform = adapter?.name || bot;
+        analysis.platform = getActiveAdapter()?.name || detectChatbot();
         analysis.modelName = activeModel.name;
         analysis.contextLimit = activeModel.limit;
         // Chat-product capacity is not established by an API model limit.
@@ -2219,14 +2300,35 @@
       conversationObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
     }
 
-    window.addEventListener("popstate", () => {
+    const onSpaNavigate = () => {
       setTimeout(runConversationAudit, 500);
-      setTimeout(injectFloatingButton, 600);
-    });
-    window.addEventListener("hashchange", () => {
-      setTimeout(runConversationAudit, 500);
-      setTimeout(injectFloatingButton, 600);
-    });
+      setTimeout(() => {
+        if (getInput()) injectFloatingButton();
+        else teardownDock();
+      }, 600);
+    };
+
+    window.addEventListener("popstate", onSpaNavigate);
+    window.addEventListener("hashchange", onSpaNavigate);
+    if (!window.__ppHistoryPatched && typeof history !== "undefined") {
+      window.__ppHistoryPatched = true;
+      const origPush = history.pushState;
+      const origReplace = history.replaceState;
+      if (typeof origPush === "function") {
+        history.pushState = function (...args) {
+          const res = origPush.apply(this, args);
+          onSpaNavigate();
+          return res;
+        };
+      }
+      if (typeof origReplace === "function") {
+        history.replaceState = function (...args) {
+          const res = origReplace.apply(this, args);
+          onSpaNavigate();
+          return res;
+        };
+      }
+    }
   }
 
   // Observe DOM changes with debounced MutationObserver to re-inject efficiently when new chat views render
@@ -2245,6 +2347,8 @@
           } else {
             positionFloatingButton(dock, input);
           }
+        } else if (dock) {
+          teardownDock();
         }
       }, 400);
     });
@@ -2307,7 +2411,7 @@
       if (request.action === "enhanceSelection") {
         const raw = request.text || "";
         if (raw.trim()) {
-          void enhanceText(raw, selectedTone).then((result) => {
+          void enhanceText(raw, selectedTone).then(async (result) => {
           const input = getInput();
           if (!result?.ok) {
             if (input) showEnhancementError(input, raw, selectedTone, result?.error, result?.activeContext, result);
@@ -2316,13 +2420,23 @@
             return;
           }
           const { text: enhanced, source } = result;
-          if (input) {
-            showEnhancementPreview(input, getText(input), enhanced, source, undefined, result);
+          const currentInputText = input ? getText(input) : "";
+          const selectionMatchesInput = Boolean(input) && (!currentInputText.trim() || currentInputText.trim() === raw.trim());
+          if (selectionMatchesInput) {
+            showEnhancementPreview(input, currentInputText, enhanced, source, undefined, result);
+            showToast(source);
           } else {
-            navigator.clipboard?.writeText(enhanced);
-            showToast("✓ Selection enhanced & copied to clipboard!");
+            if (navigator.clipboard?.writeText) {
+              try {
+                await navigator.clipboard.writeText(enhanced);
+                showToast("✓ Selection enhanced & copied to clipboard!");
+              } catch {
+                showToast(source);
+              }
+            } else {
+              showToast(source);
+            }
           }
-          showToast(source);
           sendResponse({ success: true, enhanced });
           }).catch(() => sendResponse({ success: false, error: "Enhancement failed" }));
         } else {
@@ -2333,7 +2447,9 @@
 
       // 3. Open Floating Studio Panel via Keyboard Shortcut
       if (request.action === "openEnhancePanel") {
-        const input = getInput() || document.activeElement;
+        const active = document.activeElement;
+        const editableActive = active && active !== document.body && (active.tagName === "TEXTAREA" || active.tagName === "INPUT" || active.isContentEditable) ? active : null;
+        const input = getInput() || editableActive;
         openFloatingModal(input);
         sendResponse({ success: true });
         return true;
@@ -2371,12 +2487,15 @@
       }
 
       if (request.action === "insertSavedContext") {
-        const ok = openContextTransfer(getInput(), savedContext);
-        sendResponse(
-          ok
-            ? { success: true, pendingReview: true, turnCount: savedContext.turns.length, platformName: savedContext.platformName }
-            : { success: false, error: savedContext ? "No chat input box on this page." : "Nothing saved yet." }
-        );
+        loadSavedContext((latest) => {
+          const ctx = latest || savedContext;
+          const ok = openContextTransfer(getInput(), ctx);
+          sendResponse(
+            ok
+              ? { success: true, pendingReview: true, turnCount: ctx.turns.length, platformName: ctx.platformName }
+              : { success: false, error: ctx ? "No chat input box on this page." : "Nothing saved yet." }
+          );
+        });
         return true;
       }
 

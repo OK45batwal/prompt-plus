@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ThumbsUp, ThumbsDown, Check, MessageSquare, Sparkles } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Check, MessageSquare } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 
 interface EnhancementFeedbackProps {

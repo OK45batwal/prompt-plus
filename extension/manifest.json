@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "116",
   "name": "Prompt+ Architect AI — Prompt Compiler & Token Monitor",
-  "version": "2.1.9",
+  "version": "2.2.0",
   "description": "Enhance prompts with the deterministic engine or your cloud key. Review changes before inserting. Estimate visible chat tokens.",
   "icons": {
     "16": "icons/icon16.png",
@@ -49,6 +49,7 @@
     "https://deepseek.com/*",
     "https://grok.com/*",
     "https://x.ai/*",
+    "https://x.com/*",
     "https://www.perplexity.ai/*",
     "https://perplexity.ai/*",
     "https://copilot.microsoft.com/*",
@@ -60,7 +61,12 @@
     "https://huggingface.co/chat/*",
     "https://groq.com/*",
     "https://v0.dev/*",
-    "https://prompt-plus-three.vercel.app/*"
+    "https://prompt-plus-three.vercel.app/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://openrouter.ai/*",
+    "https://integrate.api.nvidia.com/*",
+    "https://generativelanguage.googleapis.com/*"
   ],
   "content_scripts": [
     {
@@ -74,6 +80,7 @@
         "https://deepseek.com/*",
         "https://grok.com/*",
         "https://x.ai/*",
+        "https://x.com/*",
         "https://www.perplexity.ai/*",
         "https://perplexity.ai/*",
         "https://copilot.microsoft.com/*",

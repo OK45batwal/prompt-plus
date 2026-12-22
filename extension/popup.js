@@ -1,6 +1,6 @@
 /**
  * Prompt+ Architect AI — popup.
- * Compile a prompt with Instant, On-device, or Cloud mode, review the result, then insert it.
+ * Compile a prompt with On-device or Cloud mode, review the result, then insert it.
  */
 document.addEventListener("DOMContentLoaded", () => {
   const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -33,6 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const cloudErrorBanner = document.getElementById("cloud-error-banner");
   const cloudErrorText = document.getElementById("cloud-error-text");
   const cloudRetryBtn = document.getElementById("cloud-retry-btn");
+  const cloudSettingsBtn = document.getElementById("cloud-settings-btn");
   const cloudUseInstantBtn = document.getElementById("cloud-use-instant-btn");
 
   // Result view elements
@@ -60,7 +61,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const pasteBtn = document.getElementById("paste-btn");
   const clearBtn = document.getElementById("clear-btn");
   const modeApi = document.getElementById("mode-api");
-  const modeAlgo = document.getElementById("mode-algo");
   const modeDevice = document.getElementById("mode-device");
   const voiceBtn = document.getElementById("voice-btn");
 
@@ -121,7 +121,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const contextPickerCount = document.getElementById("context-picker-count");
   const openPanelBtn = document.getElementById("open-panel-btn");
 
-  let currentMode = "algo";
+  let currentMode = "device";
   let currentTone = "human";
   let currentLibraryTab = "templates";
   let enhancedResult = "";
@@ -137,6 +137,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let catalogModelsByProvider = null;
   let selectedModel = "auto";
   let savedProvider = "";
+  let hasSavedKey = false;
+  let hasCloudSession = false;
   let retryWithAutoPending = false;
   let activeRequestId = null;
   let draftSaveTimer = null;
@@ -153,7 +155,7 @@ document.addEventListener("DOMContentLoaded", () => {
         input: "",
         tone: "human",
         context: [],
-        mode: "algo",
+        mode: "device",
         provider: null,
         model: "auto",
         result: "",
@@ -170,6 +172,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "exec_tone", name: "Executive Strategic Tone", desc: "Zero conversational fluff, bulleted takeaways & KPI focus", active: false },
     { id: "security", name: "OWASP & Input Validation", desc: "Strict input sanitization, rate limiting, and defensive bounds", active: true },
   ];
+  let externalContextItems = [];
 
   const DEFAULT_TEMPLATES = [
     {
@@ -212,7 +215,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let activeBot = { name: "Universal AI", maxContext: 128000, color: "#6366f1" };
 
   const TONE_LABELS = { human: "Natural", code: "Technical", exec: "Executive", copy: "Marketing", deep: "Reasoning" };
-  const MODE_NAMES = { algo: "Instant", device: "On-device", api: "Cloud" };
+  const MODE_NAMES = { device: "On-device", api: "Cloud" };
   const PROVIDER_LABELS = {
     openai: "OpenAI",
     anthropic: "Anthropic",
@@ -222,7 +225,13 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   function detectProvider(key) {
-    const trimmed = (key || "").trim();
+    let trimmed = (key || "").trim().replace(/^bearer\s+/i, "").trim();
+    if (
+      (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'"))
+    ) {
+      trimmed = trimmed.slice(1, -1).trim();
+    }
     if (!trimmed) return "";
     if (trimmed.startsWith("sk-ant-")) return "anthropic";
     if (trimmed.startsWith("sk-or-")) return "openrouter";
@@ -257,10 +266,15 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/'/g, "&#39;");
   }
 
+  function getContextRuleText(rule) {
+    return rule.content ? rule.content : `${rule.name}: ${rule.desc}`;
+  }
+
   function getActiveContextList() {
-    return contextRules
+    const localTexts = contextRules
       .filter((r) => r.active)
-      .map((r) => (r.content ? r.content : `${r.name}: ${r.desc}`));
+      .map(getContextRuleText);
+    return Array.from(new Set([...localTexts, ...externalContextItems]));
   }
 
   // ---------- 1. Live chat usage & tab token state ----------
@@ -340,18 +354,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   } catch {}
 
-  // ---------- 2. Shared workspace state (mode, tone, context, input, model, result, pendingRequestId) ----------
-  function getActiveContextIds() {
-    return contextRules.filter((r) => r.active).map((r) => r.id);
-  }
-
   function buildWorkspacePatch(extra = {}) {
     const resultVisible = !!(panelResult && panelResult.style.display !== "none");
     return {
       input: input ? input.value : "",
       mode: currentMode,
       tone: currentTone,
-      context: getActiveContextIds(),
+      context: getActiveContextList(),
       model: selectedModel || "auto",
       result: resultVisible ? (enhancedResult || "") : (extra.result !== undefined ? extra.result : ""),
       resultRevision: resultVisible ? (workspaceState?.resultRevision ?? workspaceState?.revision ?? null) : (extra.resultRevision !== undefined ? extra.resultRevision : null),
@@ -463,15 +472,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const state = normalizeWs(rawState);
     workspaceState = state;
 
-    if (state.mode && MODE_NAMES[state.mode]) {
-      setMode(state.mode, { persist: false });
+    if (state.mode) {
+      setMode(state.mode === "algo" ? "device" : state.mode, { persist: false });
     }
     if (state.updatedAt !== null || state.revision > 0) {
-      const activeIds = Array.isArray(state.context) ? state.context : [];
+      const incomingContext = Array.isArray(state.context) ? state.context : [];
       contextRules.forEach((rule) => {
-        rule.active = activeIds.includes(rule.id);
+        const ruleText = getContextRuleText(rule);
+        rule.active = incomingContext.includes(rule.id) || incomingContext.includes(ruleText);
       });
+      externalContextItems = incomingContext.filter(
+        (item) => typeof item === "string" && item.trim() && !contextRules.some((r) => r.id === item || getContextRuleText(r) === item)
+      );
       updateContextPicker();
+      if (panelContext && panelContext.style.display !== "none") {
+        renderContextVault();
+      }
     }
     if (state.tone && TONE_LABELS[state.tone]) {
       currentTone = state.tone;
@@ -596,40 +612,62 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateContextPicker() {
     if (!contextPickerCount) return;
-    const count = contextRules.filter((r) => r.active).length;
+    const count = getActiveContextList().length;
     contextPickerCount.textContent = count === 0 ? "none" : `${count} rule${count === 1 ? "" : "s"}`;
   }
   updateContextPicker();
 
   // ---------- 5. Engine Switcher ----------
-  const ENGINE_LABELS = { algo: "Enhance prompt", device: "Enhance on-device", api: "Enhance with cloud" };
+  const ENGINE_LABELS = { device: "Enhance on-device", api: "Enhance with cloud" };
 
   function updateEnhanceButtonLabel() {
-    if (btnText) btnText.textContent = ENGINE_LABELS[currentMode] || ENGINE_LABELS.algo;
+    if (btnText) btnText.textContent = ENGINE_LABELS[currentMode] || ENGINE_LABELS.device;
     if (enhanceBtn) enhanceBtn.title = `Shortcut: ${ENTER_HINT}`;
     if (btnKbdPill) {
       btnKbdPill.textContent = ENTER_HINT;
       btnKbdPill.hidden = false;
     }
     if (headerEngineStatus) {
-      headerEngineStatus.textContent = MODE_NAMES[currentMode] || "Instant";
+      headerEngineStatus.textContent = MODE_NAMES[currentMode] || "On-device";
     }
   }
 
+  function checkOnDeviceSupport() {
+    const lm = globalThis.LanguageModel || globalThis.ai?.languageModel;
+    if (!lm) return Promise.resolve("unavailable");
+    if (typeof lm.capabilities === "function") {
+      return lm.capabilities()
+        .then((c) => (c?.available === "readily" ? "available" : c?.available === "after-download" ? "downloading" : "unavailable"))
+        .catch(() => "unavailable");
+    }
+    if (typeof lm.availability === "function") {
+      return lm.availability().catch(() => "unavailable");
+    }
+    return Promise.resolve("unavailable");
+  }
+
   function setMode(mode, { persist = true } = {}) {
-    currentMode = MODE_NAMES[mode] ? mode : "algo";
-    [[modeApi, "api"], [modeAlgo, "algo"], [modeDevice, "device"]].forEach(([btn, m]) => {
+    const normalizedMode = mode === "algo" ? "device" : mode;
+    currentMode = MODE_NAMES[normalizedMode] ? normalizedMode : "device";
+    [[modeApi, "api"], [modeDevice, "device"]].forEach(([btn, m]) => {
       if (!btn) return;
       btn.classList.toggle("active", currentMode === m);
       btn.setAttribute("aria-pressed", String(currentMode === m));
     });
     hideCloudError();
     updateEnhanceButtonLabel();
+    if (currentMode === "device" && persist) {
+      void checkOnDeviceSupport().then((avail) => {
+        if (currentMode !== "device") return;
+        if (avail === "downloading") {
+          showToast("On-device model is downloading — using local engine until ready.");
+        }
+      });
+    }
     if (persist) saveDraft();
   }
 
   if (modeApi) modeApi.addEventListener("click", () => setMode("api"));
-  if (modeAlgo) modeAlgo.addEventListener("click", () => setMode("algo"));
   if (modeDevice) modeDevice.addEventListener("click", () => setMode("device"));
 
   setMode(currentMode, { persist: false });
@@ -747,12 +785,14 @@ document.addEventListener("DOMContentLoaded", () => {
   if (voiceBtn) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
+      let voiceBaseValue = "";
       recognitionInstance = new SpeechRecognition();
       recognitionInstance.continuous = false;
       recognitionInstance.interimResults = true;
 
       recognitionInstance.onstart = () => {
         isListening = true;
+        voiceBaseValue = input ? input.value : "";
         voiceBtn.classList.add("recording");
         const span = voiceBtn.querySelector("span");
         if (span) span.textContent = "Listening...";
@@ -761,9 +801,11 @@ document.addEventListener("DOMContentLoaded", () => {
       recognitionInstance.onresult = (event) => {
         const transcript = Array.from(event.results)
           .map((r) => r[0].transcript)
-          .join("");
+          .join("")
+          .trim();
         if (input && transcript) {
-          input.value = (input.value ? input.value + " " : "") + transcript;
+          const separator = voiceBaseValue && !/\s$/.test(voiceBaseValue) ? " " : "";
+          input.value = voiceBaseValue + separator + transcript;
           input.dispatchEvent(new Event("input"));
         }
       };
@@ -922,7 +964,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function applyAccountHeader(authData) {
-    if (authData?.authenticated && authData.user) {
+    hasCloudSession = Boolean(authData?.authenticated && authData.user);
+    if (hasCloudSession) {
       const shortName = authData.user.name ? authData.user.name.split(" ")[0] : "Account";
       if (userName) userName.textContent = shortName;
       if (headerAccountStatus) headerAccountStatus.textContent = shortName;
@@ -1023,14 +1066,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderKeyCardMeta(meta) {
     const hasKey = !!(meta?.hasKey || meta?.maskedKey);
+    hasSavedKey = hasKey;
     const provider = meta?.provider || "";
     savedProvider = provider || "";
     if (meta?.model) {
       selectedModel = meta.model;
     }
 
-    if (providerSelect && provider && PROVIDER_LABELS[provider]) {
-      providerSelect.value = provider;
+    if (providerSelect) {
+      providerSelect.value = provider && PROVIDER_LABELS[provider] ? provider : "auto";
     }
 
     populateModelSelect();
@@ -1131,14 +1175,30 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   providerSelect?.addEventListener("change", () => {
-    const chosen = providerSelect.value;
-    savedProvider = chosen && chosen !== "auto" ? chosen : "";
+    const chosen = providerSelect.value || "auto";
+    savedProvider = chosen !== "auto" ? chosen : "";
     populateModelSelect();
-    if (chosen && chosen !== "auto") {
-      chrome.runtime.sendMessage({ action: "saveApiKey", provider: chosen, model: selectedModel || "auto", keepExistingKey: true }, () => {
-        if (detectedProviderBadge) detectedProviderBadge.textContent = PROVIDER_LABELS[chosen] || chosen;
-      });
-    }
+    chrome.runtime.sendMessage(
+      { action: "saveApiKey", provider: chosen, model: selectedModel || "auto", keepExistingKey: true },
+      (res) => {
+        if (res?.provider) {
+          savedProvider = res.provider;
+          populateModelSelect();
+        }
+        if (detectedProviderBadge) {
+          if (chosen !== "auto") {
+            detectedProviderBadge.textContent = PROVIDER_LABELS[chosen] || chosen;
+          } else {
+            const resolved = res?.provider || (customApiKeyInput?.value ? detectProvider(customApiKeyInput.value) : "");
+            detectedProviderBadge.textContent = resolved
+              ? `Detected: ${PROVIDER_LABELS[resolved] || resolved}`
+              : storedKeyRow?.style.display === "flex"
+                ? "Custom key"
+                : "No key";
+          }
+        }
+      }
+    );
   });
 
   modelSelect?.addEventListener("change", () => {
@@ -1197,6 +1257,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const chosenProvider = providerSelect?.value && providerSelect.value !== "auto"
       ? providerSelect.value
       : detectProvider(rawKey);
+    if (!chosenProvider) {
+      showToast("Could not detect provider from this key. Select a provider above.", true);
+      providerSelect?.focus();
+      return;
+    }
     const chosenModel = modelSelect?.value || selectedModel || "auto";
     chrome.runtime.sendMessage({ action: "saveApiKey", apiKey: rawKey, provider: chosenProvider, model: chosenModel }, (r) => {
       if (r?.success) {
@@ -1237,7 +1302,7 @@ document.addEventListener("DOMContentLoaded", () => {
       let list = data?.pp_prompt_history || [];
       const item = {
         id: "hist-" + Date.now(),
-        original: orig.slice(0, 160),
+        original: orig,
         enhanced,
         tone,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -1258,21 +1323,31 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      historyTimelineList.innerHTML = list.map((item) => `
+      historyTimelineList.innerHTML = list.map((item) => {
+        const orig = item.original || "";
+        const preview = orig.length > 160 ? orig.slice(0, 160) + "…" : orig;
+        return `
         <div class="history-item">
           <div class="history-item-main">
-            <div class="history-item-title">${escapeHtml(item.original)}</div>
+            <div class="history-item-title">${escapeHtml(preview)}</div>
             <div class="history-item-meta">${escapeHtml(item.timestamp)} · ${escapeHtml(TONE_LABELS[item.tone] || item.tone || "")}</div>
           </div>
           <button type="button" class="load-hist-btn" data-id="${escapeHtml(item.id)}">Load</button>
         </div>
-      `).join("");
+      `;
+      }).join("");
 
       historyTimelineList.querySelectorAll(".load-hist-btn").forEach((b) => {
         b.addEventListener("click", () => {
           const id = b.getAttribute("data-id");
           const target = list.find((x) => x.id === id);
           if (target && input) {
+            if (target.tone && TONE_LABELS[target.tone]) {
+              currentTone = target.tone;
+              document.querySelectorAll(".tone-pill-btn, .tone-chip").forEach((c) => {
+                c.classList.toggle("active", c.getAttribute("data-tone") === target.tone);
+              });
+            }
             input.value = target.original;
             input.dispatchEvent(new Event("input"));
             switchTab(tabBtnEnhance, panelEnhance);
@@ -1476,15 +1551,24 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function showCloudError(message, { retired = false } = {}) {
+  function showCloudError(message, { retired = false, needsSetup = false } = {}) {
     retryWithAutoPending = Boolean(retired);
     if (cloudRetryBtn) {
       cloudRetryBtn.textContent = retryWithAutoPending ? "Retry with Auto" : "Retry";
     }
+    if (cloudSettingsBtn) {
+      cloudSettingsBtn.hidden = !(
+        needsSetup || /settings|api key|provider|sign in/i.test(String(message || ""))
+      );
+    }
     if (cloudErrorText) {
-      cloudErrorText.textContent = retired
-        ? "This model was retired. Retry with Auto or use Instant."
-        : (message || "Cloud enhancement failed.");
+      if (retired) {
+        cloudErrorText.textContent = "This model was retired. Retry with Auto or use On-device.";
+      } else if (needsSetup) {
+        cloudErrorText.textContent = "No API key or Prompt+ session configured. Open Settings to add a key or sign in, or use On-device.";
+      } else {
+        cloudErrorText.textContent = message || "Cloud enhancement failed.";
+      }
     }
     if (cloudErrorBanner) cloudErrorBanner.classList.add("is-visible");
   }
@@ -1492,8 +1576,14 @@ document.addEventListener("DOMContentLoaded", () => {
   function hideCloudError() {
     retryWithAutoPending = false;
     if (cloudRetryBtn) cloudRetryBtn.textContent = "Retry";
+    if (cloudSettingsBtn) cloudSettingsBtn.hidden = true;
     if (cloudErrorBanner) cloudErrorBanner.classList.remove("is-visible");
   }
+
+  cloudSettingsBtn?.addEventListener("click", () => {
+    hideCloudError();
+    switchTab(tabBtnSettings, panelSettings);
+  });
 
   cloudRetryBtn?.addEventListener("click", async () => {
     const shouldResetAuto = retryWithAutoPending;
@@ -1512,10 +1602,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const rawText = input ? input.value.trim() : rawPromptMemory;
     if (!rawText) return;
     rawPromptMemory = rawText;
-    const instantResult = synthesizeLocalPrompt(rawText);
-    saveToHistory(rawText, instantResult, currentTone);
-    showResultView(instantResult, "0ms", "Local Engine (offline)", "");
-    showToast("Local Engine (offline)");
+    const localResult = synthesizeLocalPrompt(rawText);
+    saveToHistory(rawText, localResult, currentTone);
+    showResultView(localResult, "0ms", "On-device · Local Engine", "");
+    showToast("On-device · Local Engine");
   });
 
   function sendEnhanceMessage(payload, timeoutMs = 15000) {
@@ -1583,7 +1673,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     let finalResult = "";
-    let resultSource = "Local Engine (offline)";
+    let resultSource = "On-device · Local Engine";
     let fallbackReason = "";
 
     const canAccept = (draftRevision, requestId) => {
@@ -1593,54 +1683,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return workspaceState?.revision === draftRevision && (!workspaceState?.pendingRequestId || workspaceState.pendingRequestId === requestId);
     };
 
-    // Mode 1: Instant — full backend deterministic engine with seamless offline fallback
-    if (currentMode === "algo") {
-      const requestId = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-      activeRequestId = requestId;
-      await persistWorkspacePatch(
-        buildWorkspacePatch({
-          input: rawText,
-          mode: "algo",
-          tone: currentTone,
-          context: getActiveContextIds(),
-          model: selectedModel || "auto",
-          result: "",
-          resultRevision: null,
-          pendingRequestId: requestId,
-        })
-      );
-      const draftRevision = workspaceState?.revision ?? 0;
-
-      const res = await sendEnhanceMessage(
-        {
-          action: "enhancePrompt",
-          mode: "algo",
-          text: rawText,
-          tone: currentTone,
-          activeContext: getActiveContextList(),
-          requestId,
-          draftRevision,
-        },
-        15000
-      );
-      if (!canAccept(draftRevision, requestId)) {
-        finishButton(false);
-        return;
-      }
-      activeRequestId = null;
-      if (res?.success && res.data?.enhanced) {
-        finalResult = res.data.enhanced;
-        resultSource = "Prompt+ Engine";
-      } else {
-        finalResult = synthesizeLocalPrompt(rawText);
-        resultSource = "Local Engine (offline)";
-      }
-    }
-
-    // Mode 2: On-device (Chrome Gemini Nano) — falls back ONLY to local deterministic engine, NEVER to cloud
-    else if (currentMode === "device") {
+    // Mode 1: On-device — Chrome Gemini Nano when available, seamless local deterministic engine otherwise (Brave / Chrome without flags)
+    if (currentMode === "device") {
       try {
-        const lm = window.LanguageModel || window.ai?.languageModel;
+        const lm = globalThis.LanguageModel || globalThis.ai?.languageModel;
         if (lm) {
           let avail = "unavailable";
           if (typeof lm.capabilities === "function") {
@@ -1650,19 +1696,39 @@ document.addEventListener("DOMContentLoaded", () => {
             avail = await lm.availability();
           }
           if (avail === "available" || avail === "readily") {
+            const activeContext = getActiveContextList();
+            const toneLabel = TONE_LABELS[currentTone] || currentTone || "Natural";
+            const contextSection = activeContext.length
+              ? `\n\n[ACTIVE CONTEXT RULES]\n${activeContext.map((r) => `- ${r}`).join("\n")}`
+              : "";
             const systemPrompt = "You are Gemini Nano Prompt Architect — Google's on-device AI prompt optimization engine. Transform the raw prompt into a clean, cohesive, production-grade Master Prompt in natural prose. Do NOT format as a point-wise list or code-like tags. Output ONLY the finalized prompt without conversational chatter or markdown fences. Seamlessly include expert role, clear objective, context, guardrails, and output format.";
-            const userPrompt = `[RAW PROMPT TO OPTIMIZE]\n"""\n${rawText}\n"""\n\nCompile the clean, cohesive prompt now:`;
+            const userPrompt = `[TARGET TONE]\n${toneLabel}${contextSection}\n\n[RAW PROMPT TO OPTIMIZE]\n"""\n${rawText}\n"""\n\nCompile the clean, cohesive prompt now:`;
             let session = null;
             try {
               session = await lm.create({ systemPrompt, temperature: 0.1, topK: 1 });
               finalResult = await session.prompt(userPrompt);
             } catch {
-              session = await lm.create({ temperature: 0.1, topK: 1 });
-              finalResult = await session.prompt(`${systemPrompt}\n\n${userPrompt}`);
+              if (session) {
+                try { session.destroy(); } catch {}
+                session = null;
+              }
+              try {
+                session = await lm.create({ temperature: 0.1, topK: 1 });
+                finalResult = await session.prompt(`${systemPrompt}\n\n${userPrompt}`);
+              } finally {
+                if (session) {
+                  try { session.destroy(); } catch {}
+                  session = null;
+                }
+              }
+            } finally {
+              if (session) {
+                try { session.destroy(); } catch {}
+                session = null;
+              }
             }
-            if (session) session.destroy();
             if (finalResult && finalResult.trim().length > 20) {
-              resultSource = "On-device model (Gemini Nano)";
+              resultSource = "On-device · Gemini Nano";
             } else {
               finalResult = "";
             }
@@ -1672,12 +1738,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!finalResult) {
         finalResult = synthesizeLocalPrompt(rawText);
-        resultSource = "Local deterministic engine";
-        fallbackReason = "Chrome on-device model unavailable on this browser; used local engine.";
+        resultSource = "On-device · Local Engine";
       }
     }
 
-    // Mode 3: Cloud — sends activeContext, shows inline error with Retry / Use Instant on failure
+    // Mode 2: Cloud — sends activeContext and selected model, shows inline error with Retry / Retry with Auto / Use On-device on failure
     else if (currentMode === "api") {
       const requestId = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
       activeRequestId = requestId;
@@ -1686,7 +1751,7 @@ document.addEventListener("DOMContentLoaded", () => {
           input: rawText,
           mode: "api",
           tone: currentTone,
-          context: getActiveContextIds(),
+          context: getActiveContextList(),
           model: selectedModel || "auto",
           result: "",
           resultRevision: null,
@@ -1739,9 +1804,13 @@ document.addEventListener("DOMContentLoaded", () => {
           res?.errorCode === "model_retired" ||
           (res?.status === 404 && /retire|deprecat|not found|unavailable/i.test(res?.error || "")) ||
           /model.*retired/i.test(res?.error || "");
+        const needsSetup =
+          !isRetiredModel &&
+          ((!hasSavedKey && !hasCloudSession) ||
+            /no api key|not configured|sign in|log in/i.test(res?.error || ""));
         showCloudError(
           res?.error || "Cloud enhancement failed. Check your connection or API key.",
-          { retired: isRetiredModel }
+          { retired: isRetiredModel, needsSetup }
         );
         return;
       }
@@ -1762,6 +1831,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
+      if (enhanceBtn?.disabled || activeRequestId) return;
       triggerCompilation();
     } else if (e.key === "Escape" && panelResult && panelResult.style.display !== "none") {
       showEditView();
@@ -1879,7 +1949,7 @@ document.addEventListener("DOMContentLoaded", () => {
         void copyResultToClipboard();
         return;
       }
-      chrome.tabs.sendMessage(tab.id, { action: "injectEnhanced", enhanced: enhancedResult }, async (r) => {
+      chrome.tabs.sendMessage(tab.id, { action: "injectEnhanced", enhanced: enhancedResult, source: lastResultSource }, async (r) => {
         if (chrome.runtime?.lastError || !r?.success) {
           if (!(await copyResultToClipboard())) return;
           setUseLabel("Copied to Clipboard");

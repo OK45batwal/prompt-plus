@@ -1,12 +1,12 @@
-# Prompt+ Browser Extension (Manifest V3) — v2.1.9
+# Prompt+ Browser Extension (Manifest V3) — v2.2.0
 
 Enhance a prompt, review the change, then insert it — plus a visible-message token estimate, a prompt history and a launcher for eight AI sites.
 
 ## What it does
 
 ### 1. Enhance, review, insert
-- The **Instant** engine runs on your device: no network call, no API key, works offline.
-- **Cloud key** uses your own saved API key. **Chrome AI** uses the browser's built-in model when the build provides it.
+- **On-device** runs locally on your device using **Chrome Gemini Nano** (when available) with automatic fallback to the **Local Engine** (Brave, Edge, or offline): no network call, no API key required, and never falls back to cloud.
+- **Cloud** uses your own saved **BYOK** API key (OpenAI, Anthropic, Google Gemini, OpenRouter, or NVIDIA NIM) called directly from the extension, or **Prompt+ Cloud** when signed in.
 - The result is shown as a diff with the measured token change before you accept it. Insert it into the active chat, or copy it.
 
 ### 2. Visible conversation token estimates

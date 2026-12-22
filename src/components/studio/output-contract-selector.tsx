@@ -8,9 +8,7 @@ import {
   Table,
   Braces,
   Sparkles,
-  ShieldAlert,
   Sliders,
-  Check,
 } from "lucide-react";
 
 export type OutputFormat = "default" | "markdown" | "json" | "code" | "table" | "checklist";

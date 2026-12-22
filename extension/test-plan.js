@@ -188,6 +188,9 @@ assert(popupHtml.includes("context-runway-card"), "Popup has context-runway-card
 assert(popupHtml.includes("runway-ring-fg"), "Popup has circular progress ring");
 
 const popupJs = fs.readFileSync(path.join(__dirname, "popup.js"), "utf8");
+assert(popupHtml.includes('id="mode-device"') && popupHtml.includes('id="mode-api"'), "popup.html renders #mode-device and #mode-api");
+assert(!popupHtml.includes('id="mode-algo"'), "popup.html does not render legacy #mode-algo");
+assert(popupHtml.includes("On-device") && !popupHtml.includes("Instant"), "popup.html labels On-device mode without Instant");
 assert(popupJs.includes("applyLiveTokenState"), "popup.js implements applyLiveTokenState");
 assert(popupJs.includes("getTokenState"), "popup.js fetches token state on open");
 assert(popupJs.includes("tokenUpdate"), "popup.js listens for live tab token updates");
@@ -200,6 +203,9 @@ assert(popupJs.includes("pp_chat_context_v1"), "popup reads the same saved chat 
 assert(popupJs.includes('action: "insertSavedContext"'), "popup asks the active tab to insert the saved context");
 const sidepanelHtml = fs.readFileSync(path.join(__dirname, "sidepanel.html"), "utf8");
 const sidepanelJs = fs.readFileSync(path.join(__dirname, "sidepanel.js"), "utf8");
+assert(sidepanelHtml.includes('id="mode-device"') && sidepanelHtml.includes('id="mode-api"'), "sidepanel.html renders #mode-device and #mode-api");
+assert(!sidepanelHtml.includes('id="mode-algo"'), "sidepanel.html does not render legacy #mode-algo");
+assert(sidepanelHtml.includes("On-device") && !sidepanelHtml.includes("Instant"), "sidepanel.html labels On-device mode without Instant");
 assert(sidepanelHtml.includes('href="design-tokens.css"'), "Panel links the shared design tokens");
 assert(sidepanelHtml.includes('class="dark"'), "Panel uses the dark brand surfaces like the popup");
 assert(sidepanelHtml.includes("Enhance prompt"), "Panel uses the fixed action label");
@@ -331,7 +337,7 @@ assert(backgroundJs.includes('requestedModel.toLowerCase() !== "auto"'), "backgr
 assert(popupJs.includes("Cloud · ${modelDisplay}") || popupJs.includes("`Cloud · ${"), "popup.js formats cloud source with modelLabel");
 assert(sidepanelJs.includes("`Cloud · ${"), "sidepanel.js formats cloud source with modelLabel");
 assert(contentCode.includes("`Cloud · ${"), "content.js formats cloud source with modelLabel");
-const retiredCopy = "This model was retired. Retry with Auto or use Instant.";
+const retiredCopy = "This model was retired. Retry with Auto or use On-device.";
 assert(popupJs.includes(retiredCopy), "popup.js displays exact retired-model 404 copy");
 assert(sidepanelJs.includes(retiredCopy), "sidepanel.js displays exact retired-model 404 copy");
 assert(contentCode.includes(retiredCopy), "content.js displays exact retired-model 404 copy");

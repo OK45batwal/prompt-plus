@@ -209,7 +209,7 @@ export function PromptDemo() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: activeRaw, level: "deep" }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Enhancement unavailable. Please try again.");
       if (data?.enhanced || data?.data?.enhanced) {
         const provider = data.provider || data.data?.provider;

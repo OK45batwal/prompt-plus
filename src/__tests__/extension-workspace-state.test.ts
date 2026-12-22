@@ -194,10 +194,10 @@ describe("background worker model routing & workspace state arbitration", () => 
     expect(settingsRes.success).toBe(true);
     expect(settingsRes.model).toBe("auto");
 
-    const meta = await worker.send<{ hasKey: boolean; provider: string; model: string; last4: string }>({
+    const meta = await worker.send<{ hasKey: boolean; provider: string; model: string; last4: string; maskedKey: string }>({
       action: "getApiKeyMeta",
     });
-    expect(meta).toEqual({ hasKey: true, provider: "openai", model: "auto", last4: "abcd" });
+    expect(meta).toEqual({ hasKey: true, provider: "openai", model: "auto", last4: "abcd", maskedKey: "••••abcd" });
   });
 
   it("omits model when auto/empty, sends raw id when chosen, and forwards modelLabel/errorCode/fallback", async () => {

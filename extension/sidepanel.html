@@ -699,7 +699,7 @@
           <span class="brand-name">Prompt+</span>
           <span class="brand-version" id="header-version-pill"></span>
         </div>
-        <span class="header-meta" id="header-status-meta">Not checked · Instant</span>
+        <span class="header-meta" id="header-status-meta">Not checked · On-device</span>
       </div>
     </div>
     <div class="header-links">
@@ -737,7 +737,7 @@
           </div>
           <div class="inline-actions">
             <button type="button" class="mini-btn" id="use-chat-draft-btn">Use chat draft</button>
-            <button type="button" class="mini-btn" id="save-chat-ctx-btn">Save chat context</button>
+            <button type="button" class="mini-btn" id="save-chat-ctx-btn" disabled>Save chat context</button>
             <button type="button" class="mini-btn" id="insert-saved-ctx-btn" disabled>Insert saved context</button>
           </div>
         </div>
@@ -779,13 +779,9 @@
       </div>
 
       <div class="engine-box" role="group" aria-label="Engine">
-        <button type="button" class="engine-tab active" id="mode-algo" aria-pressed="true" title="Local template (offline). No network, no key.">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span>Instant</span>
-        </button>
-        <button type="button" class="engine-tab" id="mode-device" aria-pressed="false" title="On-device Gemini Nano with local deterministic fallback only.">
+        <button type="button" class="engine-tab active" id="mode-device" aria-pressed="true" title="On-device enhancing (Gemini Nano in Chrome, Local Engine in Brave and other browsers).">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
-          <span>Device</span>
+          <span>On-device</span>
         </button>
         <button type="button" class="engine-tab" id="mode-api" aria-pressed="false" title="Cloud model using your saved API key or signed-in session.">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
@@ -807,7 +803,7 @@
         <p id="cloud-error-text">Cloud enhancement failed.</p>
         <div class="inline-actions">
           <button type="button" class="mini-btn primary" id="retry-cloud-btn">Retry</button>
-          <button type="button" class="mini-btn" id="fallback-instant-btn">Use Instant</button>
+          <button type="button" class="mini-btn" id="fallback-instant-btn">Use On-device</button>
         </div>
       </div>
 
@@ -904,7 +900,7 @@
 
       <div class="card">
         <span class="field-label">Engine &amp; privacy</span>
-        <p class="footer-note">Instant runs locally with no network calls. Device uses Chrome's on-device Gemini Nano model when available and falls back only to Instant. Cloud sends your prompt (and saved key, if configured) to Prompt+ and your selected provider.</p>
+        <p class="footer-note">On-device runs locally with no network calls, using Gemini Nano in Chrome when available or the built-in Local Engine in Brave and other browsers. Cloud sends your prompt to your configured provider (using your saved API key) or Prompt+.</p>
       </div>
     </section>
 

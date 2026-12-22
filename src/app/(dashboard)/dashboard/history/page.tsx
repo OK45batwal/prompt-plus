@@ -75,7 +75,7 @@ export default function HistoryPage() {
     }
 
     fetch("/api/v1/prompts?pageSize=50")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((json) => {
         const serverItems = (json.data || []).map((p: { id: string; originalText: string; enhancedText: string | null; model: string; score: unknown; createdAt: string }) => {
           const orig = p.originalText || "";

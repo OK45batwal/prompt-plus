@@ -1,5 +1,5 @@
 import { PromptIR, PromptCandidate, TaskType, ComplexityLevel } from "./types";
-import { renderPromptIRToString, renderPromptIRToXMLString, removeRedundantInstructions } from "./prompt-ir";
+import { renderPromptIRToString, removeRedundantInstructions } from "./prompt-ir";
 import { StrategyRegistry, selectStrategiesForTask } from "./strategy-engine";
 import { selectFewShotExamples } from "./example-synthesizer";
 

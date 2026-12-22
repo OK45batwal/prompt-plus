@@ -6,7 +6,7 @@
   "use strict";
 
   const SCHEMA_VERSION = 1;
-  const VALID_MODES = ["algo", "device", "api"];
+  const VALID_MODES = ["device", "api"];
 
   function generateId(prefix) {
     const p = prefix || "draft";
@@ -28,7 +28,7 @@
   }
 
   function normalizeMode(mode) {
-    return VALID_MODES.includes(mode) ? mode : "algo";
+    return VALID_MODES.includes(mode) ? mode : "device";
   }
 
   /**

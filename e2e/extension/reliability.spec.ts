@@ -233,7 +233,7 @@ test("popup compiles locally and copies when insertion is unavailable", async ()
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { document.body.dataset.copied = text; } } });
   });
   await popup.locator("#advanced-tools-toggle").click();
-  await popup.locator("#mode-algo").click();
+  await popup.locator("#mode-device").click();
   await popup.locator("#input").fill("Write a concise project update");
   await popup.locator("#enhance-btn").click();
   await expect(popup.locator("#result-body")).not.toHaveText("");
@@ -249,7 +249,7 @@ test("popup compiles locally and copies when insertion is unavailable", async ()
 for (const editor of ["textarea", "contenteditable"]) {
   test(`reviews engine changes in ${editor}, rejects safely, and prevents stale acceptance`, async () => {
     await context.route("https://chatgpt.com/**", route => route.fulfill({ contentType: "text/html", body: `<html><body><main><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'">${editor === "textarea" ? '<textarea id="prompt-textarea"></textarea>' : '<div id="prompt-textarea" contenteditable="true" role="textbox"></div>'}<button type="submit">Send</button></form></main></body></html>` }));
-    await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", route => route.fulfill({ json: { enhanced: "Write a concise project update for the team.", provider: "engine", model: "promptplus-engine", source: "engine" } }));
+    await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", route => route.fulfill({ json: { enhanced: "Write a concise project update for the team.", provider: "openai", model: "gpt-4o-mini", modelLabel: "GPT-4o mini", source: "cloud" } }));
     await worker.evaluate(`chrome.storage.local.set({ pp_popup_draft: { mode: "api" } })`);
     const page = await context.newPage();
     await page.goto("https://chatgpt.com/c/preview");
@@ -261,7 +261,7 @@ for (const editor of ["textarea", "contenteditable"]) {
     const dialog = page.getByRole("dialog", { name: "Review enhancement" });
     await expect(dialog).toBeVisible();
     expect(await read()).toBe("Write a project update");
-    await expect(dialog).toContainText("Deterministic engine");
+    await expect(dialog).toContainText("Cloud · GPT-4o mini");
     await expect(dialog.locator("ins").first()).toContainText("concise");
     // The original survives verbatim inside the compiled output, so the diff must
     // report additions only — nothing from the input was removed.
@@ -299,11 +299,18 @@ for (const editor of ["textarea", "contenteditable"]) {
 }
 
 test("detects API provider from key prefix, saves masked metadata, and routes explicit provider", async () => {
-  let capturedEnhancePayload: Record<string, unknown> | null = null;
+  let capturedAuthHeader: string | undefined;
+  let capturedDirectPayload: Record<string, unknown> | null = null;
+  let backendEnhanceCalls = 0;
   await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", async (route) => {
-    capturedEnhancePayload = route.request().postDataJSON();
+    backendEnhanceCalls++;
+    await route.fulfill({ status: 500, json: { error: "BYOK should call provider directly" } });
+  });
+  await context.route("https://openrouter.ai/api/v1/chat/completions", async (route) => {
+    capturedAuthHeader = route.request().headers()["authorization"];
+    capturedDirectPayload = route.request().postDataJSON();
     await route.fulfill({
-      json: { enhanced: "Explicit provider enhanced prompt.", provider: "openrouter", model: "openrouter/auto", source: "cloud" },
+      json: { choices: [{ message: { content: "Explicit provider enhanced prompt." } }] },
     });
   });
 
@@ -325,9 +332,9 @@ test("detects API provider from key prefix, saves masked metadata, and routes ex
   await popup.locator("#input").fill("Test explicit provider routing");
   await popup.locator("#enhance-btn").click();
   await expect(popup.locator("#result-body")).toContainText("Explicit provider enhanced prompt.");
-  expect(capturedEnhancePayload).not.toBeNull();
-  expect(capturedEnhancePayload!.provider).toBe("openrouter");
-  expect(capturedEnhancePayload!.apiKey).toBe("sk-ant-api03-testkey1234");
+  expect(backendEnhanceCalls).toBe(0);
+  expect(capturedDirectPayload).not.toBeNull();
+  expect(capturedAuthHeader).toBe("Bearer sk-ant-api03-testkey1234");
 });
 
 test("device mode never falls back to cloud endpoints", async () => {
@@ -357,7 +364,7 @@ test("sends activeContext rules in cloud enhancement", async () => {
   await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", async (route) => {
     capturedPayload = route.request().postDataJSON();
     await route.fulfill({
-      json: { enhanced: "Context-aware enhanced prompt.", provider: "engine", model: "promptplus-engine", source: "engine" },
+      json: { enhanced: "Context-aware enhanced prompt.", provider: "openai", model: "gpt-4o-mini", modelLabel: "GPT-4o mini", source: "cloud" },
     });
   });
 
@@ -392,7 +399,7 @@ test("cloud save sends Authorization Bearer token", async () => {
 
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await popup.locator("#mode-algo").click();
+  await popup.locator("#mode-device").click();
   await popup.locator("#input").fill("Save this prompt to my cloud library");
   await popup.locator("#enhance-btn").click();
   await expect(popup.locator("#save-cloud-btn")).toBeVisible();
@@ -433,41 +440,40 @@ test("renders real recentPrompts in Library History without default savedBlocks 
 });
 
 test("model selector sends Auto vs raw model id, displays modelLabel in Cloud source, and handles retired-model 404", async () => {
-  const seenPayloads: Record<string, unknown>[] = [];
-  let callCount = 0;
+  const seenBackendPayloads: Record<string, unknown>[] = [];
+  const seenOpenAiPayloads: Record<string, unknown>[] = [];
+  let openAiCallCount = 0;
+
   await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
-    seenPayloads.push(body);
-    callCount++;
-    if (callCount === 1) {
-      await route.fulfill({
-        json: {
-          enhanced: "Auto-routed cloud prompt.",
-          provider: "openai",
-          model: "gpt-4o-mini",
-          modelLabel: "GPT-4o mini",
-          source: "cloud",
-        },
-      });
-      return;
-    }
-    if (callCount === 2) {
+    seenBackendPayloads.push(body);
+    await route.fulfill({
+      json: {
+        enhanced: "Auto-routed cloud prompt.",
+        provider: "openai",
+        model: "gpt-4o-mini",
+        modelLabel: "GPT-4o mini",
+        source: "cloud",
+      },
+    });
+  });
+
+  await context.route("https://api.openai.com/v1/chat/completions", async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    seenOpenAiPayloads.push(body);
+    openAiCallCount++;
+    if (openAiCallCount === 1) {
       await route.fulfill({
         status: 404,
         json: {
-          errorCode: "model_retired",
-          error: "Model is no longer available",
+          error: { message: "Model is no longer available" },
         },
       });
       return;
     }
     await route.fulfill({
       json: {
-        enhanced: "Retried with Auto prompt.",
-        provider: "openai",
-        model: "gpt-4o",
-        modelLabel: "GPT-4o",
-        source: "cloud",
+        choices: [{ message: { content: "Retried with Auto prompt." } }],
       },
     });
   });
@@ -475,14 +481,15 @@ test("model selector sends Auto vs raw model id, displays modelLabel in Cloud so
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
 
-  // 1. Default Auto omits `model` and formats `Cloud · <modelLabel>`
+  // 1. Default Auto without BYOK calls Prompt+ Cloud, omits `model`, and formats `Cloud · <modelLabel>`
   await popup.locator("#mode-api").click();
   await popup.locator("#input").fill("Draft a release checklist");
   await popup.locator("#enhance-btn").click();
   await expect(popup.locator("#result-source-line")).toContainText("Cloud · GPT-4o mini");
-  expect(seenPayloads[0].model).toBeUndefined();
+  expect(seenBackendPayloads).toHaveLength(1);
+  expect(seenBackendPayloads[0].model).toBeUndefined();
 
-  // 2. Selecting a raw model id sends it and retired-model 404 shows exact copy + Retry with Auto
+  // 2. With BYOK saved, selecting a specific model calls provider directly and retired-model 404 shows exact copy + Retry with Auto
   await popup.locator("#back-to-edit-btn").click();
   await popup.locator("#tab-btn-settings").click();
   await popup.locator("#custom-api-key-input").fill("sk-proj-testkey9999");
@@ -499,14 +506,16 @@ test("model selector sends Auto vs raw model id, displays modelLabel in Cloud so
   await popup.locator("#tab-btn-enhance").click();
   await popup.locator("#enhance-btn").click();
   await expect(popup.locator("#cloud-error-banner")).toBeVisible();
-  expect(seenPayloads[1].model).toBe(specificValue);
-  await expect(popup.locator("#cloud-error-text")).toHaveText("This model was retired. Retry with Auto or use Instant.");
+  expect(seenOpenAiPayloads).toHaveLength(1);
+  expect(seenOpenAiPayloads[0].model).toBeTruthy();
+  await expect(popup.locator("#cloud-error-text")).toHaveText("This model was retired. Retry with Auto or use On-device.");
   await expect(popup.locator("#cloud-retry-btn")).toHaveText("Retry with Auto");
 
-  // 3. Clicking Retry with Auto resets model to auto and omits `model` on retry
+  // 3. Clicking Retry with Auto resets model to auto and retries with default OpenAI Auto model
   await popup.locator("#cloud-retry-btn").click();
-  await expect(popup.locator("#result-source-line")).toContainText("Cloud · GPT-4o");
-  expect(seenPayloads[2].model).toBeUndefined();
+  await expect(popup.locator("#result-source-line")).toContainText("Cloud · gpt-4o-mini");
+  expect(seenOpenAiPayloads).toHaveLength(2);
+  expect(seenOpenAiPayloads[1].model).toBe("gpt-4o-mini");
 });
 
 test("hands off popup draft to sidepanel unchanged and rejects late results after edit", async () => {
@@ -575,7 +584,7 @@ for (const editor of ["textarea", "contenteditable"]) {
     );
     await context.route("https://prompt-plus-three.vercel.app/api/v1/extension/enhance", (route) =>
       route.fulfill({
-        json: { enhanced: "Enhanced prompt text", provider: "engine", model: "promptplus-engine", source: "engine" },
+        json: { enhanced: "Enhanced prompt text", provider: "openai", model: "gpt-4o-mini", modelLabel: "GPT-4o mini", source: "cloud" },
       })
     );
     await worker.evaluate("chrome.storage.local.set({ pp_popup_draft: { mode: 'api' } })");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId } from "react";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { MODELS, getModelById, accessLabel, canIncurProviderCharges, providerLabel, ModelDefinition } from "@/lib/models";
@@ -62,21 +62,31 @@ export function ModelSelector({
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [accessFilter, setAccessFilter] = useState<"all" | "free" | "paid">("all");
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerId = useId();
   const selectedModelData = getModelById(selectedModel);
   const selectedProvider = selectedModelData?.provider;
   const selectedHasKey = selectedProvider ? Boolean(savedKeys[selectedProvider]) : false;
   const selectedCanBill = selectedModelData ? canIncurProviderCharges(selectedModelData) : false;
 
-  // Click-outside listener
+  // Click-outside and Escape listener
   useEffect(() => {
     if (!showModelDropdown) return;
-    const handler = (e: MouseEvent) => {
+    const handleMouseDown = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setShowModelDropdown(false);
       }
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowModelDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [showModelDropdown]);
 
   return (
@@ -98,7 +108,7 @@ export function ModelSelector({
 
       <div className="relative" ref={dropdownRef}>
         <div className="flex items-center justify-between mb-1.5">
-          <label className="text-xs font-medium text-muted-foreground block">Target AI Model</label>
+          <label htmlFor={triggerId} className="text-xs font-medium text-muted-foreground block">Target AI Model</label>
           {selectedModelData && (
             <div className="flex items-center gap-1.5">
               {getProviderBadge(selectedModelData.provider)}
@@ -108,7 +118,10 @@ export function ModelSelector({
         </div>
 
         <button
+          id={triggerId}
           type="button"
+          aria-expanded={showModelDropdown}
+          aria-haspopup="listbox"
           onClick={() => setShowModelDropdown(!showModelDropdown)}
           className="w-full h-11 flex items-center justify-between px-3.5 rounded-xl border bg-background text-sm hover:bg-accent/60 transition-colors shadow-2xs"
         >

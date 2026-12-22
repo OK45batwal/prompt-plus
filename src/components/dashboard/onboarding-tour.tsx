@@ -37,6 +37,7 @@ export function OnboardingTour() {
         onClick={handleDismiss}
         className="absolute right-4 top-4 text-muted-foreground hover:text-foreground transition-colors"
         title="Dismiss onboarding tour"
+        aria-label="Dismiss onboarding tour"
       >
         <X className="h-4 w-4" />
       </button>
