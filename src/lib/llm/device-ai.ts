@@ -31,16 +31,12 @@ export interface DeviceEnhanceResult {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export function getLanguageModel(): LanguageModelAvailability | null {
+function getLanguageModel(): LanguageModelAvailability | null {
   if (typeof window === "undefined") return null;
   const w = window as any;
   if (w.LanguageModel) return w.LanguageModel;
   if (w.ai?.languageModel) return w.ai.languageModel;
   return null;
-}
-
-export function isDeviceAISupported(): boolean {
-  return getLanguageModel() !== null;
 }
 
 export async function checkDeviceAvailability(): Promise<"available" | "unavailable" | "downloading"> {
