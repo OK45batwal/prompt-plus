@@ -347,31 +347,7 @@ function PromptBuilderPage() {
   }, [prompt, selectedTone, selectedLength, selectedCategory, enhanceLevel, selectedModel, selectedBlockIds, storageKey]);
 
   const [savedKeys, setSavedKeys] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    let isMounted = true;
-    async function loadApiKeys() {
-      try {
-        const res = await fetch("/api/v1/api-keys");
-        if (res.ok && isMounted) {
-          const json = await res.json();
-          if (Array.isArray(json.data)) {
-            const keyMap: Record<string, boolean> = {};
-            json.data.forEach((k: { provider: string; isActive: boolean }) => {
-              keyMap[k.provider] = k.isActive;
-            });
-            setSavedKeys(keyMap);
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-    loadApiKeys();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const [keysLoaded, setKeysLoaded] = useState(false);
 
   const selectedModelData = getModelById(selectedModel);
 
@@ -387,9 +363,35 @@ function PromptBuilderPage() {
   const [nanoStatus, setNanoStatus] = useState<"available" | "unavailable" | "downloading" | "checking">("checking");
 
   useEffect(() => {
-    checkDeviceAvailability()
-      .then((status) => setNanoStatus(status))
-      .catch(() => setNanoStatus("unavailable"));
+    let isMounted = true;
+    Promise.allSettled([
+      fetch("/api/v1/api-keys").then((res) => (res.ok ? res.json() : null)),
+      checkDeviceAvailability(),
+    ]).then(([keysResult, nanoResult]) => {
+      if (!isMounted) return;
+      if (keysResult.status === "fulfilled" && Array.isArray(keysResult.value?.data)) {
+        const keyMap: Record<string, boolean> = {};
+        keysResult.value.data.forEach((k: { provider: string; isActive: boolean }) => {
+          keyMap[k.provider] = k.isActive;
+        });
+        setSavedKeys(keyMap);
+        setSelectedModel((prev) => {
+          const current = getModelById(prev);
+          if (current && keyMap[current.provider] === true) return prev;
+          const firstUnlocked = MODELS.find((m) => keyMap[m.provider] === true);
+          return firstUnlocked ? firstUnlocked.id : prev;
+        });
+      }
+      setKeysLoaded(true);
+      if (nanoResult.status === "fulfilled") {
+        setNanoStatus(nanoResult.value);
+      } else {
+        setNanoStatus("unavailable");
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleEnhance = async () => {
@@ -407,7 +409,26 @@ function PromptBuilderPage() {
       let actualModelName = "promptplus-engine";
       let v2Data: EnhancedResult["v2"] | undefined;
 
-      if (runMode === "local") {
+      const selectedProviderLocked =
+        keysLoaded && (!selectedModelData || savedKeys[selectedModelData.provider] !== true);
+
+      if (runMode === "cloud" && selectedProviderLocked) {
+        const lockedProvider = selectedModelData?.provider;
+        setErrorNotice(
+          lockedProvider
+            ? `This model is locked. Add a ${providerLabel(lockedProvider)} API key in Settings to unlock it.`
+            : "This model is locked. Add a provider API key in Settings to unlock it."
+        );
+        if (lockedProvider) {
+          setErrorAction({
+            label: `Add ${providerLabel(lockedProvider)} key`,
+            href: `/dashboard/settings?tab=api-keys&provider=${lockedProvider}`,
+          });
+        }
+        return;
+      }
+
+      if (runMode === "local" || (runMode === "auto" && selectedProviderLocked)) {
         try {
           const deviceRes = await enhanceWithDeviceOrFallback({
             text: fullPrompt,
@@ -949,7 +970,12 @@ function PromptBuilderPage() {
             <div className={runMode === "local" ? "opacity-60" : undefined} aria-disabled={runMode === "local"}>
               <ModelSelector
                 selectedModel={selectedModel}
-                onSelectModel={setSelectedModel}
+                onSelectModel={(modelId) => {
+                  const target = getModelById(modelId);
+                  if (target && savedKeys[target.provider] === true) {
+                    setSelectedModel(modelId);
+                  }
+                }}
                 savedKeys={savedKeys}
               />
             </div>

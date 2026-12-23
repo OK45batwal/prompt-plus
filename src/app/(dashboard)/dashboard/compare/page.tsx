@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Plus, X, Copy, Check, GitCompare, LayoutGrid, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { MODELS, DEFAULT_MODEL_ID, getModelById } from "@/lib/models";
+import { ModelSelector } from "@/components/studio/model-selector";
 
 const PromptDiff = dynamic(
   () => import("@/components/dashboard/prompt-diff").then((mod) => mod.PromptDiff),
@@ -26,7 +28,39 @@ export default function ComparePage() {
   ]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [gradingNotice, setGradingNotice] = useState<string | null>(null);
+  const [savedKeys, setSavedKeys] = useState<Record<string, boolean>>({});
+  const [keysLoaded, setKeysLoaded] = useState(false);
+  const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL_ID);
   const scoreTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch("/api/v1/api-keys")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!isMounted) return;
+        if (Array.isArray(json?.data)) {
+          const keyMap: Record<string, boolean> = {};
+          json.data.forEach((k: { provider: string; isActive: boolean }) => {
+            keyMap[k.provider] = k.isActive;
+          });
+          setSavedKeys(keyMap);
+          setSelectedModel((prev) => {
+            const current = getModelById(prev);
+            if (current && keyMap[current.provider] === true) return prev;
+            const firstUnlocked = MODELS.find((m) => keyMap[m.provider] === true);
+            return firstUnlocked ? firstUnlocked.id : prev;
+          });
+        }
+        setKeysLoaded(true);
+      })
+      .catch(() => {
+        if (isMounted) setKeysLoaded(true);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => { const timers = scoreTimers.current; return () => Object.values(timers).forEach(clearTimeout); }, []);
 
@@ -44,6 +78,15 @@ export default function ComparePage() {
     if (scoreTimers.current[id]) clearTimeout(scoreTimers.current[id]);
 
     const shouldCheck = text.trim().length > 10;
+    const hasAnyKey = Object.values(savedKeys).some(Boolean);
+    if (keysLoaded && !hasAnyKey) {
+      setItems((prev) => prev.map((item) => (item.id === id ? { ...item, text, score: null, checking: false } : item)));
+      if (shouldCheck) {
+        setGradingNotice("All cloud models are locked because no provider API key is saved. Text comparison and word diff still work.");
+      }
+      return;
+    }
+
     setItems((prev) => prev.map((item) => item.id === id ? { ...item, text, score: null, checking: shouldCheck } : item));
 
     if (!shouldCheck) return;
@@ -118,6 +161,19 @@ export default function ComparePage() {
           </div>
         }
       />
+
+      <div className="max-w-md">
+        <ModelSelector
+          selectedModel={selectedModel}
+          onSelectModel={(modelId) => {
+            const target = getModelById(modelId);
+            if (target && savedKeys[target.provider] === true) {
+              setSelectedModel(modelId);
+            }
+          }}
+          savedKeys={savedKeys}
+        />
+      </div>
 
       {gradingNotice && (
         <p role="status" className="border-l-2 border-border pl-2 text-xs text-muted-foreground">

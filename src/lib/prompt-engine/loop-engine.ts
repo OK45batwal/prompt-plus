@@ -116,19 +116,23 @@ export function executeLoopEngineering(
         recommendedRepair: "Add a critical guardrail.",
       });
     }
-    if (gaps.length > 0) {
+    const hasInferredAssumptions = activeCandidate.ir.constraints.some((c) => c.source === "inferred");
+    if (gaps.length > 0 && !hasInferredAssumptions) {
       diagnoses.push({
         failureType: "MISSING_CONTEXT",
         rootCause: `The request left ${gaps.length} slot(s) open.`,
         recommendedRepair: "State the assumption inside the prompt.",
       });
     }
-    if (diagnoses.length === 0) {
+    if (diagnoses.length === 0 && intent.complexity !== "low") {
       diagnoses.push({
         failureType: "INCOMPLETE",
         rootCause: "Candidate scored below the target.",
         recommendedRepair: "Mandate a reasoning pass.",
       });
+    }
+    if (diagnoses.length === 0) {
+      break;
     }
     const repairedIR = repairPromptIR(activeCandidate.ir, diagnoses);
 

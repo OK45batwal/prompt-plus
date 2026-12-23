@@ -78,13 +78,11 @@ export function renderPromptIRToString(ir: PromptIR, options: { taskType?: TaskT
 
   // Audience & Tone
   if ((ir.audience && ir.audience.trim()) || (ir.tone && ir.tone.trim())) {
-    const metaStr = [
-      ir.audience ? `Target Audience: ${ir.audience.trim()}` : "",
-      ir.tone ? `Tone Profile: ${ir.tone.trim()}` : "",
-    ]
-      .filter(Boolean)
-      .join(" | ");
-    parts.push(`### TARGET AUDIENCE & TONE\n${metaStr}`);
+    const sentences = [
+      ir.audience?.trim() ? `Tailor the response for ${ir.audience.trim()}.` : "",
+      ir.tone?.trim() ? `Adopt a ${ir.tone.trim()} tone.` : "",
+    ].filter(Boolean);
+    parts.push(`### TARGET AUDIENCE & TONE\n${sentences.join(" ")}`);
   }
 
   // Context Blocks
@@ -116,9 +114,15 @@ export function renderPromptIRToString(ir: PromptIR, options: { taskType?: TaskT
 
   // Constraints
   if (ir.constraints && ir.constraints.length > 0) {
-    const constraintLines = ir.constraints
-      .map((c) => `- ${c.text.trim()}`)
-      .join("\n");
+    const wantsList = /\b(bullet|bullets|bulleted|checklist|numbered list|point-wise|list of)\b/i.test(ir.objective || "");
+    const constraintLines = wantsList
+      ? ir.constraints.map((c) => `- ${c.text.trim()}`).join("\n")
+      : ir.constraints
+          .map((c) => {
+            const trimmed = c.text.trim();
+            return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+          })
+          .join(" ");
     parts.push(`### ${labels.constraints}\n${constraintLines}`);
   }
 
@@ -127,11 +131,11 @@ export function renderPromptIRToString(ir: PromptIR, options: { taskType?: TaskT
     const exLines = ir.examples
       .map(
         (ex, i) =>
-          `[Example ${i + 1}]\nInput:\n${ex.input}\n\nOutput:\n${ex.output}${
+          `Example ${i + 1}:\nInput:\n${ex.input}\n\nOutput:\n${ex.output}${
             ex.explanation ? `\n\nExplanation:\n${ex.explanation}` : ""
           }`
       )
-      .join("\n\n---\n\n");
+      .join("\n\n");
     parts.push(`### EXAMPLES\n${exLines}`);
   }
 
@@ -139,10 +143,16 @@ export function renderPromptIRToString(ir: PromptIR, options: { taskType?: TaskT
   if (hasStatedOutputContract(ir.output)) {
     let outStr = `Format: ${ir.output.format.toUpperCase()}`;
     if (ir.output.sections && ir.output.sections.length > 0) {
-      outStr += `\nRequired Sections:\n` + ir.output.sections.map((s) => `- ${s}`).join("\n");
+      outStr += `\nRequired Sections: ${ir.output.sections.join(", ")}.`;
     }
     if (ir.output.styleNotes && ir.output.styleNotes.length > 0) {
-      outStr += `\nOutput Guidelines:\n` + ir.output.styleNotes.map((n) => `- ${n}`).join("\n");
+      const notes = ir.output.styleNotes
+        .map((n) => {
+          const trimmed = n.trim();
+          return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+        })
+        .join(" ");
+      outStr += `\n${notes}`;
     }
     if (ir.output.schema) {
       const schemaStr = typeof ir.output.schema === "string" ? ir.output.schema : JSON.stringify(ir.output.schema, null, 2);
@@ -153,10 +163,8 @@ export function renderPromptIRToString(ir: PromptIR, options: { taskType?: TaskT
 
   // Reasoning Requirements
   if (ir.reasoningConfig?.mandateStepByStep || ir.reasoningConfig?.effort) {
-    let reasonStr = "Before returning the final output, perform a step-by-step reasoning analysis.";
-    if (ir.reasoningConfig.effort) {
-      reasonStr += ` Set reasoning effort to: ${ir.reasoningConfig.effort}.`;
-    }
+    const effortNote = ir.reasoningConfig.effort ? ` with ${ir.reasoningConfig.effort} analytical depth` : "";
+    const reasonStr = `Reason through the problem carefully before writing the final response, addressing edge cases and trade-offs${effortNote}.`;
     parts.push(`### REASONING REQUIREMENT\n${reasonStr}`);
   }
 

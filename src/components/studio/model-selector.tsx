@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useId } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Lock, KeyRound } from "lucide-react";
 import Link from "next/link";
 import { MODELS, getModelById, accessLabel, canIncurProviderCharges, providerLabel, ModelDefinition } from "@/lib/models";
 
@@ -40,10 +40,14 @@ function AccessBadge({ model }: { model: ModelDefinition }) {
 }
 
 function KeyStatus({ provider, savedKeys }: { provider: ModelDefinition["provider"]; savedKeys: Record<string, boolean> }) {
-  return savedKeys[provider] ? (
-    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 shrink-0">Key saved</span>
+  return savedKeys[provider] === true ? (
+    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0">
+      <KeyRound className="h-2.5 w-2.5" /> Unlocked
+    </span>
   ) : (
-    <span className="text-[10px] text-muted-foreground shrink-0">No key</span>
+    <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground shrink-0">
+      <Lock className="h-2.5 w-2.5" /> Locked · Add {providerLabel(provider)} key
+    </span>
   );
 }
 
@@ -65,8 +69,16 @@ export function ModelSelector({
   const triggerId = useId();
   const selectedModelData = getModelById(selectedModel);
   const selectedProvider = selectedModelData?.provider;
-  const selectedHasKey = selectedProvider ? Boolean(savedKeys[selectedProvider]) : false;
+  const selectedHasKey = selectedProvider ? savedKeys[selectedProvider] === true : false;
   const selectedCanBill = selectedModelData ? canIncurProviderCharges(selectedModelData) : false;
+  const hasAnySavedKey = MODELS.some((m) => savedKeys[m.provider] === true);
+
+  const sortedGroups = [...GROUPS].sort((a, b) => {
+    const aUnlocked = a.providers.some((p) => savedKeys[p] === true);
+    const bUnlocked = b.providers.some((p) => savedKeys[p] === true);
+    if (aUnlocked === bUnlocked) return 0;
+    return aUnlocked ? -1 : 1;
+  });
 
   // Click-outside and Escape listener
   useEffect(() => {
@@ -91,20 +103,36 @@ export function ModelSelector({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border bg-card p-3 text-xs text-muted-foreground">
-        <p className="font-semibold text-foreground">Automatic enhancement</p>
-        <p className="mt-1">
-          A cloud model runs only when this provider has a saved key. Without one, the deterministic engine runs and no model is called.
-        </p>
-        {selectedProvider && !selectedHasKey && (
-          <Link href={`/dashboard/settings?tab=api-keys&provider=${selectedProvider}`} className="mt-2 inline-block underline">
-            Connect a {providerLabel(selectedProvider)} key
+      {!hasAnySavedKey ? (
+        <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-foreground">
+          <p className="font-semibold flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            No provider API keys saved yet
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            All cloud models are locked until you add a provider key. You can still use Local / On-device mode, or unlock a provider in Settings.
+          </p>
+          <Link href="/dashboard/settings?tab=api-keys" className="mt-2 inline-block font-medium underline hover:text-foreground">
+            Add an API key in Settings
           </Link>
-        )}
-        {selectedCanBill && selectedModelData?.pricing.note && (
-          <p className="mt-2 text-[11px] text-amber-600 dark:text-amber-400">{selectedModelData.pricing.note}</p>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="rounded-lg border bg-card p-3 text-xs text-muted-foreground">
+          <p className="font-semibold text-foreground">Automatic enhancement</p>
+          <p className="mt-1">
+            Only models whose provider has a saved API key are unlocked. Locked models require adding that provider&apos;s key in Settings.
+          </p>
+          {selectedProvider && !selectedHasKey && (
+            <Link href={`/dashboard/settings?tab=api-keys&provider=${selectedProvider}`} className="mt-2 inline-flex items-center gap-1 font-medium text-foreground underline">
+              <Lock className="h-3 w-3" />
+              Locked · Add {providerLabel(selectedProvider)} key
+            </Link>
+          )}
+          {selectedCanBill && selectedModelData?.pricing.note && (
+            <p className="mt-2 text-[11px] text-amber-600 dark:text-amber-400">{selectedModelData.pricing.note}</p>
+          )}
+        </div>
+      )}
 
       <div className="relative" ref={dropdownRef}>
         <div className="flex items-center justify-between mb-1.5">
@@ -128,6 +156,11 @@ export function ModelSelector({
           <span className="flex items-center gap-2.5 min-w-0">
             <span className="text-base shrink-0">{selectedModelData?.icon}</span>
             <span className="font-medium truncate">{selectedModelData?.name}</span>
+            {selectedProvider && !selectedHasKey && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground shrink-0">
+                <Lock className="h-3 w-3" /> Locked
+              </span>
+            )}
             <span className="hidden sm:inline-block">
               {selectedModelData && getProviderBadge(selectedModelData.provider)}
             </span>
@@ -153,13 +186,18 @@ export function ModelSelector({
                 </button>
               ))}
             </div>
-            {GROUPS.map((group, index) => {
+            {sortedGroups.map((group, index) => {
               const models = MODELS.filter(
                 (m) =>
                   group.providers.includes(m.provider) &&
                   (accessFilter === "all" ||
                     (accessFilter === "free" ? m.access === "free" || m.access === "free_tier_available" : canIncurProviderCharges(m)))
-              );
+              ).sort((a, b) => {
+                const aUnlocked = savedKeys[a.provider] === true;
+                const bUnlocked = savedKeys[b.provider] === true;
+                if (aUnlocked === bUnlocked) return 0;
+                return aUnlocked ? -1 : 1;
+              });
               if (models.length === 0) return null;
               return (
               <div key={group.title} className={index > 0 ? "border-t pt-1.5" : undefined}>
@@ -168,33 +206,73 @@ export function ModelSelector({
                   <span className="text-[10px] opacity-75">{group.hint}</span>
                 </div>
                 <div className="space-y-0.5">
-                  {models.map((model) => (
-                    <button
-                      key={model.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectModel(model.id);
-                        setShowModelDropdown(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors text-left ${
-                        selectedModel === model.id ? "bg-accent font-semibold text-foreground" : "hover:bg-accent/50 text-foreground/90"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm shrink-0">{model.icon}</span>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{model.name}</p>
-                          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                            {model.description && <span className="truncate">{model.description}</span>}
-                            <KeyStatus provider={model.provider} savedKeys={savedKeys} />
+                  {models.map((model) => {
+                    const isUnlocked = savedKeys[model.provider] === true;
+                    if (isUnlocked) {
+                      return (
+                        <button
+                          key={model.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectModel(model.id);
+                            setShowModelDropdown(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors text-left ${
+                            selectedModel === model.id
+                              ? "bg-accent font-semibold text-foreground ring-1 ring-emerald-500/30"
+                              : "hover:bg-accent/50 text-foreground/90"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm shrink-0">{model.icon}</span>
+                            <div className="min-w-0">
+                              <p className="truncate font-medium">{model.name}</p>
+                              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                                {model.description && <span className="truncate">{model.description}</span>}
+                                <KeyStatus provider={model.provider} savedKeys={savedKeys} />
+                              </div>
+                            </div>
                           </div>
+                          <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                            <AccessBadge model={model} />
+                          </div>
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={model.id}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs opacity-65 bg-muted/30"
+                      >
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          className="flex-1 flex items-center gap-2 min-w-0 text-left cursor-not-allowed"
+                        >
+                          <Lock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          <span className="text-sm shrink-0">{model.icon}</span>
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-muted-foreground">{model.name}</p>
+                            <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                              <KeyStatus provider={model.provider} savedKeys={savedKeys} />
+                            </div>
+                          </div>
+                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Link
+                            href={`/dashboard/settings?tab=api-keys&provider=${model.provider}`}
+                            onClick={() => setShowModelDropdown(false)}
+                            className="text-[10px] font-medium underline text-foreground hover:text-primary shrink-0"
+                          >
+                            Add key
+                          </Link>
+                          <AccessBadge model={model} />
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                        <AccessBadge model={model} />
-                      </div>
-                    </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
               );

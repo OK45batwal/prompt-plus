@@ -229,7 +229,8 @@ export default function LandingPage() {
 
   useEffect(() => {
     const targets = document.querySelectorAll("[data-reveal]");
-    if (!("IntersectionObserver" in window)) {
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion || !("IntersectionObserver" in window)) {
       targets.forEach((el) => el.classList.add("is-visible"));
       return;
     }
@@ -256,7 +257,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto w-full">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Hero Column */}
-            <div className="lg:col-span-5 min-w-0 text-left" data-reveal>
+            <div className="lg:col-span-5 min-w-0 text-left">
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.03em] leading-[1.08] text-balance">
                 Make your next prompt clearer.
               </h1>
@@ -328,6 +329,7 @@ export default function LandingPage() {
                     width={22}
                     height={22}
                     unoptimized
+                    loading="lazy"
                     className={`h-5.5 w-5.5 object-contain ${name === "Grok" ? "dark:invert" : ""}`}
                   />
                 </div>
@@ -467,7 +469,11 @@ export default function LandingPage() {
       </section>
 
       {/* 4. Side-by-Side Prompt Transformation */}
-      <section id="compare" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-muted/15">
+      <section
+        id="compare"
+        className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-muted/15"
+        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 600px" }}
+      >
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6" data-reveal>
             <div className="max-w-2xl text-left">
@@ -600,7 +606,11 @@ export default function LandingPage() {
       </section>
 
       {/* 5. In-Chat Extension Experience */}
-      <section id="extension" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-background">
+      <section
+        id="extension"
+        className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-background"
+        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 700px" }}
+      >
         <div className="max-w-6xl mx-auto">
           <div className="max-w-2xl text-left" data-reveal>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.03em] text-balance">
@@ -618,6 +628,7 @@ export default function LandingPage() {
                 alt="Prompt+ in-chat dock showing a rough prompt rewritten into structured instructions inside the chat composer"
                 width={1280}
                 height={800}
+                loading="lazy"
                 sizes="(min-width: 1024px) 1152px, 100vw"
                 className="w-full h-auto"
               />
@@ -674,7 +685,11 @@ export default function LandingPage() {
       </section>
 
       {/* 6. Frequently Asked Questions */}
-      <section id="faq" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-muted/15">
+      <section
+        id="faq"
+        className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 bg-muted/15"
+        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 600px" }}
+      >
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-10" data-reveal>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.03em]">

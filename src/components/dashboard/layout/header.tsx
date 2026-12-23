@@ -93,17 +93,6 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
     };
   }, []);
 
-  useEffect(() => {
-    const userImg = session?.user?.image;
-    if (userImg) {
-      queueMicrotask(() => {
-        if (!localStorage.getItem(STORAGE_KEYS.avatar)) {
-          setUserAvatar(userImg);
-        }
-      });
-    }
-  }, [session]);
-
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
     return pathname === href || pathname.startsWith(href + "/");
@@ -122,10 +111,14 @@ export function Header({ onMenuClick, isAdmin = false }: HeaderProps) {
     if (!navEl) return;
     const activeEl = navEl.querySelector<HTMLElement>('[data-active="true"]');
     if (!activeEl) {
-      setNavPill(null);
+      setNavPill((prev) => (prev === null ? prev : null));
       return;
     }
-    setNavPill({ left: activeEl.offsetLeft, width: activeEl.offsetWidth });
+    const left = activeEl.offsetLeft;
+    const width = activeEl.offsetWidth;
+    setNavPill((prev) =>
+      prev && prev.left === left && prev.width === width ? prev : { left, width }
+    );
   }, []);
 
   useLayoutEffect(() => {

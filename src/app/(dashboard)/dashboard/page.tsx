@@ -70,14 +70,16 @@ export default function DashboardPage() {
   const [hasDraft, setHasDraft] = useState(false);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+
     Promise.allSettled([
-      fetch("/api/v1/usage").then((r) => r.json()),
-      fetch("/api/v1/collections?pageSize=1").then((r) => r.json()),
-      fetch("/api/v1/prompts?pageSize=4").then((r) => (r.ok ? r.json() : Promise.reject(new Error("failed")))),
+      fetch("/api/v1/usage", { signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("failed")))),
+      fetch("/api/v1/collections?pageSize=1", { signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("failed")))),
+      fetch("/api/v1/prompts?pageSize=4", { signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("failed")))),
     ])
       .then(([usageRes, collRes, promptsRes]) => {
-        if (!active) return;
+        if (signal.aborted) return;
         if (usageRes.status === "fulfilled") {
           setUsage(usageRes.value.data);
         }
@@ -97,20 +99,21 @@ export default function DashboardPage() {
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, []);
 
   useEffect(() => {
     if (recentAttempt === 0) return;
-    let active = true;
-    fetch("/api/v1/prompts?pageSize=4")
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetch("/api/v1/prompts?pageSize=4", { signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("failed"))))
       .then((json) => {
-        if (!active) return;
+        if (signal.aborted) return;
         setRecent((json.data || []).map((p: { id: string; originalText: string; createdAt: string }) => ({
           id: p.id,
           originalText: p.originalText,
@@ -118,10 +121,10 @@ export default function DashboardPage() {
         })));
       })
       .catch(() => {
-        if (active) setRecentFailed(true);
+        if (!signal.aborted) setRecentFailed(true);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [recentAttempt]);
 

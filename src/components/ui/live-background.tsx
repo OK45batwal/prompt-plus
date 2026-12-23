@@ -26,17 +26,98 @@ interface WaveLayer {
   strokeWidth: number;
 }
 
+const DARK_GLOWS = [
+  "rgba(6, 182, 212, 0.14)",
+  "rgba(99, 102, 241, 0.12)",
+  "rgba(56, 189, 248, 0.11)",
+  "rgba(168, 85, 247, 0.10)",
+] as const;
+
+const DARK_STROKES = [
+  "rgba(6, 182, 212, 0.42)",
+  "rgba(99, 102, 241, 0.38)",
+  "rgba(56, 189, 248, 0.34)",
+  "rgba(168, 85, 247, 0.32)",
+] as const;
+
+const LIGHT_GLOWS = [
+  "rgba(14, 116, 144, 0.08)",
+  "rgba(79, 70, 229, 0.06)",
+  "rgba(2, 132, 199, 0.07)",
+  "rgba(14, 116, 144, 0.05)",
+] as const;
+
+const LIGHT_STROKES = [
+  "rgba(14, 116, 144, 0.24)",
+  "rgba(79, 70, 229, 0.18)",
+  "rgba(2, 132, 199, 0.20)",
+  "rgba(14, 116, 144, 0.16)",
+] as const;
+
+const DARK_FILL_STOPS: ReadonlyArray<ReadonlyArray<readonly [number, string]>> = [
+  [
+    [0, "rgba(6, 182, 212, 0.14)"],
+    [0.45, "rgba(20, 184, 166, 0.05)"],
+    [1, "rgba(6, 182, 212, 0)"],
+  ],
+  [
+    [0, "rgba(99, 102, 241, 0.11)"],
+    [0.5, "rgba(139, 92, 246, 0.04)"],
+    [1, "rgba(99, 102, 241, 0)"],
+  ],
+  [
+    [0, "rgba(14, 165, 233, 0.10)"],
+    [0.5, "rgba(6, 182, 212, 0.03)"],
+    [1, "rgba(14, 165, 233, 0)"],
+  ],
+  [
+    [0, "rgba(168, 85, 247, 0.09)"],
+    [0.5, "rgba(99, 102, 241, 0.03)"],
+    [1, "rgba(168, 85, 247, 0)"],
+  ],
+];
+
+const LIGHT_FILL_STOPS: ReadonlyArray<ReadonlyArray<readonly [number, string]>> = [
+  [
+    [0, "rgba(14, 116, 144, 0.07)"],
+    [0.4, "rgba(2, 132, 199, 0.025)"],
+    [1, "rgba(14, 116, 144, 0)"],
+  ],
+  [
+    [0, "rgba(79, 70, 229, 0.05)"],
+    [0.45, "rgba(99, 102, 241, 0.02)"],
+    [1, "rgba(79, 70, 229, 0)"],
+  ],
+  [
+    [0, "rgba(2, 132, 199, 0.055)"],
+    [0.45, "rgba(14, 116, 144, 0.02)"],
+    [1, "rgba(2, 132, 199, 0)"],
+  ],
+  [
+    [0, "rgba(14, 116, 144, 0.04)"],
+    [1, "rgba(14, 116, 144, 0)"],
+  ],
+];
+
+const DARK_PARTICLE_COLORS = ["rgb(6, 182, 212)", "rgb(165, 180, 252)", "rgb(255, 255, 255)"] as const;
+const DARK_PARTICLE_ALPHA_MULT = [0.9, 0.85, 0.75] as const;
+
+const LIGHT_PARTICLE_COLORS = ["rgb(14, 116, 144)", "rgb(79, 70, 229)", "rgb(217, 119, 6)"] as const;
+const LIGHT_PARTICLE_ALPHA_MULT = [0.65, 0.55, 0.45] as const;
+
+const FILAMENT_BUCKET_MULTS = [0.25, 0.55, 0.85] as const;
+
 export function LiveBackground({ className = "" }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const mouseRef = useRef({ x: 0.5, y: 0.5, targetX: 0.5, targetY: 0.5 });
+  const boundsRef = useRef({ left: 0, top: 0, width: 1200, height: 800 });
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
-    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / (rect.height || 1)));
+    const b = boundsRef.current;
+    const x = Math.max(0, Math.min(1, (e.clientX - b.left) / (b.width || 1)));
+    const y = Math.max(0, Math.min(1, (e.clientY - b.top) / (b.height || 1)));
     mouseRef.current.targetX = x;
     mouseRef.current.targetY = y;
   }, []);
@@ -62,9 +143,21 @@ export function LiveBackground({ className = "" }: { className?: string }) {
     let width = window.innerWidth || 1200;
     let height = window.innerHeight || 800;
     let dpr = 1;
+    let isDark = document.documentElement.classList.contains("dark");
 
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let prefersReducedMotion = motionQuery.matches;
+
+    const cachedGradients: Array<CanvasGradient | null> = [null, null, null, null];
+    const cachedBaseYs = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+    let cachedGradientTheme = isDark;
+
+    const invalidateGradients = () => {
+      for (let i = 0; i < 4; i++) {
+        cachedGradients[i] = null;
+        cachedBaseYs[i] = Number.NaN;
+      }
+    };
 
     const resize = () => {
       if (!canvas || !containerRef.current) return;
@@ -72,12 +165,19 @@ export function LiveBackground({ className = "" }: { className?: string }) {
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = rect.width || window.innerWidth || 1200;
       height = rect.height || window.innerHeight || 800;
+      boundsRef.current = {
+        left: rect.left,
+        top: rect.top,
+        width,
+        height,
+      };
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.scale(dpr, dpr);
+      invalidateGradients();
     };
 
     resize();
@@ -103,37 +203,51 @@ export function LiveBackground({ className = "" }: { className?: string }) {
       { amplitude: 78, frequency: 0.0011, speed: 0.00045, phase: Math.PI / 1.2, yOffset: 0.88, height: 360, strokeWidth: 1.8 },
     ];
 
+    // Preallocated coordinate buckets for batched filament rendering (x1, y1, x2, y2 quads)
+    const filamentBuckets: [number[], number[], number[]] = [[], [], []];
+
     let lastTime = performance.now();
     let isVisible = document.visibilityState === "visible";
 
     const drawFrame = (dt: number) => {
+      const mouse = mouseRef.current;
       if (!prefersReducedMotion) {
-        mouseRef.current.x += (mouseRef.current.targetX - mouseRef.current.x) * 0.04;
-        mouseRef.current.y += (mouseRef.current.targetY - mouseRef.current.y) * 0.04;
+        mouse.x += (mouse.targetX - mouse.x) * 0.04;
+        mouse.y += (mouse.targetY - mouse.y) * 0.04;
       }
 
-      const isDark = document.documentElement.classList.contains("dark");
+      if (cachedGradientTheme !== isDark) {
+        cachedGradientTheme = isDark;
+        invalidateGradients();
+      }
+
       ctx.clearRect(0, 0, width, height);
 
+      const glows = isDark ? DARK_GLOWS : LIGHT_GLOWS;
+      const strokes = isDark ? DARK_STROKES : LIGHT_STROKES;
+      const fillStops = isDark ? DARK_FILL_STOPS : LIGHT_FILL_STOPS;
+      const glowMult = isDark ? 3.2 : 3;
+
       // 1. Draw Neural Wave Ribbons (soft under-stroke instead of expensive shadowBlur)
-      waves.forEach((wave, i) => {
+      for (let i = 0; i < waves.length; i++) {
+        const wave = waves[i];
         if (!prefersReducedMotion) {
           wave.phase += wave.speed * dt;
         }
 
         const baseY =
           height * wave.yOffset +
-          (prefersReducedMotion ? 0 : (mouseRef.current.y - 0.5) * 36 * (i % 2 === 0 ? 1 : -1));
-        const waveHeight = wave.height;
+          (prefersReducedMotion ? 0 : (mouse.y - 0.5) * 36 * (i % 2 === 0 ? 1 : -1));
 
         ctx.beginPath();
         ctx.moveTo(0, baseY);
 
         const step = 24;
+        const mouseXDelta = prefersReducedMotion ? 0 : (mouse.x - 0.5) * 24;
         for (let x = 0; x <= width + step; x += step) {
           const mouseInfluence = prefersReducedMotion
             ? 0
-            : Math.sin((x / width) * Math.PI) * (mouseRef.current.x - 0.5) * 24;
+            : Math.sin((x / width) * Math.PI) * mouseXDelta;
           const y =
             baseY +
             Math.sin(x * wave.frequency + wave.phase) * wave.amplitude +
@@ -143,121 +257,84 @@ export function LiveBackground({ className = "" }: { className?: string }) {
         }
 
         // Soft ambient under-stroke (fast GPU path, avoids shadowBlur repaints)
-        if (isDark) {
-          const darkGlows = [
-            "rgba(6, 182, 212, 0.14)",
-            "rgba(99, 102, 241, 0.12)",
-            "rgba(56, 189, 248, 0.11)",
-            "rgba(168, 85, 247, 0.10)",
-          ];
-          const darkStrokes = [
-            "rgba(6, 182, 212, 0.42)",
-            "rgba(99, 102, 241, 0.38)",
-            "rgba(56, 189, 248, 0.34)",
-            "rgba(168, 85, 247, 0.32)",
-          ];
-          ctx.strokeStyle = darkGlows[i];
-          ctx.lineWidth = wave.strokeWidth * 3.2;
-          ctx.stroke();
+        ctx.strokeStyle = glows[i];
+        ctx.lineWidth = wave.strokeWidth * glowMult;
+        ctx.stroke();
 
-          ctx.strokeStyle = darkStrokes[i];
-          ctx.lineWidth = wave.strokeWidth;
-          ctx.stroke();
-        } else {
-          const lightGlows = [
-            "rgba(14, 116, 144, 0.08)",
-            "rgba(79, 70, 229, 0.06)",
-            "rgba(2, 132, 199, 0.07)",
-            "rgba(14, 116, 144, 0.05)",
-          ];
-          const lightStrokes = [
-            "rgba(14, 116, 144, 0.24)",
-            "rgba(79, 70, 229, 0.18)",
-            "rgba(2, 132, 199, 0.20)",
-            "rgba(14, 116, 144, 0.16)",
-          ];
-          ctx.strokeStyle = lightGlows[i];
-          ctx.lineWidth = wave.strokeWidth * 3;
-          ctx.stroke();
-
-          ctx.strokeStyle = lightStrokes[i];
-          ctx.lineWidth = wave.strokeWidth;
-          ctx.stroke();
-        }
+        ctx.strokeStyle = strokes[i];
+        ctx.lineWidth = wave.strokeWidth;
+        ctx.stroke();
 
         // Fill translucent wave body below the wave line
         ctx.lineTo(width, height);
         ctx.lineTo(0, height);
         ctx.closePath();
 
-        const fillGradient = ctx.createLinearGradient(0, baseY - wave.amplitude, 0, baseY + waveHeight);
-        if (isDark) {
-          if (i === 0) {
-            fillGradient.addColorStop(0, "rgba(6, 182, 212, 0.14)");
-            fillGradient.addColorStop(0.45, "rgba(20, 184, 166, 0.05)");
-            fillGradient.addColorStop(1, "rgba(6, 182, 212, 0)");
-          } else if (i === 1) {
-            fillGradient.addColorStop(0, "rgba(99, 102, 241, 0.11)");
-            fillGradient.addColorStop(0.5, "rgba(139, 92, 246, 0.04)");
-            fillGradient.addColorStop(1, "rgba(99, 102, 241, 0)");
-          } else if (i === 2) {
-            fillGradient.addColorStop(0, "rgba(14, 165, 233, 0.10)");
-            fillGradient.addColorStop(0.5, "rgba(6, 182, 212, 0.03)");
-            fillGradient.addColorStop(1, "rgba(14, 165, 233, 0)");
-          } else {
-            fillGradient.addColorStop(0, "rgba(168, 85, 247, 0.09)");
-            fillGradient.addColorStop(0.5, "rgba(99, 102, 241, 0.03)");
-            fillGradient.addColorStop(1, "rgba(168, 85, 247, 0)");
+        const roundedBaseY = Math.round(baseY);
+        let fillGradient = cachedGradients[i];
+        if (!fillGradient || cachedBaseYs[i] !== roundedBaseY) {
+          fillGradient = ctx.createLinearGradient(0, roundedBaseY - wave.amplitude, 0, roundedBaseY + wave.height);
+          const stops = fillStops[i];
+          for (let s = 0; s < stops.length; s++) {
+            fillGradient.addColorStop(stops[s][0], stops[s][1]);
           }
-        } else {
-          if (i === 0) {
-            fillGradient.addColorStop(0, "rgba(14, 116, 144, 0.07)");
-            fillGradient.addColorStop(0.4, "rgba(2, 132, 199, 0.025)");
-            fillGradient.addColorStop(1, "rgba(14, 116, 144, 0)");
-          } else if (i === 1) {
-            fillGradient.addColorStop(0, "rgba(79, 70, 229, 0.05)");
-            fillGradient.addColorStop(0.45, "rgba(99, 102, 241, 0.02)");
-            fillGradient.addColorStop(1, "rgba(79, 70, 229, 0)");
-          } else if (i === 2) {
-            fillGradient.addColorStop(0, "rgba(2, 132, 199, 0.055)");
-            fillGradient.addColorStop(0.45, "rgba(14, 116, 144, 0.02)");
-            fillGradient.addColorStop(1, "rgba(2, 132, 199, 0)");
-          } else {
-            fillGradient.addColorStop(0, "rgba(14, 116, 144, 0.04)");
-            fillGradient.addColorStop(1, "rgba(14, 116, 144, 0)");
-          }
+          cachedGradients[i] = fillGradient;
+          cachedBaseYs[i] = roundedBaseY;
         }
 
         ctx.fillStyle = fillGradient;
         ctx.fill();
-      });
+      }
 
-      // 2. Draw synaptic connection filaments between near particles
-      const maxDistSq = 105 * 105;
-      ctx.lineWidth = 0.8;
+      // 2. Batch synaptic connection filaments into 3 quantized alpha buckets
+      const maxDist = 105;
+      const maxDistSq = maxDist * maxDist;
+      filamentBuckets[0].length = 0;
+      filamentBuckets[1].length = 0;
+      filamentBuckets[2].length = 0;
+
       for (let i = 0; i < particles.length; i++) {
+        const pi = particles[i];
         for (let j = i + 1; j < particles.length; j++) {
-          const dx = particles[i].x - particles[j].x;
-          const dy = particles[i].y - particles[j].y;
+          const pj = particles[j];
+          const dx = pi.x - pj.x;
+          const dy = pi.y - pj.y;
           const distSq = dx * dx + dy * dy;
           if (distSq < maxDistSq) {
-            const lineAlpha = (1 - Math.sqrt(distSq) / 105) * (isDark ? 0.22 : 0.16);
-            ctx.beginPath();
-            ctx.moveTo(particles[i].x, particles[i].y);
-            ctx.lineTo(particles[j].x, particles[j].y);
-            ctx.strokeStyle = isDark
-              ? `rgba(6, 182, 212, ${lineAlpha})`
-              : `rgba(14, 116, 144, ${lineAlpha})`;
-            ctx.stroke();
+            const ratio = distSq / maxDistSq;
+            const bucketIdx = ratio < 0.25 ? 2 : ratio < 0.6 ? 1 : 0;
+            const bucket = filamentBuckets[bucketIdx];
+            bucket.push(pi.x, pi.y, pj.x, pj.y);
           }
         }
       }
 
-      // 3. Draw drifting synaptic stardust nodes
-      particles.forEach((p) => {
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = isDark ? "rgb(6, 182, 212)" : "rgb(14, 116, 144)";
+      const baseFilamentAlpha = isDark ? 0.22 : 0.16;
+
+      for (let b = 0; b < 3; b++) {
+        const bucket = filamentBuckets[b];
+        if (bucket.length === 0) continue;
+        ctx.globalAlpha = FILAMENT_BUCKET_MULTS[b] * baseFilamentAlpha;
+        ctx.beginPath();
+        for (let k = 0; k < bucket.length; k += 4) {
+          ctx.moveTo(bucket[k], bucket[k + 1]);
+          ctx.lineTo(bucket[k + 2], bucket[k + 3]);
+        }
+        ctx.stroke();
+      }
+
+      // 3. Draw drifting synaptic stardust nodes using globalAlpha + constant fill strings
+      const pColors = isDark ? DARK_PARTICLE_COLORS : LIGHT_PARTICLE_COLORS;
+      const pMults = isDark ? DARK_PARTICLE_ALPHA_MULT : LIGHT_PARTICLE_ALPHA_MULT;
+      const mouseDriftX = (mouse.x - 0.5) * 0.2;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
         if (!prefersReducedMotion) {
           p.y += p.vy;
-          p.x += p.vx + (mouseRef.current.x - 0.5) * 0.2;
+          p.x += p.vx + mouseDriftX;
 
           if (p.y < -10) {
             p.y = height + 10;
@@ -272,29 +349,14 @@ export function LiveBackground({ className = "" }: { className?: string }) {
           }
         }
 
+        ctx.globalAlpha = p.alpha * pMults[p.colorType];
+        ctx.fillStyle = pColors[p.colorType];
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-
-        if (isDark) {
-          if (p.colorType === 0) {
-            ctx.fillStyle = `rgba(6, 182, 212, ${p.alpha * 0.9})`;
-          } else if (p.colorType === 1) {
-            ctx.fillStyle = `rgba(165, 180, 252, ${p.alpha * 0.85})`;
-          } else {
-            ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha * 0.75})`;
-          }
-        } else {
-          if (p.colorType === 0) {
-            ctx.fillStyle = `rgba(14, 116, 144, ${p.alpha * 0.65})`;
-          } else if (p.colorType === 1) {
-            ctx.fillStyle = `rgba(79, 70, 229, ${p.alpha * 0.55})`;
-          } else {
-            ctx.fillStyle = `rgba(217, 119, 6, ${p.alpha * 0.45})`;
-          }
-        }
-
         ctx.fill();
-      });
+      }
+
+      ctx.globalAlpha = 1;
     };
 
     const render = (currentTime: number) => {
@@ -346,8 +408,12 @@ export function LiveBackground({ className = "" }: { className?: string }) {
     };
 
     const themeObserver = new MutationObserver(() => {
-      if (prefersReducedMotion) {
-        drawFrame(0);
+      const nextIsDark = document.documentElement.classList.contains("dark");
+      if (nextIsDark !== isDark) {
+        isDark = nextIsDark;
+        if (prefersReducedMotion) {
+          drawFrame(0);
+        }
       }
     });
     themeObserver.observe(document.documentElement, {

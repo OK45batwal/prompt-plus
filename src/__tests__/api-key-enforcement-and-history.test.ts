@@ -147,7 +147,7 @@ describe("Strict API Key Enforcement on Prompt Enhancement", () => {
     mockApiKeys.length = 0;
   });
 
-  it("should return 402 API_KEY_REQUIRED when user has no stored or passed API key", async () => {
+  it("should return 403 model_locked when user has no stored or passed API key", async () => {
     const req = new NextRequest("http://localhost:3000/api/v1/prompts/enhance-ai", {
       method: "POST",
       headers: {
@@ -162,10 +162,12 @@ describe("Strict API Key Enforcement on Prompt Enhancement", () => {
     });
 
     const res = await enhanceAi(req);
-    expect(res.status).toBe(402);
+    expect(res.status).toBe(403);
     const json = await res.json();
-    expect(json.code).toBe("API_KEY_REQUIRED");
-    expect(json.error).toContain("openai");
+    expect(json.code).toBe("model_locked");
+    expect(json.provider).toBe("openai");
+    expect(json.actionPath).toBe("/dashboard/settings?tab=api-keys&provider=openai");
+    expect(json.error).toContain("OpenAI");
     expect(json.error).toContain("Settings");
   });
 });

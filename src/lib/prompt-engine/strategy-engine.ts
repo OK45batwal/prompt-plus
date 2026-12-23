@@ -137,7 +137,7 @@ export const StrategyRegistry: Record<StrategyId, Strategy> = {
     estimatedTokenCost: 60,
     apply(input: PromptIR): PromptIR {
       const slots = extractSlots(input.objective || "");
-      let updated = addConstraint(input, "ZERO ANNOUNCEMENT FILLER: Do not include introductory conversational intros ('Here is your answer') or outros.", "critical", "system");
+      let updated = addConstraint(input, "Start directly with the response without conversational preambles or sign-offs.", "critical", "system");
       if (slots.mentionsCode) {
         updated = addConstraint(updated, "Handle the invalid-input and failure paths, not only the happy path.", "high", "system");
       }
@@ -229,7 +229,7 @@ export const StrategyRegistry: Record<StrategyId, Strategy> = {
     risks: [],
     estimatedTokenCost: 50,
     apply(input: PromptIR): PromptIR {
-      return addConstraint(input, "VERIFICATION STEP: Review final output for logical flaws, missing requirements, or edge-case failures prior to returning.", "high", "system");
+      return addConstraint(input, "Verify the response for logical flaws, missing requirements, or edge-case failures before finalizing.", "high", "system");
     },
   },
 

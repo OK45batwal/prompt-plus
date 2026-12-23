@@ -9,6 +9,7 @@ import { buildArchitectMetaPrompt, cleanMasterPromptOutput } from "@/lib/llm/met
 import { calculateStructuralScore } from "@/lib/scoring";
 import { executeLoopEngineering } from "@/lib/prompt-engine";
 import { enhancementCache } from "@/lib/llm/cache";
+import { resolveModelReference, providerLabel } from "@/lib/models";
 
 export const maxDuration = 60;
 
@@ -38,9 +39,34 @@ export const POST = withAuth(
       measuredBy: "structural", measuredTotal: null,
     });
 
+    // Free/local deterministic engine requires no cloud provider key.
+    if (reqProvider === "local" || model === "promptplus-engine" || model === "local") {
+      const localEnhancedText = executeLoopEngineering(text, { maxCycles: level === "quick" ? 1 : 3 }).finalPrompt;
+      return jsonResponse(
+        {
+          data: {
+            promptId: promptId || "algorithmic",
+            enhanced: localEnhancedText,
+            score: structuralPair(localEnhancedText),
+            source: "engine",
+            sourceLabel: "Deterministic engine · no model ran",
+            provider: "engine",
+            model: "promptplus-engine",
+            tokensIn: 0,
+            tokensOut: 0,
+            latencyMs: Date.now() - startTime,
+          },
+        },
+        { requestId }
+      );
+    }
+
+    const catalogModel = resolveModelReference(model);
     let targetProvider: "openai" | "anthropic" | "openrouter" | "google" | "nvidia";
     if (reqProvider === "nvidia" || reqProvider === "openrouter" || reqProvider === "anthropic" || reqProvider === "google" || reqProvider === "openai") {
       targetProvider = reqProvider;
+    } else if (catalogModel) {
+      targetProvider = catalogModel.provider;
     } else if (model?.startsWith("meta/") || model?.startsWith("nvidia/") || model?.startsWith("google/gemma") || model?.startsWith("mistralai/mistral-7b")) {
       targetProvider = "nvidia";
     } else if (model?.includes("claude")) {
@@ -71,16 +97,16 @@ export const POST = withAuth(
     }
 
     // STRICT USER API KEY ENFORCEMENT:
-    // If the user has no valid key for the selected model's provider, stop. Falling back to a
-    // different provider's key would send a foreign key with a model that provider cannot serve.
+    // If the user has no valid key for the selected model's provider, reject as locked.
     if (!apiKey) {
       return jsonResponse(
         {
-          error: `No ${targetProvider} API key found. Add one in Settings → API Keys to enhance with this model.`,
-          code: "API_KEY_REQUIRED",
+          error: `This model is locked. Add a ${providerLabel(targetProvider)} API key in Settings to unlock it.`,
+          code: "model_locked",
           provider: targetProvider,
+          actionPath: `/dashboard/settings?tab=api-keys&provider=${targetProvider}`,
         },
-        { status: 402, requestId }
+        { status: 403, requestId }
       );
     }
 
