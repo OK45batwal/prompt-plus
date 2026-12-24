@@ -31,7 +31,7 @@ if (!configuredSecret && process.env.NODE_ENV !== "test") {
 process.env.AUTH_SECRET = secret;
 process.env.NEXTAUTH_SECRET = secret;
 
-export const authConfig: NextAuthConfig = {
+const authConfig: NextAuthConfig = {
   trustHost: true,
   secret,
   pages: {

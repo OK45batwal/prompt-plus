@@ -35,7 +35,7 @@ function configuredAppOrigins(): string[] {
 /**
  * Checks whether an Origin header is permitted to access extension API endpoints.
  */
-export function isAllowedExtensionOrigin(origin: string | null | undefined): origin is string {
+function isAllowedExtensionOrigin(origin: string | null | undefined): origin is string {
   if (!origin) return false;
 
   let parsed: URL;

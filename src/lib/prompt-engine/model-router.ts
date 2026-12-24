@@ -1,6 +1,6 @@
 import { ModelProfile, TaskType } from "./types";
 
-export const MODEL_REGISTRY: Record<string, ModelProfile> = {
+const MODEL_REGISTRY: Record<string, ModelProfile> = {
   "gpt-5": {
     provider: "openai",
     model: "gpt-5",

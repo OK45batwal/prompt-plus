@@ -7,7 +7,7 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
-export class LruCache<T = unknown> {
+class LruCache<T = unknown> {
   private cache = new Map<string, CacheEntry<T>>();
   private readonly maxEntries: number;
   private readonly defaultTtlMs: number;

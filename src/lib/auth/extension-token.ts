@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { verifySessionAccount, sessionCheckMessage } from "@/lib/auth/account";
 
-export const EXTENSION_TOKEN_DOMAIN = "promptplus-extension-v1";
-export const EXTENSION_TOKEN_SCOPE = "extension" as const;
-export const DEFAULT_EXTENSION_TOKEN_TTL_SECONDS = 3600;
+const EXTENSION_TOKEN_DOMAIN = "promptplus-extension-v1";
+const EXTENSION_TOKEN_SCOPE = "extension" as const;
+const DEFAULT_EXTENSION_TOKEN_TTL_SECONDS = 3600;
 
 export interface ExtensionTokenPayload {
   sub: string;
@@ -164,7 +164,7 @@ export function verifyExtensionToken(token: string): VerifyExtensionTokenResult 
 /**
  * Extracts a Bearer token from the Authorization header if present.
  */
-export function extractBearerToken(request: Request): string | null {
+function extractBearerToken(request: Request): string | null {
   const authHeader = request.headers.get("authorization");
   if (!authHeader) return null;
   const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());

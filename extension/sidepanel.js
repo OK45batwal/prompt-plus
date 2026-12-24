@@ -399,20 +399,6 @@ document.addEventListener("DOMContentLoaded", () => {
     pill.addEventListener("click", () => setTone(pill.getAttribute("data-tone") || "human"));
   });
 
-  function checkOnDeviceSupport() {
-    const lm = globalThis.LanguageModel || globalThis.ai?.languageModel;
-    if (!lm) return Promise.resolve("unavailable");
-    if (typeof lm.capabilities === "function") {
-      return lm.capabilities()
-        .then((c) => (c?.available === "readily" ? "available" : c?.available === "after-download" ? "downloading" : "unavailable"))
-        .catch(() => "unavailable");
-    }
-    if (typeof lm.availability === "function") {
-      return lm.availability().catch(() => "unavailable");
-    }
-    return Promise.resolve("unavailable");
-  }
-
   function setMode(mode, persist = true) {
     currentMode = mode === "api" ? "api" : "device";
     [

@@ -5,7 +5,7 @@ function stripHtml(input: string): string {
   return input.replace(/<[^>]*>/g, "");
 }
 
-export const emailSchema = z
+const emailSchema = z
   .string()
   .min(1)
   .max(255)
