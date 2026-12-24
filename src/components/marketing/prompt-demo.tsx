@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Sparkles, Zap, Copy, Check, Terminal, Cpu, Database, FileCode, ArrowRight, Layers, SlidersHorizontal } from "lucide-react";
 import { estimateTokenCount, calculateCostEstimates } from "@/lib/token-calculator";
-import { checkDeviceAvailability, enhanceWithDevice } from "@/lib/llm/device-ai";
+import { checkDeviceAvailability, enhanceWithDeviceOrFallback } from "@/lib/llm/device-ai";
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
@@ -140,6 +140,7 @@ export function PromptDemo() {
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<string>("");
   const [deviceStatus, setDeviceStatus] = useState<"checking" | "available" | "downloading" | "unavailable">("checking");
+  const [loadProgress, setLoadProgress] = useState<string | null>(null);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presetTablistRef = useRef<HTMLDivElement | null>(null);
   const presetButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -218,19 +219,32 @@ export function PromptDemo() {
     if (!activeRaw.trim()) return;
     setIsEnhancing(true);
     setError(null);
+    setLoadProgress(null);
     setCustomEnhanced("");
     try {
-      // 1. Prefer on-device Gemini Nano when available in this browser
+      // 1. Prefer on-device AI (Chrome Gemini Nano or universal WebGPU/WASM) when available
       const availability = deviceStatus === "checking" ? await checkDeviceAvailability() : deviceStatus;
       if (availability !== deviceStatus) {
         setDeviceStatus(availability);
       }
       if (availability === "available") {
         try {
-          const nanoOutput = await enhanceWithDevice({ text: activeRaw, level: "deep" });
-          if (nanoOutput && nanoOutput.trim().length > 0) {
-            setSource("On-device Gemini Nano · Runs locally in your browser");
-            setCustomEnhanced(nanoOutput);
+          const deviceResult = await enhanceWithDeviceOrFallback({
+            text: activeRaw,
+            level: "deep",
+            onProgress: (pct, status) => {
+              if (pct > 0 && pct < 100) {
+                setLoadProgress(`Loading on-device model (${pct}%)...`);
+              } else if (status && status !== "Ready") {
+                setLoadProgress(status);
+              } else {
+                setLoadProgress(null);
+              }
+            },
+          });
+          if (deviceResult.enhancedText && deviceResult.enhancedText.trim().length > 0) {
+            setSource(`${deviceResult.engineName} · Runs locally in your browser`);
+            setCustomEnhanced(deviceResult.enhancedText);
             return;
           }
         } catch {
@@ -286,6 +300,7 @@ export function PromptDemo() {
       setError(err instanceof Error ? err.message : "Connection failed. Please try again.");
     } finally {
       setIsEnhancing(false);
+      setLoadProgress(null);
     }
   };
 
@@ -423,7 +438,7 @@ export function PromptDemo() {
                 }`}
               >
                 <Sparkles className={`h-3.5 w-3.5 ${isEnhancing ? "animate-spin" : ""}`} />
-                <span>{isEnhancing ? "Compiling Structure…" : "Enhance Prompt"}</span>
+                <span>{isEnhancing ? loadProgress || "Compiling Structure…" : "Enhance Prompt"}</span>
               </button>
 
               {isCustomMode && (
@@ -451,7 +466,7 @@ export function PromptDemo() {
             </span>
             <span>
               {deviceStatus === "available"
-                ? "On-device Gemini Nano"
+                ? "On-device AI ready"
                 : paidCosts.length > 0
                 ? `Est. $${cheapest.toFixed(5)}/run`
                 : "Prompt+ Live Demo"}
@@ -572,7 +587,7 @@ export function PromptDemo() {
                     ? "border-primary bg-primary/5 animate-pulse"
                     : "border-primary/20 bg-muted/20"
                 }`}>
-                  {activeEnhanced || (isEnhancing ? "Compiling prompt structure…" : "Enter a prompt and click Enhance.")}
+                  {activeEnhanced || (isEnhancing ? loadProgress || "Compiling prompt structure…" : "Enter a prompt and click Enhance.")}
                 </pre>
               </div>
             )}
@@ -651,10 +666,10 @@ export function PromptDemo() {
               {customEnhanced
                 ? source
                 : deviceStatus === "available"
-                ? "On-device Gemini Nano ready"
+                ? "On-device AI ready (Nano / WebGPU / WASM)"
                 : deviceStatus === "downloading"
                 ? "Gemini Nano downloading · Cloud demo available"
-                : "Prompt+ Live Demo · Nano or Cloud ready"}
+                : "Prompt+ Live Demo · Cloud ready"}
             </span>
             <span className="font-mono-zero text-[11px]">
               ~{enhancedTokens} output tokens

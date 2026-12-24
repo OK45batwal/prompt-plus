@@ -1,7 +1,9 @@
 import { EnhanceLevel, sanitizeUserInput, detectImplicitTone, cleanMasterPromptOutput } from "./meta-prompt";
 
 export const NANO_UNAVAILABLE_MESSAGE =
-  "On-device Gemini Nano is unavailable in this browser. Enable Chrome Built-in AI or connect a Cloud API key in Settings.";
+  "On-device AI is unavailable in this browser. Enable Chrome Built-in AI, use a WebAssembly-capable browser, or connect a Cloud API key in Settings.";
+
+export const UNIVERSAL_MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
 
 export interface LanguageModelSession {
   prompt(input: string): Promise<string>;
@@ -38,17 +40,26 @@ export interface DeviceEnhanceOptions {
   length?: string;
   tokenSaver?: boolean;
   level?: EnhanceLevel;
+  onProgress?: (pct: number, status: string) => void;
 }
 
 export interface DeviceEnhanceResult {
   enhancedText: string;
-  source: "nano";
+  source: "nano" | "webgpu";
   engineName: string;
   latencyMs: number;
   fallback: false;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+interface UniversalGeneratorHandle {
+  generator: (messages: LanguageModelInitialPrompt[], opts?: Record<string, unknown>) => Promise<unknown>;
+  hasWebGPU: boolean;
+}
+
+let universalGeneratorPromise: Promise<UniversalGeneratorHandle> | null = null;
+let activeProgressCallback: DeviceEnhanceOptions["onProgress"] | undefined;
+
 /**
  * Resolve the browser's Chrome Built-in AI (Gemini Nano) interface.
  * Prefers the standard global `LanguageModel` API and falls back to legacy `window.ai.languageModel`.
@@ -61,7 +72,15 @@ export function getLanguageModel(): ResolvedLanguageModel | null {
   return null;
 }
 
-export async function checkDeviceAvailability(): Promise<"available" | "unavailable" | "downloading"> {
+function detectWebGPU(): boolean {
+  return typeof navigator !== "undefined" && "gpu" in navigator && Boolean((navigator as any).gpu);
+}
+
+function hasUniversalRuntime(): boolean {
+  return typeof window !== "undefined" && typeof WebAssembly !== "undefined";
+}
+
+async function checkNanoAvailability(): Promise<"available" | "unavailable" | "downloading"> {
   const resolved = getLanguageModel();
   if (!resolved) return "unavailable";
   const { api } = resolved;
@@ -79,6 +98,14 @@ export async function checkDeviceAvailability(): Promise<"available" | "unavaila
   } catch {
     return "unavailable";
   }
+}
+
+export async function checkDeviceAvailability(): Promise<"available" | "unavailable" | "downloading"> {
+  const nanoAvailability = await checkNanoAvailability();
+  if (nanoAvailability === "available") return "available";
+  if (nanoAvailability === "downloading") return "downloading";
+  if (hasUniversalRuntime()) return "available";
+  return "unavailable";
 }
 
 /**
@@ -179,26 +206,10 @@ async function createNanoSession(
     : new Error("Failed to create on-device Gemini Nano session.");
 }
 
-/**
- * Execute enhancement directly using Chrome Gemini Nano on-device AI.
- * Throws a clear error when Gemini Nano is unavailable or generation fails.
- */
-export async function enhanceWithDevice(options: DeviceEnhanceOptions): Promise<string> {
-  const resolved = getLanguageModel();
-  if (!resolved) {
-    throw new Error(NANO_UNAVAILABLE_MESSAGE);
-  }
-
-  const availability = await checkDeviceAvailability();
-  if (availability === "downloading") {
-    throw new Error(
-      "On-device Gemini Nano is currently downloading. Wait for the download to finish or connect a Cloud API key in Settings."
-    );
-  }
-  if (availability !== "available") {
-    throw new Error(NANO_UNAVAILABLE_MESSAGE);
-  }
-
+async function runNanoEnhance(
+  resolved: ResolvedLanguageModel,
+  options: DeviceEnhanceOptions
+): Promise<string> {
   const { systemPrompt, userPrompt } = buildNanoGeminiPrompt(options);
   const { session, systemPromptSetInCreate } = await createNanoSession(resolved, systemPrompt);
 
@@ -217,21 +228,149 @@ export async function enhanceWithDevice(options: DeviceEnhanceOptions): Promise<
   }
 }
 
+function getUniversalGenerator(): Promise<UniversalGeneratorHandle> {
+  if (!universalGeneratorPromise) {
+    universalGeneratorPromise = (async () => {
+      const { pipeline } = await import("@huggingface/transformers");
+      const hasWebGPU = detectWebGPU();
+      const device: "webgpu" | "wasm" = hasWebGPU ? "webgpu" : "wasm";
+      const generator = await pipeline("text-generation", UNIVERSAL_MODEL_ID, {
+        device,
+        dtype: "q4",
+        progress_callback: (info: any) => {
+          const cb = activeProgressCallback;
+          if (!cb) return;
+          const rawPct =
+            typeof info?.progress === "number"
+              ? info.progress
+              : typeof info?.loaded === "number" && typeof info?.total === "number" && info.total > 0
+                ? (info.loaded / info.total) * 100
+                : undefined;
+          const pct = rawPct !== undefined ? Math.max(0, Math.min(100, Math.round(rawPct))) : 0;
+          const status =
+            typeof info?.status === "string"
+              ? info.status
+              : typeof info?.file === "string"
+                ? `Loading ${info.file}`
+                : "Loading on-device model...";
+          cb(pct, status);
+        },
+      });
+      return {
+        generator: generator as unknown as UniversalGeneratorHandle["generator"],
+        hasWebGPU,
+      };
+    })().catch((err) => {
+      universalGeneratorPromise = null;
+      throw err;
+    });
+  }
+  return universalGeneratorPromise;
+}
+
+function extractGeneratedText(output: unknown): string {
+  const first = Array.isArray(output) ? output[0] : output;
+  const generated = (first as any)?.generated_text;
+  if (typeof generated === "string") return generated;
+  if (Array.isArray(generated)) {
+    for (let i = generated.length - 1; i >= 0; i--) {
+      const msg = generated[i];
+      if (msg && typeof msg.content === "string" && msg.role === "assistant") {
+        return msg.content;
+      }
+    }
+    const last = generated[generated.length - 1];
+    if (last && typeof last.content === "string") return last.content;
+  }
+  return "";
+}
+
+async function runUniversalEnhance(
+  options: DeviceEnhanceOptions
+): Promise<{ enhancedText: string; engineName: string }> {
+  if (options.onProgress) {
+    activeProgressCallback = options.onProgress;
+  }
+  try {
+    const { generator, hasWebGPU } = await getUniversalGenerator();
+    options.onProgress?.(100, "Ready");
+    const { systemPrompt, userPrompt } = buildNanoGeminiPrompt(options);
+    const messages: LanguageModelInitialPrompt[] = [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ];
+    const output = await generator(messages, {
+      max_new_tokens: options.tokenSaver ? 320 : 512,
+      do_sample: false,
+      return_full_text: false,
+    });
+    const rawResult = extractGeneratedText(output);
+    const cleaned = cleanMasterPromptOutput(rawResult).trim();
+    if (!cleaned) {
+      throw new Error(
+        "On-device AI returned an empty response. Try again or connect a Cloud API key in Settings."
+      );
+    }
+    return {
+      enhancedText: cleaned,
+      engineName: hasWebGPU ? "On-device AI (WebGPU)" : "On-device AI (WASM)",
+    };
+  } finally {
+    if (activeProgressCallback === options.onProgress) {
+      activeProgressCallback = undefined;
+    }
+  }
+}
+
 /**
- * Compatibility wrapper around `enhanceWithDevice` that returns a typed metadata result.
+ * Execute enhancement directly using Chrome Gemini Nano (Tier 1) or the
+ * universal WebGPU/WASM @huggingface/transformers fallback (Tier 2).
  * Never falls back to a local deterministic engine.
  */
 export async function enhanceWithDeviceOrFallback(
   options: DeviceEnhanceOptions
 ): Promise<DeviceEnhanceResult> {
   const startTime = Date.now();
-  const enhancedText = await enhanceWithDevice(options);
+  const resolved = getLanguageModel();
 
-  return {
-    enhancedText,
-    source: "nano",
-    engineName: "Gemini Nano (On-Device)",
-    latencyMs: Math.max(1, Date.now() - startTime),
-    fallback: false,
-  };
+  if (resolved) {
+    const nanoAvailability = await checkNanoAvailability();
+    if (nanoAvailability === "downloading") {
+      throw new Error(
+        "On-device Gemini Nano is currently downloading. Wait for the download to finish or connect a Cloud API key in Settings."
+      );
+    }
+    if (nanoAvailability === "available") {
+      const enhancedText = await runNanoEnhance(resolved, options);
+      return {
+        enhancedText,
+        source: "nano",
+        engineName: "On-device Gemini Nano",
+        latencyMs: Math.max(1, Date.now() - startTime),
+        fallback: false,
+      };
+    }
+  }
+
+  if (hasUniversalRuntime()) {
+    const { enhancedText, engineName } = await runUniversalEnhance(options);
+    return {
+      enhancedText,
+      source: "webgpu",
+      engineName,
+      latencyMs: Math.max(1, Date.now() - startTime),
+      fallback: false,
+    };
+  }
+
+  throw new Error(NANO_UNAVAILABLE_MESSAGE);
+}
+
+/**
+ * Execute enhancement directly using on-device AI and return the enhanced prompt string.
+ * Throws a clear error when no on-device runtime is available or generation fails.
+ */
+export async function enhanceWithDevice(options: DeviceEnhanceOptions): Promise<string> {
+  const result = await enhanceWithDeviceOrFallback(options);
+  return result.enhancedText;
 }

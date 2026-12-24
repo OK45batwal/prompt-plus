@@ -52,8 +52,8 @@ const sections = [
     title: "4. On-Device vs. Cloud API Processing",
     body: [
       "Prompt+ provides two distinct architectural execution modes with different data paths:",
-      "· On-Device Mode (Gemini Nano): Executes 100% locally inside your Google Chrome runtime. Your prompt text, system instructions, and generated output never traverse any network socket or cloud server.",
-      "· Cloud API Mode: Transmits prompt text over TLS 1.3 to our edge proxies solely to request inference from your chosen provider (OpenAI, Anthropic, Google, or DeepSeek) or our deterministic engine. Content is processed in-flight and not retained for model training.",
+      "· On-Device Mode (Gemini Nano & WebGPU/WASM): Executes 100% locally inside your browser using Chrome Built-in AI (Gemini Nano) or an in-browser WebGPU/WASM model across any modern browser (Brave, Firefox, Safari, Edge, Chrome). After a one-time model download in WebGPU/WASM mode, your prompt text, system instructions, and generated output never leave your device.",
+      "· BYOK Cloud API Mode: Transmits prompt text over TLS 1.3 to our edge proxies solely to request inference from your chosen provider (OpenAI, Anthropic, Google, or DeepSeek) using your own connected API key. Content is processed in-flight and not retained for model training.",
     ],
   },
   {
@@ -152,7 +152,7 @@ export default function PrivacyPage() {
             <div className="p-4 rounded-2xl border border-border bg-card shadow-xs space-y-1.5">
               <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 text-xs font-semibold">
                 <Cpu className="h-4 w-4" />
-                <span>Local-First Nano Mode</span>
+                <span>Local-First On-Device AI</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Enhance prompts entirely on-device with zero cloud server communication.
@@ -204,7 +204,7 @@ export default function PrivacyPage() {
                     <td className="py-3 px-3 text-right text-muted-foreground">Until account deletion</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-3 font-sans font-medium text-foreground">On-Device Prompts (Nano)</td>
+                    <td className="py-3 px-3 font-sans font-medium text-foreground">On-Device Prompts (Nano / WebGPU)</td>
                     <td className="py-3 px-3 text-emerald-700 dark:text-emerald-400">Browser Device Only</td>
                     <td className="py-3 px-3 text-muted-foreground">Sandbox Isolated</td>
                     <td className="py-3 px-3 text-emerald-700 dark:text-emerald-400">Never (0%)</td>

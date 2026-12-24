@@ -1,7 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+const mockPipeline = vi.fn();
+
+vi.mock("@huggingface/transformers", () => ({
+  pipeline: (...args: any[]) => mockPipeline(...args),
+}));
+
 import {
   NANO_UNAVAILABLE_MESSAGE,
+  UNIVERSAL_MODEL_ID,
   buildNanoGeminiPrompt,
   checkDeviceAvailability,
   enhanceWithDevice,
@@ -9,11 +17,14 @@ import {
   getLanguageModel,
 } from "@/lib/llm/device-ai";
 
-describe("Gemini Nano on-device AI", () => {
+describe("On-device AI (Gemini Nano + Universal WebGPU/WASM)", () => {
   const originalWindow = globalThis.window;
+  const originalWebAssembly = globalThis.WebAssembly;
+  const originalNavigator = globalThis.navigator;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPipeline.mockReset();
   });
 
   afterEach(() => {
@@ -21,6 +32,22 @@ describe("Gemini Nano on-device AI", () => {
       delete (globalThis as any).window;
     } else {
       globalThis.window = originalWindow;
+    }
+
+    if (originalWebAssembly === undefined) {
+      delete (globalThis as any).WebAssembly;
+    } else {
+      (globalThis as any).WebAssembly = originalWebAssembly;
+    }
+
+    if (originalNavigator === undefined) {
+      delete (globalThis as any).navigator;
+    } else {
+      Object.defineProperty(globalThis, "navigator", {
+        value: originalNavigator,
+        configurable: true,
+        writable: true,
+      });
     }
   });
 
@@ -64,9 +91,10 @@ describe("Gemini Nano on-device AI", () => {
     expect(getLanguageModel()).toEqual({ api: legacyLM, variant: "legacy" });
   });
 
-  it("throws an honest unavailable error when window is undefined or lacks Gemini Nano", async () => {
+  it("throws an honest unavailable error when window or WebAssembly is unavailable", async () => {
     delete (globalThis as any).window;
 
+    expect(await checkDeviceAvailability()).toBe("unavailable");
     await expect(
       enhanceWithDevice({ text: "Draft a release announcement" })
     ).rejects.toThrow(NANO_UNAVAILABLE_MESSAGE);
@@ -81,7 +109,9 @@ describe("Gemini Nano on-device AI", () => {
         create: vi.fn(),
       },
     };
+    delete (globalThis as any).WebAssembly;
 
+    expect(await checkDeviceAvailability()).toBe("unavailable");
     await expect(
       enhanceWithDevice({ text: "Draft a release announcement" })
     ).rejects.toThrow(NANO_UNAVAILABLE_MESSAGE);
@@ -140,7 +170,7 @@ describe("Gemini Nano on-device AI", () => {
     expect(mockPrompt).toHaveBeenCalledWith(expect.stringContaining("TypeScript fibonacci function"));
     expect(result.source).toBe("nano");
     expect(result.fallback).toBe(false);
-    expect(result.engineName).toBe("Gemini Nano (On-Device)");
+    expect(result.engineName).toBe("On-device Gemini Nano");
     expect(result.enhancedText).not.toContain("Here is your optimized prompt:");
     expect(result.enhancedText).toContain("senior TypeScript engineer");
     expect(mockDestroy).toHaveBeenCalledTimes(1);
@@ -244,7 +274,7 @@ describe("Gemini Nano on-device AI", () => {
     expect(mockDestroy).toHaveBeenCalledTimes(1);
   });
 
-  it("destroys the session and propagates the error when generation fails", async () => {
+  it("destroys the session and propagates the error when Tier 1 generation fails", async () => {
     const mockPrompt = vi.fn().mockRejectedValue(new Error("GPU context lost / OOM"));
     const mockDestroy = vi.fn();
     const mockCreate = vi.fn().mockResolvedValue({
@@ -266,7 +296,7 @@ describe("Gemini Nano on-device AI", () => {
     expect(mockDestroy).toHaveBeenCalledTimes(1);
   });
 
-  it("checks availability with both capabilities() and availability() signatures", async () => {
+  it("checks availability with Nano capabilities(), availability(), and universal WebAssembly fallback", async () => {
     (globalThis as any).window = {
       ai: {
         languageModel: {
@@ -284,5 +314,150 @@ describe("Gemini Nano on-device AI", () => {
     };
 
     expect(await checkDeviceAvailability()).toBe("available");
+
+    (globalThis as any).window = {};
+    expect(await checkDeviceAvailability()).toBe("available");
+  });
+
+  it("falls back to @huggingface/transformers with WebGPU when Nano is unavailable and caches singleton", async () => {
+    vi.resetModules();
+    const mod = await import("@/lib/llm/device-ai");
+
+    (globalThis as any).window = {};
+    Object.defineProperty(globalThis, "navigator", {
+      value: { gpu: {} },
+      configurable: true,
+      writable: true,
+    });
+
+    const mockGenerator = vi.fn().mockResolvedValue([
+      {
+        generated_text: [
+          { role: "system", content: "sys" },
+          { role: "user", content: "usr" },
+          {
+            role: "assistant",
+            content:
+              "Here is your optimized prompt:\n\nAct as a principal frontend engineer and build an accessible keyboard-navigable command palette.",
+          },
+        ],
+      },
+    ]);
+
+    mockPipeline.mockImplementation(async (_task: string, _model: string, opts: any) => {
+      opts.progress_callback?.({ status: "downloading", progress: 42 });
+      opts.progress_callback?.({ status: "ready", progress: 100 });
+      return mockGenerator;
+    });
+
+    const progressUpdates: Array<[number, string]> = [];
+    const result1 = await mod.enhanceWithDeviceOrFallback({
+      text: "build a command palette",
+      onProgress: (pct, status) => progressUpdates.push([pct, status]),
+    });
+
+    expect(mockPipeline).toHaveBeenCalledTimes(1);
+    expect(mockPipeline).toHaveBeenCalledWith(
+      "text-generation",
+      UNIVERSAL_MODEL_ID,
+      expect.objectContaining({
+        device: "webgpu",
+        dtype: "q4",
+        progress_callback: expect.any(Function),
+      })
+    );
+    expect(progressUpdates).toContainEqual([42, "downloading"]);
+    expect(progressUpdates).toContainEqual([100, "Ready"]);
+    expect(result1.source).toBe("webgpu");
+    expect(result1.engineName).toBe("On-device AI (WebGPU)");
+    expect(result1.fallback).toBe(false);
+    expect(result1.enhancedText).not.toContain("Here is your optimized prompt:");
+    expect(result1.enhancedText).toContain("command palette");
+
+    // Second call reuses the cached singleton pipeline
+    const result2 = await mod.enhanceWithDeviceOrFallback({
+      text: "build a toast notification system",
+    });
+    expect(mockPipeline).toHaveBeenCalledTimes(1);
+    expect(mockGenerator).toHaveBeenCalledTimes(2);
+    expect(result2.source).toBe("webgpu");
+  });
+
+  it("uses WASM device when navigator.gpu is absent and handles string generated_text", async () => {
+    vi.resetModules();
+    const mod = await import("@/lib/llm/device-ai");
+
+    (globalThis as any).window = {};
+    Object.defineProperty(globalThis, "navigator", {
+      value: {},
+      configurable: true,
+      writable: true,
+    });
+
+    const mockGenerator = vi.fn().mockResolvedValue([
+      {
+        generated_text:
+          "Act as a technical editor and tighten this architecture proposal for executive clarity.",
+      },
+    ]);
+    mockPipeline.mockResolvedValue(mockGenerator);
+
+    const result = await mod.enhanceWithDeviceOrFallback({
+      text: "Tighten architecture proposal",
+      tokenSaver: true,
+    });
+
+    expect(mockPipeline).toHaveBeenCalledWith(
+      "text-generation",
+      UNIVERSAL_MODEL_ID,
+      expect.objectContaining({
+        device: "wasm",
+        dtype: "q4",
+      })
+    );
+    expect(result.source).toBe("webgpu");
+    expect(result.engineName).toBe("On-device AI (WASM)");
+    expect(result.enhancedText).toContain("architecture proposal");
+    expect(mockGenerator).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ role: "system" }),
+        expect.objectContaining({ role: "user" }),
+      ]),
+      expect.objectContaining({
+        max_new_tokens: 320,
+        do_sample: false,
+        return_full_text: false,
+      })
+    );
+  });
+
+  it("resets cached singleton promise if Tier 2 model loading fails", async () => {
+    vi.resetModules();
+    const mod = await import("@/lib/llm/device-ai");
+
+    (globalThis as any).window = {};
+    Object.defineProperty(globalThis, "navigator", {
+      value: {},
+      configurable: true,
+      writable: true,
+    });
+
+    mockPipeline.mockRejectedValueOnce(new Error("Model download failed"));
+
+    await expect(
+      mod.enhanceWithDevice({ text: "Summarize API changelog" })
+    ).rejects.toThrow("Model download failed");
+
+    const mockGenerator = vi.fn().mockResolvedValue([
+      {
+        generated_text:
+          "Act as a developer advocate and summarize the API changelog clearly.",
+      },
+    ]);
+    mockPipeline.mockResolvedValueOnce(mockGenerator);
+
+    const enhanced = await mod.enhanceWithDevice({ text: "Summarize API changelog" });
+    expect(mockPipeline).toHaveBeenCalledTimes(2);
+    expect(enhanced).toContain("developer advocate");
   });
 });

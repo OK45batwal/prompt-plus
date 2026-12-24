@@ -194,7 +194,7 @@ Diagnose query latency across an append-heavy \`audit_logs\` table and design an
 const faqs = [
   {
     q: "Is Prompt+ free to use?",
-    a: "Yes. There is no paywall and no credit card required. You can enhance prompts for free using Chrome's on-device Gemini Nano directly in your browser, or connect BYOK Cloud models using your own provider API keys.",
+    a: "Yes. There is no paywall and no credit card required. You can enhance prompts for free using on-device AI directly in any modern browser (Chrome Gemini Nano or in-browser WebGPU/WASM in Brave, Firefox, Safari, and Edge), or connect BYOK Cloud models using your own provider API keys.",
   },
   {
     q: "Do I need to sign up to enhance prompts?",
@@ -202,7 +202,7 @@ const faqs = [
   },
   {
     q: "How does On-Device AI work?",
-    a: "Chrome 138+ includes built-in Gemini Nano inference capabilities. When selected, the model runs directly inside your browser process using local hardware, meaning your prompt never leaves your computer.",
+    a: "When Chrome Built-in AI (Gemini Nano) is available, Prompt+ runs directly inside Chrome using local hardware. In any other modern browser (Brave, Firefox, Safari, Edge, or Chrome without flags), Prompt+ runs a compact open-weight model locally in your browser via WebGPU or WebAssembly (WASM). After a one-time download, your prompt never leaves your computer.",
   },
   {
     q: "Which chat platforms and models does Prompt+ support?",
@@ -297,7 +297,7 @@ export default function LandingPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-primary shrink-0" />
-                  <span>On-Device Nano Support</span>
+                  <span>On-Device AI (Any Browser)</span>
                 </div>
               </div>
             </div>
@@ -654,7 +654,7 @@ export default function LandingPage() {
             <div className="rounded-xl border border-border/80 bg-card p-4">
               <h3 className="text-sm font-bold text-foreground">3. Local or custom key</h3>
               <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Run privately with Chrome&apos;s on-device Gemini Nano, or connect your own BYOK Cloud model key.
+                Run privately on-device with Chrome Gemini Nano or in-browser WebGPU/WASM, or connect your own BYOK Cloud model key.
               </p>
             </div>
           </div>

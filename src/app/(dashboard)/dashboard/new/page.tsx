@@ -27,7 +27,7 @@ import {
 import { getSavedContextBlocks, DEFAULT_CONTEXT_BLOCKS, ContextBlock } from "@/lib/context-memory";
 import { estimateTokenCount, calculateCostEstimates } from "@/lib/token-calculator";
 import type { EnhanceLevel } from "@/lib/llm/meta-prompt";
-import { checkDeviceAvailability, enhanceWithDevice } from "@/lib/llm/device-ai";
+import { checkDeviceAvailability, enhanceWithDeviceOrFallback } from "@/lib/llm/device-ai";
 import { useToast } from "@/components/ui/toast";
 import { openAIPlatform } from "@/lib/platform-redirect";
 import { MODELS, DEFAULT_MODEL_ID, getModelById, canIncurProviderCharges, providerLabel } from "@/lib/models";
@@ -108,6 +108,7 @@ interface V2Candidate {
 interface EnhancedResult {
   promptId?: string;
   source: string;
+  engineName?: string;
   model?: string;
   saved?: boolean;
   dimensions?: { clarity: number; specificity: number; structure: number; context: number; actionability: number };
@@ -361,6 +362,7 @@ function PromptBuilderPage() {
   const [paidConsent, setPaidConsent] = useState(false);
   const [runMode, setRunMode] = useState<"nano" | "cloud">("nano");
   const [nanoStatus, setNanoStatus] = useState<"available" | "unavailable" | "downloading" | "checking">("checking");
+  const [deviceLoadStatus, setDeviceLoadStatus] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -401,14 +403,16 @@ function PromptBuilderPage() {
     setIsEnhancing(true);
     setErrorNotice(null);
     setErrorAction(null);
+    setDeviceLoadStatus(null);
     setResult(null);
 
     const fullPrompt = getCombinedPromptWithContext();
 
     try {
       let finalEnhancedText: string | undefined;
-      let enhanceProvider: "nano" | "api" = runMode === "nano" ? "nano" : "api";
-      let actualModelName = runMode === "nano" ? "gemini-nano-ondevice" : selectedModelData?.rawModel || selectedModel;
+      let enhanceProvider: "nano" | "webgpu" | "api" = runMode === "nano" ? "nano" : "api";
+      let actualModelName = runMode === "nano" ? "on-device-ai" : selectedModelData?.rawModel || selectedModel;
+      let engineName: string | undefined;
       let v2Data: EnhancedResult["v2"] | undefined;
 
       const selectedProviderLocked =
@@ -432,24 +436,32 @@ function PromptBuilderPage() {
 
       if (runMode === "nano") {
         try {
-          const nanoText = await enhanceWithDevice({
+          const deviceResult = await enhanceWithDeviceOrFallback({
             text: fullPrompt,
             category: selectedCategory,
             tone: selectedTone,
             length: selectedLength,
             level: enhanceLevel,
+            onProgress: (pct, status) => {
+              if (pct > 0 && pct < 100) {
+                setDeviceLoadStatus(`Loading on-device model (${pct}%)...`);
+              } else if (status && status !== "Ready") {
+                setDeviceLoadStatus(status);
+              } else {
+                setDeviceLoadStatus(null);
+              }
+            },
           });
-          if (!nanoText) {
-            throw new Error("Gemini Nano returned an empty response.");
+          if (!deviceResult.enhancedText) {
+            throw new Error("On-device AI returned an empty response.");
           }
-          finalEnhancedText = nanoText;
-          enhanceProvider = "nano";
-          actualModelName = "gemini-nano-ondevice";
+          finalEnhancedText = deviceResult.enhancedText;
+          enhanceProvider = deviceResult.source;
+          actualModelName = deviceResult.engineName;
+          engineName = deviceResult.engineName;
         } catch (nanoErr) {
-          const reason = nanoErr instanceof Error ? nanoErr.message : "On-device Gemini Nano failed.";
-          setErrorNotice(
-            `${reason} Enable chrome://flags/#prompt-api-for-gemini-nano in Chrome or switch to a Cloud model.`
-          );
+          const reason = nanoErr instanceof Error ? nanoErr.message : "On-device AI failed.";
+          setErrorNotice(`${reason} Try again or switch to a Cloud model.`);
           return;
         }
       } else {
@@ -538,13 +550,14 @@ function PromptBuilderPage() {
           }
         } catch { /* Enhancement remains usable when assessment is unavailable. */ }
       }
-      setResult({ promptId, source: enhanceProvider, model: actualModelName, saved: savedToLibrary, dimensions,
+      setResult({ promptId, source: enhanceProvider, engineName, model: actualModelName, saved: savedToLibrary, dimensions,
         original: { text: fullPrompt, score: originalScore },
         enhanced: { text: finalEnhancedText, score: enhancedScore }, v2: v2Data });
       setResultView("output");
-      if (enhanceProvider === "nano") {
-        setAnnouncement("Enhanced prompt ready. Gemini Nano optimized it on-device.");
-        toast("✨ Enhanced on-device with Gemini Nano. Zero data left your browser.", "success");
+      if (enhanceProvider === "nano" || enhanceProvider === "webgpu") {
+        const displayEngine = engineName || "On-device AI";
+        setAnnouncement(`Enhanced prompt ready. ${displayEngine} optimized it locally.`);
+        toast(`✨ Enhanced with ${displayEngine}. Zero data left your browser.`, "success");
       } else {
         setAnnouncement("Enhanced prompt ready.");
         toast("Enhanced prompt ready.", "success");
@@ -567,6 +580,7 @@ function PromptBuilderPage() {
       setErrorNotice(error instanceof Error ? error.message : "Enhancement failed. Please try again.");
     } finally {
       setIsEnhancing(false);
+      setDeviceLoadStatus(null);
     }
   };
 
@@ -752,7 +766,7 @@ function PromptBuilderPage() {
   const sourceLabel =
     result?.source === "api"
       ? "Cloud model enhancement"
-      : "On-device AI (Gemini Nano)";
+      : result?.engineName || "On-device AI";
 
   return (
     <div className="space-y-6">
@@ -765,7 +779,7 @@ function PromptBuilderPage() {
         actions={
           <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            On-device Gemini Nano · or connect a cloud key
+            On-device AI (any browser) · or connect a cloud key
           </span>
         }
       />
@@ -942,7 +956,7 @@ function PromptBuilderPage() {
             <div role="group" aria-label="Where to run the enhancement" className="space-y-1.5">
               <p className="text-xs font-medium text-muted-foreground">Run with</p>
               <div className="flex gap-1.5">
-                {([["nano", "On-device Gemini Nano"], ["cloud", "Cloud model"]] as const).map(([value, label]) => (
+                {([["nano", "On-device AI"], ["cloud", "Cloud model"]] as const).map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
@@ -959,19 +973,15 @@ function PromptBuilderPage() {
               <div className="text-[11px] text-muted-foreground">
                 {runMode === "nano" ? (
                   nanoStatus === "available" ? (
-                    <span>✨ Ready · Gemini Nano runs privately on-device with zero network calls.</span>
+                    <span>✨ Ready · Runs privately in your browser (Gemini Nano or WebGPU/WASM). First run may download a compact model.</span>
                   ) : nanoStatus === "downloading" ? (
-                    <span>⏳ Downloading · Gemini Nano is downloading in Chrome. Switch to Cloud model to run now.</span>
+                    <span>⏳ Downloading · On-device Gemini Nano is downloading. Switch to Cloud model to run now.</span>
                   ) : nanoStatus === "checking" ? (
-                    <span>Checking Gemini Nano availability in this browser…</span>
+                    <span>Checking on-device AI availability in this browser…</span>
                   ) : (
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span>
-                        Unavailable in this browser. Enable{" "}
-                        <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px]">
-                          chrome://flags/#prompt-api-for-gemini-nano
-                        </code>{" "}
-                        in Chrome.
+                        Unavailable in this browser. Use a WebAssembly-capable browser or connect a Cloud API key.
                       </span>
                       <button
                         type="button"
@@ -1115,7 +1125,7 @@ function PromptBuilderPage() {
             }`}
           >
             {isEnhancing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {isEnhancing ? "Enhancing…" : "Enhance prompt"}
+            {isEnhancing ? deviceLoadStatus || "Enhancing…" : "Enhance prompt"}
           </button>
 
           {result && !isEnhancing && (
@@ -1145,8 +1155,12 @@ function PromptBuilderPage() {
           {isEnhancing && (
             <div className="rounded-xl border border-border p-6 text-center sm:p-8">
               <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-primary" />
-              <h3 className="text-sm font-medium">Enhancing your prompt…</h3>
-              <p className="mt-1 text-xs text-muted-foreground">Preserving your intent and refining the structure</p>
+              <h3 className="text-sm font-medium">{deviceLoadStatus || "Enhancing your prompt…"}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {deviceLoadStatus
+                  ? "First-time setup caches the model locally in your browser."
+                  : "Preserving your intent and refining the structure"}
+              </p>
             </div>
           )}
 
