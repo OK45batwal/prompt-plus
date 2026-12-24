@@ -54,7 +54,7 @@ export interface DeviceEnhanceResult {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface UniversalGeneratorHandle {
   generator: (messages: LanguageModelInitialPrompt[], opts?: Record<string, unknown>) => Promise<unknown>;
-  hasWebGPU: boolean;
+  device: "webgpu" | "wasm";
 }
 
 let universalGeneratorPromise: Promise<UniversalGeneratorHandle> | null = null;
@@ -231,34 +231,63 @@ async function runNanoEnhance(
 function getUniversalGenerator(): Promise<UniversalGeneratorHandle> {
   if (!universalGeneratorPromise) {
     universalGeneratorPromise = (async () => {
-      const { pipeline } = await import("@huggingface/transformers");
+      const { pipeline, env } = await import("@huggingface/transformers");
+      if (env?.backends?.onnx?.wasm) {
+        env.backends.onnx.wasm.proxy = false;
+        if (!globalThis.crossOriginIsolated) {
+          env.backends.onnx.wasm.numThreads = 1;
+        }
+      }
+
+      const progress_callback = (info: any) => {
+        const cb = activeProgressCallback;
+        if (!cb) return;
+        const rawPct =
+          typeof info?.progress === "number"
+            ? info.progress
+            : typeof info?.loaded === "number" && typeof info?.total === "number" && info.total > 0
+              ? (info.loaded / info.total) * 100
+              : undefined;
+        const pct = rawPct !== undefined ? Math.max(0, Math.min(100, Math.round(rawPct))) : 0;
+        const status =
+          typeof info?.status === "string"
+            ? info.status
+            : typeof info?.file === "string"
+              ? `Loading ${info.file}`
+              : "Loading on-device model...";
+        cb(pct, status);
+      };
+
       const hasWebGPU = detectWebGPU();
-      const device: "webgpu" | "wasm" = hasWebGPU ? "webgpu" : "wasm";
-      const generator = await pipeline("text-generation", UNIVERSAL_MODEL_ID, {
-        device,
-        dtype: "q4",
-        progress_callback: (info: any) => {
-          const cb = activeProgressCallback;
-          if (!cb) return;
-          const rawPct =
-            typeof info?.progress === "number"
-              ? info.progress
-              : typeof info?.loaded === "number" && typeof info?.total === "number" && info.total > 0
-                ? (info.loaded / info.total) * 100
-                : undefined;
-          const pct = rawPct !== undefined ? Math.max(0, Math.min(100, Math.round(rawPct))) : 0;
-          const status =
-            typeof info?.status === "string"
-              ? info.status
-              : typeof info?.file === "string"
-                ? `Loading ${info.file}`
-                : "Loading on-device model...";
-          cb(pct, status);
-        },
-      });
+      let device: "webgpu" | "wasm" = hasWebGPU ? "webgpu" : "wasm";
+      let generator: unknown;
+
+      if (hasWebGPU) {
+        try {
+          generator = await pipeline("text-generation", UNIVERSAL_MODEL_ID, {
+            device: "webgpu",
+            dtype: "q4",
+            progress_callback,
+          });
+        } catch {
+          device = "wasm";
+          generator = await pipeline("text-generation", UNIVERSAL_MODEL_ID, {
+            device: "wasm",
+            dtype: "q4",
+            progress_callback,
+          });
+        }
+      } else {
+        generator = await pipeline("text-generation", UNIVERSAL_MODEL_ID, {
+          device: "wasm",
+          dtype: "q4",
+          progress_callback,
+        });
+      }
+
       return {
         generator: generator as unknown as UniversalGeneratorHandle["generator"],
-        hasWebGPU,
+        device,
       };
     })().catch((err) => {
       universalGeneratorPromise = null;
@@ -324,7 +353,7 @@ async function runUniversalEnhance(
     activeProgressCallback = options.onProgress;
   }
   try {
-    const { generator, hasWebGPU } = await getUniversalGenerator();
+    const { generator, device } = await getUniversalGenerator();
     options.onProgress?.(100, "Ready");
     const { systemPrompt, userPrompt } = buildNanoGeminiPrompt(options);
     const messages: LanguageModelInitialPrompt[] = [
@@ -348,7 +377,7 @@ async function runUniversalEnhance(
     }
     return {
       enhancedText: cleaned,
-      engineName: hasWebGPU ? "On-device AI (WebGPU)" : "On-device AI (WASM)",
+      engineName: device === "webgpu" ? "On-device AI (WebGPU)" : "On-device AI (WASM)",
     };
   } finally {
     if (activeProgressCallback === options.onProgress) {

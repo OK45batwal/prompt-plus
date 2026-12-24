@@ -2,9 +2,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mockPipeline = vi.fn();
+const mockEnv = {
+  backends: {
+    onnx: {
+      wasm: {
+        proxy: true,
+        numThreads: 4,
+      },
+    },
+  },
+};
 
 vi.mock("@huggingface/transformers", () => ({
   pipeline: (...args: any[]) => mockPipeline(...args),
+  env: mockEnv,
 }));
 
 import {
@@ -520,6 +531,69 @@ describe("On-device AI (Gemini Nano + Universal WebGPU/WASM)", () => {
     });
     expect(mockPipeline).toHaveBeenCalledTimes(1);
     expect(result.source).toBe("webgpu");
+  });
+
+  it("falls back from webgpu to wasm when webgpu pipeline throws a blob/backend error", async () => {
+    vi.resetModules();
+    const mod = await import("@/lib/llm/device-ai");
+
+    mockEnv.backends.onnx.wasm.proxy = true;
+    mockEnv.backends.onnx.wasm.numThreads = 4;
+
+    (globalThis as any).window = {};
+    Object.defineProperty(globalThis, "navigator", {
+      value: { gpu: {} },
+      configurable: true,
+      writable: true,
+    });
+
+    const mockGenerator = vi.fn().mockResolvedValue([
+      {
+        generated_text:
+          "Act as a senior reliability engineer and write a runbook for handling database failovers.",
+      },
+    ]);
+
+    mockPipeline
+      .mockRejectedValueOnce(
+        new Error(
+          "no available backend found. ERR: [webgpu] TypeError: Failed to fetch dynamically imported module: blob:https://prompt-plus-three.vercel.app/1234"
+        )
+      )
+      .mockResolvedValueOnce(mockGenerator);
+
+    const result = await mod.enhanceWithDeviceOrFallback({
+      text: "Write a database failover runbook",
+    });
+
+    expect(mockEnv.backends.onnx.wasm.proxy).toBe(false);
+    if (!globalThis.crossOriginIsolated) {
+      expect(mockEnv.backends.onnx.wasm.numThreads).toBe(1);
+    }
+
+    expect(mockPipeline).toHaveBeenCalledTimes(2);
+    expect(mockPipeline).toHaveBeenNthCalledWith(
+      1,
+      "text-generation",
+      UNIVERSAL_MODEL_ID,
+      expect.objectContaining({
+        device: "webgpu",
+        dtype: "q4",
+      })
+    );
+    expect(mockPipeline).toHaveBeenNthCalledWith(
+      2,
+      "text-generation",
+      UNIVERSAL_MODEL_ID,
+      expect.objectContaining({
+        device: "wasm",
+        dtype: "q4",
+      })
+    );
+    expect(result.source).toBe("webgpu");
+    expect(result.engineName).toBe("On-device AI (WASM)");
+    expect(result.fallback).toBe(false);
+    expect(result.enhancedText).toContain("database failovers");
   });
 
   it.each([
