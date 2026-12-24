@@ -57,7 +57,14 @@ export async function GET(request: NextRequest) {
   const existingIds = new Set(dbTemplates.map((t) => t.id));
   const combined = [...dbTemplates, ...fallback.filter((f) => !existingIds.has(f.id))];
 
-  return jsonResponse({ data: combined });
+  return jsonResponse(
+    { data: combined },
+    {
+      headers: {
+        "Cache-Control": "private, max-age=10, stale-while-revalidate=30",
+      },
+    }
+  );
 }
 
 export const POST = withAuth(async (request: NextRequest) => {

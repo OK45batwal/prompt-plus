@@ -44,7 +44,15 @@ export const GET = withAuth(
     _count: undefined,
   }));
 
-    return jsonResponse({ data, total, page, pageSize, hasMore: offset + pageSize < total }, { requestId });
+    return jsonResponse(
+      { data, total, page, pageSize, hasMore: offset + pageSize < total },
+      {
+        requestId,
+        headers: {
+          "Cache-Control": "private, max-age=10, stale-while-revalidate=30",
+        },
+      }
+    );
   }
 );
 

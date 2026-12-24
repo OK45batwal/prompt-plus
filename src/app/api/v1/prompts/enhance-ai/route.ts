@@ -10,6 +10,12 @@ import { calculateStructuralScore } from "@/lib/scoring";
 import { enhancementCache } from "@/lib/llm/cache";
 import { resolveModelReference, providerLabel } from "@/lib/models";
 
+const LEVEL_MAX_TOKENS = {
+  quick: 500,
+  deep: 850,
+  expert: 1200,
+} as const;
+
 export const maxDuration = 60;
 
 export const POST = withAuth(
@@ -87,7 +93,7 @@ export const POST = withAuth(
       );
     }
 
-    const cacheKey = createLLMCacheKey({ userId, apiKey, provider: targetProvider, text, model, category, tone, length, level });
+    const cacheKey = createLLMCacheKey({ tenantId: userId, provider: targetProvider, model, text, category, tone, length, level });
     const cached = enhancementCache.get(cacheKey);
     if (cached) {
       const cleanCachedText = cleanMasterPromptOutput(cached.enhancedText);
@@ -106,6 +112,7 @@ export const POST = withAuth(
     }
 
     const { metaPrompt, systemInstruction } = buildArchitectMetaPrompt(text, category, tone, length, level);
+    const maxTokens = LEVEL_MAX_TOKENS[level] ?? LEVEL_MAX_TOKENS.deep;
 
     try {
       const response = await callLLM({
@@ -116,17 +123,19 @@ export const POST = withAuth(
         systemPrompt: systemInstruction,
         userPrompt: metaPrompt,
         temperature: 0.7,
-        maxTokens: 1200,
+        maxTokens,
       });
 
       const cleanedOutput = cleanMasterPromptOutput(response.content);
 
-      enhancementCache.set(cacheKey, {
-        enhancedText: cleanedOutput,
-        model: response.model,
-        tokensIn: response.tokensIn,
-        tokensOut: response.tokensOut,
-      });
+      if (cleanedOutput && cleanedOutput.trim().length > 0) {
+        enhancementCache.set(cacheKey, {
+          enhancedText: cleanedOutput,
+          model: response.model,
+          tokensIn: response.tokensIn,
+          tokensOut: response.tokensOut,
+        });
+      }
 
       const latencyMs = Date.now() - startTime;
 

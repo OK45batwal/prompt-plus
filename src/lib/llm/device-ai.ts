@@ -285,6 +285,38 @@ function extractGeneratedText(output: unknown): string {
   return "";
 }
 
+const DEVICE_MAX_NEW_TOKENS: Record<EnhanceLevel, number> = {
+  quick: 256,
+  deep: 420,
+  expert: 600,
+};
+
+/**
+ * Pre-warm the @huggingface/transformers pipeline when Chrome Gemini Nano is not present.
+ * No-op if Gemini Nano is available/downloading, universal runtime is unavailable, or already cached.
+ */
+export async function preloadDeviceModel(
+  onProgress?: (pct: number, status: string) => void
+): Promise<void> {
+  if (!hasUniversalRuntime()) return;
+  if (universalGeneratorPromise) return;
+
+  const nanoAvailability = await checkNanoAvailability();
+  if (nanoAvailability !== "unavailable") return;
+
+  if (onProgress) {
+    activeProgressCallback = onProgress;
+  }
+  try {
+    await getUniversalGenerator();
+    onProgress?.(100, "Ready");
+  } finally {
+    if (activeProgressCallback === onProgress) {
+      activeProgressCallback = undefined;
+    }
+  }
+}
+
 async function runUniversalEnhance(
   options: DeviceEnhanceOptions
 ): Promise<{ enhancedText: string; engineName: string }> {
@@ -299,8 +331,11 @@ async function runUniversalEnhance(
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ];
+    const level: EnhanceLevel = options.level || "deep";
+    const levelTokens = DEVICE_MAX_NEW_TOKENS[level] ?? DEVICE_MAX_NEW_TOKENS.deep;
+    const maxNewTokens = options.tokenSaver ? Math.min(levelTokens, 320) : levelTokens;
     const output = await generator(messages, {
-      max_new_tokens: options.tokenSaver ? 320 : 512,
+      max_new_tokens: maxNewTokens,
       do_sample: false,
       return_full_text: false,
     });

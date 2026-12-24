@@ -27,7 +27,7 @@ import {
 import { getSavedContextBlocks, DEFAULT_CONTEXT_BLOCKS, ContextBlock } from "@/lib/context-memory";
 import { estimateTokenCount, calculateCostEstimates } from "@/lib/token-calculator";
 import type { EnhanceLevel } from "@/lib/llm/meta-prompt";
-import { checkDeviceAvailability, enhanceWithDeviceOrFallback } from "@/lib/llm/device-ai";
+import { checkDeviceAvailability, enhanceWithDeviceOrFallback, preloadDeviceModel } from "@/lib/llm/device-ai";
 import { useToast } from "@/components/ui/toast";
 import { openAIPlatform } from "@/lib/platform-redirect";
 import { MODELS, DEFAULT_MODEL_ID, getModelById, canIncurProviderCharges, providerLabel } from "@/lib/models";
@@ -209,18 +209,18 @@ function PromptBuilderPage() {
 
   useEffect(() => {
     if (!handoffPromptId) return;
-    let isMounted = true;
-    fetch(`/api/v1/prompts/${handoffPromptId}`)
+    const controller = new AbortController();
+    fetch(`/api/v1/prompts/${handoffPromptId}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("not found"))))
       .then((json) => {
         const text = json?.data?.originalText;
-        if (isMounted && typeof text === "string") setPrompt(text);
+        if (!controller.signal.aborted && typeof text === "string") setPrompt(text);
       })
       .catch(() => {
-        if (isMounted) toast("Could not load that saved prompt.", "error");
+        if (!controller.signal.aborted) toast("Could not load that saved prompt.", "error");
       });
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [handoffPromptId, toast]);
 
@@ -365,12 +365,12 @@ function PromptBuilderPage() {
   const [deviceLoadStatus, setDeviceLoadStatus] = useState<string | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     Promise.allSettled([
-      fetch("/api/v1/api-keys").then((res) => (res.ok ? res.json() : null)),
+      fetch("/api/v1/api-keys", { signal: controller.signal }).then((res) => (res.ok ? res.json() : null)),
       checkDeviceAvailability(),
     ]).then(([keysResult, nanoResult]) => {
-      if (!isMounted) return;
+      if (controller.signal.aborted) return;
       if (keysResult.status === "fulfilled" && Array.isArray(keysResult.value?.data)) {
         const keyMap: Record<string, boolean> = {};
         keysResult.value.data.forEach((k: { provider: string; isActive: boolean }) => {
@@ -394,9 +394,17 @@ function PromptBuilderPage() {
       }
     });
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
+
+  const handlePreloadDeviceModel = () => {
+    if (runMode === "nano" && nanoStatus === "available") {
+      void preloadDeviceModel().catch(() => {
+        // Preload is best-effort; handleEnhance surfaces any error.
+      });
+    }
+  };
 
   const handleEnhance = async () => {
     if (!prompt.trim()) return;
@@ -1119,6 +1127,8 @@ function PromptBuilderPage() {
 
           <button
             onClick={handleEnhance}
+            onMouseEnter={handlePreloadDeviceModel}
+            onFocus={handlePreloadDeviceModel}
             disabled={!prompt.trim() || isEnhancing}
             className={`flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               isEnhancing ? "animate-shimmer-sweep cursor-wait opacity-90" : "hover:shadow-md"

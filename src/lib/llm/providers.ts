@@ -160,26 +160,30 @@ export async function callLLM(options: LLMOptions): Promise<LLMResponse> {
   let res: Response | null = null;
   let data: Record<string, unknown> = {};
   let lastErrMessage = "";
+  const maxAttempts = options.maxAttempts ?? 2;
+  const serializedBody = JSON.stringify(body);
 
   // Resilient serverless timeout: 20 seconds max per attempt
-  for (let attempt = 1; attempt <= (options.maxAttempts ?? 2); attempt++) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const controller = new AbortController();
     const attemptTimeout = setTimeout(() => controller.abort(), 20000);
 
     try {
-      res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: controller.signal });
+      res = await fetch(url, { method: "POST", headers, body: serializedBody, signal: controller.signal });
       data = await res.json().catch(() => ({}));
-      clearTimeout(attemptTimeout);
       if (res.ok) break;
       // Read the provider's message before deciding whether to retry, otherwise a
       // rejected 4xx request reports only the HTTP status.
       lastErrMessage = (data as { error?: { message?: string } })?.error?.message || `${provider} API error (${res.status})`;
       if (res.status !== 429 && res.status < 500) break;
-      if (attempt < (options.maxAttempts ?? 2)) await new Promise((r) => setTimeout(r, 500));
+      if (attempt < maxAttempts) await new Promise((r) => setTimeout(r, 500));
     } catch (err: unknown) {
+      const isTimeout = err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
+      lastErrMessage = isTimeout ? "Request timed out after 20s" : `${provider} connection failed`;
+      if (isTimeout) break;
+      if (attempt < maxAttempts) await new Promise((r) => setTimeout(r, 500));
+    } finally {
       clearTimeout(attemptTimeout);
-      lastErrMessage = err instanceof Error && err.name === "AbortError" ? "Request timed out after 20s" : `${provider} connection failed`;
-      if (attempt < (options.maxAttempts ?? 2)) await new Promise((r) => setTimeout(r, 500));
     }
   }
 

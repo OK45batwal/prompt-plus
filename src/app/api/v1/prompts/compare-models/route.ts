@@ -45,17 +45,20 @@ export const POST = withAuth(
       select: { provider: true, apiKeyEnc: true },
     });
 
+    const keyByProvider = new Map<string, string>();
+    for (const row of keyRows) {
+      if (!keyByProvider.has(row.provider)) {
+        try {
+          keyByProvider.set(row.provider, decrypt(row.apiKeyEnc));
+        } catch {
+          // ignore invalid encrypted key
+        }
+      }
+    }
+
     const results = await Promise.allSettled(
       models.map(async ({ provider, model }) => {
-        let apiKey: string | undefined;
-        const keyRow = keyRows.find((k) => k.provider === provider);
-        if (keyRow) {
-          try {
-            apiKey = decrypt(keyRow.apiKeyEnc);
-          } catch {
-            apiKey = undefined;
-          }
-        }
+        const apiKey = keyByProvider.get(provider);
         const resolvedModel = model || defaultModelForProvider(provider);
 
         if (!apiKey) {
@@ -67,7 +70,7 @@ export const POST = withAuth(
         }
 
         const response = await callLLM({
-        tenantId: userId,
+          tenantId: userId,
           provider,
           apiKey,
           model: resolvedModel,

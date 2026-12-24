@@ -73,7 +73,10 @@ export async function GET(request: NextRequest) {
       },
       {
         requestId,
-        headers: corsHeaders,
+        headers: {
+          ...corsHeaders,
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        },
       }
     );
   } catch (error) {

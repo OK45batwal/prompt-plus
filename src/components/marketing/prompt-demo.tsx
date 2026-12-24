@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Sparkles, Zap, Copy, Check, Terminal, Cpu, Database, FileCode, ArrowRight, Layers, SlidersHorizontal } from "lucide-react";
 import { estimateTokenCount, calculateCostEstimates } from "@/lib/token-calculator";
-import { checkDeviceAvailability, enhanceWithDeviceOrFallback } from "@/lib/llm/device-ai";
+import { checkDeviceAvailability, enhanceWithDeviceOrFallback, preloadDeviceModel } from "@/lib/llm/device-ai";
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
@@ -214,6 +214,14 @@ export function PromptDemo() {
   const costs = calculateCostEstimates(activeRaw);
   const paidCosts = costs.filter((c) => c.estimatedCostUSD !== null && c.estimatedCostUSD > 0);
   const cheapest = paidCosts.length > 0 ? Math.min(...paidCosts.map((c) => c.estimatedCostUSD!)) : 0;
+
+  const handlePreloadDeviceModel = () => {
+    if (deviceStatus === "available") {
+      void preloadDeviceModel().catch(() => {
+        // Preload is best-effort; handleEnhanceCustom handles fallback.
+      });
+    }
+  };
 
   const handleEnhanceCustom = async () => {
     if (!activeRaw.trim()) return;
@@ -432,6 +440,8 @@ export function PromptDemo() {
               <button
                 type="button"
                 onClick={handleEnhanceCustom}
+                onMouseEnter={handlePreloadDeviceModel}
+                onFocus={handlePreloadDeviceModel}
                 disabled={isEnhancing || !activeRaw.trim()}
                 className={`flex-1 h-9.5 whitespace-nowrap inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all duration-200 disabled:opacity-50 active:scale-[0.98] shadow-brand ${focusRing} ${
                   isEnhancing ? "animate-shimmer-sweep cursor-wait opacity-90" : "hover:opacity-95"

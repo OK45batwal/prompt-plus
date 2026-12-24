@@ -460,4 +460,105 @@ describe("On-device AI (Gemini Nano + Universal WebGPU/WASM)", () => {
     expect(mockPipeline).toHaveBeenCalledTimes(2);
     expect(enhanced).toContain("developer advocate");
   });
+
+  it("preloadDeviceModel is a no-op when Nano is available or universal runtime is absent", async () => {
+    vi.resetModules();
+    const mod = await import("@/lib/llm/device-ai");
+
+    // No window -> no-op
+    delete (globalThis as any).window;
+    await mod.preloadDeviceModel();
+    expect(mockPipeline).not.toHaveBeenCalled();
+
+    // Nano available -> no-op
+    (globalThis as any).window = {
+      LanguageModel: {
+        availability: vi.fn().mockResolvedValue("available"),
+        create: vi.fn(),
+      },
+    };
+    await mod.preloadDeviceModel();
+    expect(mockPipeline).not.toHaveBeenCalled();
+  });
+
+  it("preloadDeviceModel pre-warms pipeline once when Nano is unavailable and reuses cached singleton", async () => {
+    vi.resetModules();
+    const mod = await import("@/lib/llm/device-ai");
+
+    (globalThis as any).window = {};
+    Object.defineProperty(globalThis, "navigator", {
+      value: { gpu: {} },
+      configurable: true,
+      writable: true,
+    });
+
+    const mockGenerator = vi.fn().mockResolvedValue([
+      {
+        generated_text:
+          "Act as a senior backend engineer and design an idempotent webhook processor.",
+      },
+    ]);
+    mockPipeline.mockImplementation(async (_task: string, _model: string, opts: any) => {
+      opts.progress_callback?.({ status: "downloading", progress: 55 });
+      return mockGenerator;
+    });
+
+    const progressUpdates: Array<[number, string]> = [];
+    await mod.preloadDeviceModel((pct, status) => progressUpdates.push([pct, status]));
+
+    expect(mockPipeline).toHaveBeenCalledTimes(1);
+    expect(progressUpdates).toContainEqual([55, "downloading"]);
+    expect(progressUpdates).toContainEqual([100, "Ready"]);
+
+    // Second preload call is a no-op because pipeline is already cached
+    await mod.preloadDeviceModel();
+    expect(mockPipeline).toHaveBeenCalledTimes(1);
+
+    // Subsequent enhance reuses the preloaded pipeline
+    const result = await mod.enhanceWithDeviceOrFallback({
+      text: "Design an idempotent webhook processor",
+    });
+    expect(mockPipeline).toHaveBeenCalledTimes(1);
+    expect(result.source).toBe("webgpu");
+  });
+
+  it.each([
+    ["quick", 256],
+    ["deep", 420],
+    ["expert", 600],
+  ] as const)(
+    "scales WebGPU/WASM max_new_tokens by level (%s -> %d) with greedy decoding (do_sample: false)",
+    async (level, expectedTokens) => {
+      vi.resetModules();
+      const mod = await import("@/lib/llm/device-ai");
+
+      (globalThis as any).window = {};
+      Object.defineProperty(globalThis, "navigator", {
+        value: {},
+        configurable: true,
+        writable: true,
+      });
+
+      const mockGenerator = vi.fn().mockResolvedValue([
+        {
+          generated_text: "Act as a staff engineer and draft a clear migration plan.",
+        },
+      ]);
+      mockPipeline.mockResolvedValue(mockGenerator);
+
+      await mod.enhanceWithDeviceOrFallback({
+        text: "Draft a database migration plan",
+        level,
+      });
+
+      expect(mockGenerator).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          max_new_tokens: expectedTokens,
+          do_sample: false,
+          return_full_text: false,
+        })
+      );
+    }
+  );
 });
