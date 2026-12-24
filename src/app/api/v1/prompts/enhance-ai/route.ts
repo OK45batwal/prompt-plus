@@ -7,7 +7,6 @@ import { withAuth } from "@/lib/api/with-auth";
 import { jsonResponse } from "@/lib/api/response-headers";
 import { buildArchitectMetaPrompt, cleanMasterPromptOutput } from "@/lib/llm/meta-prompt";
 import { calculateStructuralScore } from "@/lib/scoring";
-import { executeLoopEngineering } from "@/lib/prompt-engine";
 import { enhancementCache } from "@/lib/llm/cache";
 import { resolveModelReference, providerLabel } from "@/lib/models";
 
@@ -38,28 +37,6 @@ export const POST = withAuth(
       enhancedTotal: calculateStructuralScore(enhanced).total,
       measuredBy: "structural", measuredTotal: null,
     });
-
-    // Free/local deterministic engine requires no cloud provider key.
-    if (reqProvider === "local" || model === "promptplus-engine" || model === "local") {
-      const localEnhancedText = executeLoopEngineering(text, { maxCycles: level === "quick" ? 1 : 3 }).finalPrompt;
-      return jsonResponse(
-        {
-          data: {
-            promptId: promptId || "algorithmic",
-            enhanced: localEnhancedText,
-            score: structuralPair(localEnhancedText),
-            source: "engine",
-            sourceLabel: "Deterministic engine · no model ran",
-            provider: "engine",
-            model: "promptplus-engine",
-            tokensIn: 0,
-            tokensOut: 0,
-            latencyMs: Date.now() - startTime,
-          },
-        },
-        { requestId }
-      );
-    }
 
     const catalogModel = resolveModelReference(model);
     let targetProvider: "openai" | "anthropic" | "openrouter" | "google" | "nvidia";
@@ -248,7 +225,7 @@ export const POST = withAuth(
         { requestId }
       );
     } catch (error) {
-      console.error("Enhance API Exception (using heuristic fallback):", error);
+      console.error("Enhance API Exception:", error);
       const latencyMs = Date.now() - startTime;
 
       await getDb().usageLog.create({
@@ -262,26 +239,14 @@ export const POST = withAuth(
         },
       }).catch(() => {});
 
-      // Dynamic algorithmic meta-prompt synthesis
-      const fallbackEnhancedText = executeLoopEngineering(text, { maxCycles: level === "quick" ? 1 : 3 }).finalPrompt;
-      const fallbackScore = structuralPair(fallbackEnhancedText);
-
+      const message = error instanceof Error ? error.message : "Cloud model enhancement failed.";
       return jsonResponse(
         {
-          data: {
-            promptId: promptId || "algorithmic",
-            enhanced: fallbackEnhancedText,
-            score: fallbackScore,
-            source: "engine",
-            sourceLabel: "Deterministic engine · no model ran",
-            provider: "engine",
-            model: "promptplus-engine",
-            tokensIn: 0,
-            tokensOut: 0,
-            latencyMs,
-          },
+          error: message,
+          code: "provider_error",
+          provider: targetProvider,
         },
-        { requestId }
+        { status: 502, requestId }
       );
     }
   }

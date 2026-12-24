@@ -271,7 +271,7 @@ export default function SettingsPage() {
   const [defaultTone, setDefaultTone] = useState("");
 
   // AI Engine Preferences
-  const [engineMode, setEngineMode] = useState<"api" | "algorithmic" | "device">("api");
+  const [engineMode, setEngineMode] = useState<"api" | "nano">("api");
   const [defaultStrategy, setDefaultStrategy] = useState<"structured" | "concise" | "model_tuned" | "detailed">("structured");
   const [defaultFormat, setDefaultFormat] = useState<"markdown" | "xml" | "json">("markdown");
   const [autoCorrectEnabled, setAutoCorrectEnabled] = useState(true);
@@ -296,7 +296,7 @@ export default function SettingsPage() {
           if (json.data) {
             const p: UserPreferences = json.data;
             if (p.developerRole) setDeveloperRole(p.developerRole);
-            if (p.defaultEngineMode) setEngineMode(p.defaultEngineMode);
+            if (p.defaultEngineMode) setEngineMode(p.defaultEngineMode === "api" ? "api" : "nano");
             if (p.defaultStrategy) setDefaultStrategy(p.defaultStrategy);
             if (p.defaultOutputFormat) setDefaultFormat(p.defaultOutputFormat);
             if (p.enableAutoCorrect !== undefined) setAutoCorrectEnabled(p.enableAutoCorrect);
@@ -614,7 +614,7 @@ export default function SettingsPage() {
         },
         body: JSON.stringify({
           developerRole,
-          defaultEngineMode: engineMode,
+          defaultEngineMode: engineMode === "nano" ? "device" : "api",
           defaultStrategy,
           defaultOutputFormat: defaultFormat,
           enableAutoCorrect: autoCorrectEnabled,
@@ -993,17 +993,16 @@ export default function SettingsPage() {
                 {/* Engine Mode Selection */}
                 <div className="p-4 rounded-2xl border bg-card/60 space-y-2.5 shadow-xs">
                   <p className="text-xs font-semibold text-foreground">Default Enhancement Engine Mode</p>
-                  <div role="group" aria-label="Default enhancement engine mode" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div role="group" aria-label="Default enhancement engine mode" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {[
-                      { id: "api", name: "☁️ API Based", desc: "Cloud AI with Auto-Fallback" },
-                      { id: "algorithmic", name: "⚙️ No-API Engine", desc: "100% Offline Rule Compiler" },
-                      { id: "device", name: "⚡ On-Device", desc: "Chrome Gemini Nano AI" },
+                      { id: "api", name: "☁️ API Based", desc: "Cloud AI with unlocked provider keys" },
+                      { id: "nano", name: "✨ On-Device Gemini Nano", desc: "Chrome Built-in AI (Zero Network)" },
                     ].map((m) => (
                       <button
                         key={m.id}
                         type="button"
                         aria-pressed={engineMode === m.id}
-                        onClick={() => setEngineMode(m.id as "api" | "algorithmic" | "device")}
+                        onClick={() => setEngineMode(m.id as "api" | "nano")}
                         className={`p-3 rounded-xl border text-left transition-all ${
                           engineMode === m.id
                             ? "bg-primary/10 border-primary shadow-xs font-semibold text-foreground"
@@ -1086,7 +1085,7 @@ export default function SettingsPage() {
             <div className="space-y-6">
               <div>
                 <h3 className="font-semibold text-sm">API keys</h3>
-                <p className="text-xs text-muted-foreground">Connect at least one provider key (OpenAI, Anthropic, Google Gemini, OpenRouter, or NVIDIA) to run cloud models. Keys are encrypted with AES-256-GCM on the server and load on any device you sign in to. Without a matching key the deterministic engine runs instead; keys are never swapped between providers.</p>
+                <p className="text-xs text-muted-foreground">Connect at least one provider key (OpenAI, Anthropic, Google Gemini, OpenRouter, or NVIDIA) to run cloud models. Keys are encrypted with AES-256-GCM on the server and load on any device you sign in to. Without a matching key, cloud models stay locked; keys are never swapped between providers.</p>
               </div>
 
               <div className="space-y-4">

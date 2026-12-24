@@ -194,7 +194,7 @@ Diagnose query latency across an append-heavy \`audit_logs\` table and design an
 const faqs = [
   {
     q: "Is Prompt+ free to use?",
-    a: "Yes. There is no paywall and no credit card required. You can enhance prompts for free using the built-in deterministic engine or Chrome's on-device Gemini Nano; cloud models run using your own provider API keys.",
+    a: "Yes. There is no paywall and no credit card required. You can enhance prompts for free using Chrome's on-device Gemini Nano directly in your browser, or connect BYOK Cloud models using your own provider API keys.",
   },
   {
     q: "Do I need to sign up to enhance prompts?",
@@ -654,7 +654,7 @@ export default function LandingPage() {
             <div className="rounded-xl border border-border/80 bg-card p-4">
               <h3 className="text-sm font-bold text-foreground">3. Local or custom key</h3>
               <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Run with the built-in engine, Chrome&apos;s on-device Gemini Nano, or your own provider key.
+                Run privately with Chrome&apos;s on-device Gemini Nano, or connect your own BYOK Cloud model key.
               </p>
             </div>
           </div>

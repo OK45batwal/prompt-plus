@@ -170,6 +170,27 @@ describe("Strict API Key Enforcement on Prompt Enhancement", () => {
     expect(json.error).toContain("OpenAI");
     expect(json.error).toContain("Settings");
   });
+
+  it("should return 403 model_locked even when local or promptplus-engine is requested without a provider key", async () => {
+    const req = new NextRequest("http://localhost:3000/api/v1/prompts/enhance-ai", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body: JSON.stringify({
+        text: "Write a high-converting landing page headline",
+        model: "promptplus-engine",
+        provider: "local",
+      }),
+    });
+
+    const res = await enhanceAi(req);
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.code).toBe("model_locked");
+    expect(json.actionPath).toContain("/dashboard/settings?tab=api-keys&provider=");
+  });
 });
 
 describe("History Deletion Features", () => {

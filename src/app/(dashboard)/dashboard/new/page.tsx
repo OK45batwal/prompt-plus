@@ -27,7 +27,7 @@ import {
 import { getSavedContextBlocks, DEFAULT_CONTEXT_BLOCKS, ContextBlock } from "@/lib/context-memory";
 import { estimateTokenCount, calculateCostEstimates } from "@/lib/token-calculator";
 import type { EnhanceLevel } from "@/lib/llm/meta-prompt";
-import { checkDeviceAvailability, enhanceWithDeviceOrFallback } from "@/lib/llm/device-ai";
+import { checkDeviceAvailability, enhanceWithDevice } from "@/lib/llm/device-ai";
 import { useToast } from "@/components/ui/toast";
 import { openAIPlatform } from "@/lib/platform-redirect";
 import { MODELS, DEFAULT_MODEL_ID, getModelById, canIncurProviderCharges, providerLabel } from "@/lib/models";
@@ -359,7 +359,7 @@ function PromptBuilderPage() {
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const [errorAction, setErrorAction] = useState<{ label: string; href: string } | null>(null);
   const [paidConsent, setPaidConsent] = useState(false);
-  const [runMode, setRunMode] = useState<"local" | "auto" | "cloud">("auto");
+  const [runMode, setRunMode] = useState<"nano" | "cloud">("nano");
   const [nanoStatus, setNanoStatus] = useState<"available" | "unavailable" | "downloading" | "checking">("checking");
 
   useEffect(() => {
@@ -375,6 +375,8 @@ function PromptBuilderPage() {
           keyMap[k.provider] = k.isActive;
         });
         setSavedKeys(keyMap);
+        const hasUnlockedKey = Object.values(keyMap).some(Boolean);
+        setRunMode(hasUnlockedKey ? "cloud" : "nano");
         setSelectedModel((prev) => {
           const current = getModelById(prev);
           if (current && keyMap[current.provider] === true) return prev;
@@ -405,8 +407,8 @@ function PromptBuilderPage() {
 
     try {
       let finalEnhancedText: string | undefined;
-      let enhanceProvider = "engine";
-      let actualModelName = "promptplus-engine";
+      let enhanceProvider: "nano" | "api" = runMode === "nano" ? "nano" : "api";
+      let actualModelName = runMode === "nano" ? "gemini-nano-ondevice" : selectedModelData?.rawModel || selectedModel;
       let v2Data: EnhancedResult["v2"] | undefined;
 
       const selectedProviderLocked =
@@ -428,24 +430,29 @@ function PromptBuilderPage() {
         return;
       }
 
-      if (runMode === "local" || (runMode === "auto" && selectedProviderLocked)) {
+      if (runMode === "nano") {
         try {
-          const deviceRes = await enhanceWithDeviceOrFallback({
+          const nanoText = await enhanceWithDevice({
             text: fullPrompt,
             category: selectedCategory,
             tone: selectedTone,
             length: selectedLength,
             level: enhanceLevel,
           });
-          finalEnhancedText = deviceRes.enhancedText;
-          enhanceProvider = deviceRes.source === "nano" ? "nano" : "engine";
-          actualModelName = deviceRes.source === "nano" ? "gemini-nano-ondevice" : "promptplus-engine";
-        } catch (localErr) {
-          console.error("Local/on-device enhancement fallback:", localErr);
+          if (!nanoText) {
+            throw new Error("Gemini Nano returned an empty response.");
+          }
+          finalEnhancedText = nanoText;
+          enhanceProvider = "nano";
+          actualModelName = "gemini-nano-ondevice";
+        } catch (nanoErr) {
+          const reason = nanoErr instanceof Error ? nanoErr.message : "On-device Gemini Nano failed.";
+          setErrorNotice(
+            `${reason} Enable chrome://flags/#prompt-api-for-gemini-nano in Chrome or switch to a Cloud model.`
+          );
+          return;
         }
-      }
-
-      if (!finalEnhancedText) {
+      } else {
         const contractDetails = [
           outputContract.format !== "default" && `Output Format Contract: ${outputContract.format}`,
           outputContract.mandateVerification && "Requirement: Include explicit step-by-step verification checkpoints",
@@ -459,7 +466,7 @@ function PromptBuilderPage() {
           body: JSON.stringify({
             text: promptWithContract,
             taskType: outputContract.taskProfile !== "general" ? outputContract.taskProfile : undefined,
-            mode: runMode === "local" ? "algorithmic" : runMode === "cloud" ? "api" : "auto",
+            mode: "api",
             modelId: selectedModel,
             confirmPaidUsage: paidConsent,
             tone: selectedTone,
@@ -479,9 +486,9 @@ function PromptBuilderPage() {
           throw new Error(json.error || "Enhancement failed. Please try again.");
         }
         if (json.data?.selectedCandidate?.renderedText) {
-          enhanceProvider = json.data.source === "llm" ? "api" : "engine";
+          enhanceProvider = "api";
           finalEnhancedText = json.data.selectedCandidate.renderedText;
-          actualModelName = json.data.model || (enhanceProvider === "engine" ? "promptplus-engine" : selectedModelData?.rawModel || selectedModel);
+          actualModelName = json.data.model || selectedModelData?.rawModel || selectedModel;
           v2Data = json.data;
         }
       }
@@ -537,10 +544,7 @@ function PromptBuilderPage() {
       setResultView("output");
       if (enhanceProvider === "nano") {
         setAnnouncement("Enhanced prompt ready. Gemini Nano optimized it on-device.");
-        toast("⚡ Enhanced on-device with Gemini Nano. Zero data left your browser.", "success");
-      } else if (enhanceProvider === "engine") {
-        setAnnouncement("Enhanced prompt ready. The built-in local engine created it; no model ran.");
-        toast("⚙️ Deterministic enhancement ready. Local engine compiled it.", "success");
+        toast("✨ Enhanced on-device with Gemini Nano. Zero data left your browser.", "success");
       } else {
         setAnnouncement("Enhanced prompt ready.");
         toast("Enhanced prompt ready.", "success");
@@ -748,9 +752,7 @@ function PromptBuilderPage() {
   const sourceLabel =
     result?.source === "api"
       ? "Cloud model enhancement"
-      : result?.source === "nano" || result?.source === "device"
-      ? "On-device AI (Gemini Nano)"
-      : "Deterministic local engine · no model ran";
+      : "On-device AI (Gemini Nano)";
 
   return (
     <div className="space-y-6">
@@ -763,7 +765,7 @@ function PromptBuilderPage() {
         actions={
           <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Free — no API key required
+            On-device Gemini Nano · or connect a cloud key
           </span>
         }
       />
@@ -940,7 +942,7 @@ function PromptBuilderPage() {
             <div role="group" aria-label="Where to run the enhancement" className="space-y-1.5">
               <p className="text-xs font-medium text-muted-foreground">Run with</p>
               <div className="flex gap-1.5">
-                {([["local", "Local engine"], ["auto", "Auto"], ["cloud", "Cloud model"]] as const).map(([value, label]) => (
+                {([["nano", "On-device Gemini Nano"], ["cloud", "Cloud model"]] as const).map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
@@ -954,20 +956,39 @@ function PromptBuilderPage() {
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                {runMode === "local"
-                  ? nanoStatus === "available"
-                    ? "⚡ Gemini Nano ready on-device · Private, zero-network intelligence with local engine fallback."
-                    : nanoStatus === "downloading"
-                    ? "⏳ Gemini Nano is downloading in Chrome · Local engine will run."
-                    : "The deterministic local engine runs on-device; no data is sent to external cloud models."
-                  : runMode === "cloud"
-                  ? "Only the selected model runs. If it cannot run, the error stays visible."
-                  : "Uses the selected model when its key is saved; otherwise the deterministic engine runs."}
-              </p>
+              <div className="text-[11px] text-muted-foreground">
+                {runMode === "nano" ? (
+                  nanoStatus === "available" ? (
+                    <span>✨ Ready · Gemini Nano runs privately on-device with zero network calls.</span>
+                  ) : nanoStatus === "downloading" ? (
+                    <span>⏳ Downloading · Gemini Nano is downloading in Chrome. Switch to Cloud model to run now.</span>
+                  ) : nanoStatus === "checking" ? (
+                    <span>Checking Gemini Nano availability in this browser…</span>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span>
+                        Unavailable in this browser. Enable{" "}
+                        <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px]">
+                          chrome://flags/#prompt-api-for-gemini-nano
+                        </code>{" "}
+                        in Chrome.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setRunMode("cloud")}
+                        className="font-medium text-primary underline"
+                      >
+                        Switch to Cloud
+                      </button>
+                    </span>
+                  )
+                ) : (
+                  <span>Only the selected unlocked cloud model runs. Add a provider API key in Settings to unlock models.</span>
+                )}
+              </div>
             </div>
 
-            <div className={runMode === "local" ? "opacity-60" : undefined} aria-disabled={runMode === "local"}>
+            <div className={runMode === "nano" ? "opacity-60" : undefined} aria-disabled={runMode === "nano"}>
               <ModelSelector
                 selectedModel={selectedModel}
                 onSelectModel={(modelId) => {

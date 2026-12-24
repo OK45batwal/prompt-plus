@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Sparkles, Zap, Copy, Check, Terminal, Cpu, Database, FileCode, ArrowRight, Layers, SlidersHorizontal } from "lucide-react";
 import { estimateTokenCount, calculateCostEstimates } from "@/lib/token-calculator";
+import { checkDeviceAvailability, enhanceWithDevice } from "@/lib/llm/device-ai";
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
@@ -138,6 +139,7 @@ export function PromptDemo() {
   const [outputTab, setOutputTab] = useState<"enhanced" | "diff" | "structure">("enhanced");
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<string>("");
+  const [deviceStatus, setDeviceStatus] = useState<"checking" | "available" | "downloading" | "unavailable">("checking");
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presetTablistRef = useRef<HTMLDivElement | null>(null);
   const presetButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -181,6 +183,20 @@ export function PromptDemo() {
   }, [outputTab]);
 
   useEffect(() => {
+    let active = true;
+    checkDeviceAvailability()
+      .then((status) => {
+        if (active) setDeviceStatus(status);
+      })
+      .catch(() => {
+        if (active) setDeviceStatus("unavailable");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (copyTimeoutRef.current) {
         clearTimeout(copyTimeoutRef.current);
@@ -204,6 +220,50 @@ export function PromptDemo() {
     setError(null);
     setCustomEnhanced("");
     try {
+      // 1. Prefer on-device Gemini Nano when available in this browser
+      const availability = deviceStatus === "checking" ? await checkDeviceAvailability() : deviceStatus;
+      if (availability !== deviceStatus) {
+        setDeviceStatus(availability);
+      }
+      if (availability === "available") {
+        try {
+          const nanoOutput = await enhanceWithDevice({ text: activeRaw, level: "deep" });
+          if (nanoOutput && nanoOutput.trim().length > 0) {
+            setSource("On-device Gemini Nano · Runs locally in your browser");
+            setCustomEnhanced(nanoOutput);
+            return;
+          }
+        } catch {
+          // Fall through to server-assisted demo if on-device execution fails
+        }
+      }
+
+      // 2. Server-assisted demo via /api/v2/optimize (falls back to public demo route when signed out)
+      const v2Res = await fetch("/api/v2/optimize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: activeRaw, level: "deep", mode: "auto" }),
+      });
+
+      if (v2Res.ok) {
+        const v2Data = await v2Res.json().catch(() => ({}));
+        const rendered = v2Data?.data?.selectedCandidate?.renderedText;
+        if (rendered) {
+          setSource(
+            v2Data.data.source === "llm"
+              ? "Prompt+ Live Demo · Cloud model synthesis"
+              : "Prompt+ Live Demo · Server-assisted"
+          );
+          setCustomEnhanced(rendered);
+          return;
+        }
+      }
+
+      if (v2Res.status !== 401) {
+        const v2Err = await v2Res.json().catch(() => ({}));
+        throw new Error(v2Err?.error || "Enhancement unavailable. Please try again.");
+      }
+
       const res = await fetch("/api/v1/extension/enhance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -214,11 +274,9 @@ export function PromptDemo() {
       if (data?.enhanced || data?.data?.enhanced) {
         const provider = data.provider || data.data?.provider;
         setSource(
-          provider === "engine"
-            ? "Deterministic Rule-Engine · No external model call"
-            : provider === "local"
-            ? "Local template fallback"
-            : "Model synthesis"
+          provider === "engine" || provider === "local"
+            ? "Prompt+ Live Demo · Server-assisted"
+            : "Prompt+ Live Demo · Cloud synthesis"
         );
         setCustomEnhanced(data.enhanced || data.data.enhanced);
       } else {
@@ -392,7 +450,11 @@ export function PromptDemo() {
               ~{tokens} tokens
             </span>
             <span>
-              {paidCosts.length > 0 ? `Est. $${cheapest.toFixed(5)}/run` : "Deterministic free tier"}
+              {deviceStatus === "available"
+                ? "On-device Gemini Nano"
+                : paidCosts.length > 0
+                ? `Est. $${cheapest.toFixed(5)}/run`
+                : "Prompt+ Live Demo"}
             </span>
           </div>
         </div>
@@ -586,7 +648,13 @@ export function PromptDemo() {
           <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 inline-block" />
-              {customEnhanced ? source : "Deterministic engine active"}
+              {customEnhanced
+                ? source
+                : deviceStatus === "available"
+                ? "On-device Gemini Nano ready"
+                : deviceStatus === "downloading"
+                ? "Gemini Nano downloading · Cloud demo available"
+                : "Prompt+ Live Demo · Nano or Cloud ready"}
             </span>
             <span className="font-mono-zero text-[11px]">
               ~{enhancedTokens} output tokens
